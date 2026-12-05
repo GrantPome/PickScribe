@@ -817,6 +817,31 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch((err) => sendResponse({ ok: false, message: err && err.message ? err.message : '连接失败' }));
     return true;
   }
+  // 把页面桥注入 MAIN world：站点的写请求会校验 Origin，必须由页面自己发请求。
+  // 通过 scripting 注入不受页面 CSP 的 script-src 限制。
+  if (msg && msg.type === 'pco-install-page-bridge') {
+    // 必须保证任何分支都调用 sendResponse，否则 content script 会收到
+    // “The message port closed before a response was received.”
+    try {
+      if (!sender.tab || typeof sender.frameId !== 'number') {
+        sendResponse({ ok: false, message: '无法定位当前页面' });
+        return true;
+      }
+      if (!chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+        sendResponse({ ok: false, message: '扩展尚未获得 scripting 权限，请在扩展管理页重新加载扩展' });
+        return true;
+      }
+      chrome.scripting.executeScript({
+        target: { tabId: sender.tab.id, frameIds: [sender.frameId] },
+        world: 'MAIN',
+        files: ['shared/page-bridge.js']
+      }).then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, message: String((err && err.message) || err) }));
+    } catch (err) {
+      sendResponse({ ok: false, message: String((err && err.message) || err) });
+    }
+    return true;
+  }
   if (msg && msg.type === 'open-options') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });

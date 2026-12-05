@@ -473,7 +473,126 @@
       (limit || COMMENT_LIMIT) + '&sort=' + sort +
       (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
 
-  /** 写接口统一入口：带 Cookie；POST 附带幂等键；204 / 空响应都安全返回 */
+  // ---------------------- 页面主世界请求桥 ----------------------
+  // 站点会对写请求校验 Origin：content script 直接 fetch 的来源是 chrome-extension://，
+  // 会被站点以 403 CROSS_SITE_REQUEST_FORBIDDEN 拒绝；发回复还要求先完成站点的
+  // 「提交准备」（工作量证明）。因此写操作统一交给页面里的 shared/page-bridge.js 执行。
+
+  let pageBridge = null;
+
+  /** 注入页面桥并等待其就绪；同一页面只注入一次 */
+  function ensurePageBridge() {
+    if (pageBridge) return pageBridge.ready;
+
+    const token = 'pco-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    const pending = new Map();
+
+    // 由后台通过 chrome.scripting 注入 MAIN world，页面 CSP 的 script-src 不会拦截
+    const ready = new Promise((resolve, reject) => {
+      // 扩展在磁盘上更新但未重新加载时，运行中的 manifest 仍没有 scripting 权限
+      let manifestPermissions = [];
+      try { manifestPermissions = chrome.runtime.getManifest().permissions || []; } catch (e) { manifestPermissions = []; }
+      if (manifestPermissions.indexOf('scripting') < 0) {
+        reject(new Error('扩展已更新但尚未重新加载，请在扩展管理页点击「重新加载」后再刷新页面'));
+        return;
+      }
+      const timer = setTimeout(() => {
+        reject(new Error('页面请求组件加载超时，请刷新页面后重试'));
+      }, 15000);
+      let settled = false;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn(value);
+      };
+      const portClosed = (raw) => /message port closed|receiving end does not exist|could not establish connection/i.test(raw || '');
+      const attempt = (retried) => {
+        try {
+          chrome.runtime.sendMessage({ type: 'pco-install-page-bridge' }, (resp) => {
+            const lastError = chrome.runtime.lastError;
+            if (lastError) {
+              const raw = lastError.message || '';
+              // 后台可能刚被唤醒或仍是旧版本：短暂重试一次
+              if (!retried && portClosed(raw)) {
+                setTimeout(() => attempt(true), 300);
+                return;
+              }
+              finish(reject, new Error(portClosed(raw)
+                ? '扩展后台未响应，请在扩展管理页重新加载扩展后刷新页面'
+                : (raw || '页面请求组件加载失败')));
+              return;
+            }
+            if (!resp || !resp.ok) {
+              finish(reject, new Error((resp && resp.message) || '页面请求组件加载失败'));
+              return;
+            }
+            finish(resolve);
+          });
+        } catch (e) {
+          finish(reject, e);
+        }
+      };
+      attempt(false);
+    });
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || event.origin !== location.origin) return;
+      const data = event.data;
+      if (!data || data.__pco_bridge !== 'result' || data.token !== token) return;
+      const job = pending.get(data.id);
+      if (!job) return;
+      pending.delete(data.id);
+      clearTimeout(job.timer);
+      job.resolve(data);
+    });
+
+    pageBridge = { token, ready, pending };
+    return ready;
+  }
+
+  /** 通过页面桥发一次请求，返回 {status, text} 或 {error} */
+  function bridgeRequest(action, payload, timeoutMs) {
+    return ensurePageBridge().then(() => new Promise((resolve, reject) => {
+      const id = 'pco-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+      const timer = setTimeout(() => {
+        pageBridge.pending.delete(id);
+        reject(new Error('请求超时，请重试'));
+      }, timeoutMs || 30000);
+      pageBridge.pending.set(id, { resolve, reject, timer });
+      window.postMessage(Object.assign({
+        __pco_bridge: 'request', id: id, token: pageBridge.token, action: action
+      }, payload), location.origin);
+    }));
+  }
+
+  /** 统一解析接口响应：204 / 空响应返回 null，错误带 status 与原始 data */
+  function readApiResult(status, text) {
+    if (status === 204) return null;
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (status >= 400 || status === 0) {
+      const err = new Error((data && (data.message || data.reasonCode || data.code)) || ('HTTP ' + status));
+      err.status = status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  /** 直连接口：读操作与页面桥不可用时的兜底 */
+  async function apiSendDirect(path, method, body, headers) {
+    const res = await fetch('/api/v1' + path, {
+      method: method,
+      credentials: 'include',
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const text = await res.text();
+    return readApiResult(res.status, text);
+  }
+
+  /** 写接口统一入口：带 Cookie；POST 附带幂等键；写操作走页面主世界 */
   async function apiSend(path, method, body) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -484,25 +603,42 @@
       headers['Idempotency-Key'] = key;
     }
 
-    const res = await fetch('/api/v1' + path, {
-      method: method,
-      credentials: 'include',
-      headers: headers,
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
+    if (method === 'GET' || method === 'HEAD') {
+      return apiSendDirect(path, method, body, headers);
+    }
 
-    if (res.status === 204) return null;
-    const text = await res.text();
-    let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    let result;
+    try {
+      if (method === 'POST' && path === '/posts') {
+        // 回复需要在页面里完成提交准备（可能包含数秒的工作量证明）
+        result = await bridgeRequest('post-reply', {
+          body: body,
+          idempotencyKey: headers['Idempotency-Key']
+        }, 330000);
+      } else {
+        result = await bridgeRequest('fetch', {
+          path: '/api/v1' + path,
+          method: method,
+          headers: headers,
+          body: body
+        }, 30000);
+      }
+    } catch (e) {
+      // 回复绝不能退回直连（会被站点按跨站请求拒绝），直接暴露原因
+      if (method === 'POST' && path === '/posts') throw e;
+      return apiSendDirect(path, method, body, headers);
+    }
 
-    if (!res.ok) {
-      const err = new Error((data && (data.message || data.reasonCode || data.code)) || ('HTTP ' + res.status));
-      err.status = res.status;
-      err.data = data;
+    if (result && result.error) {
+      const err = new Error(result.error);
+      err.status = result.status || 0;
+      err.data = null;
+      if (result.text) {
+        try { err.data = JSON.parse(result.text); } catch (e) { err.data = null; }
+      }
       throw err;
     }
-    return data;
+    return readApiResult(Number(result && result.status), String((result && result.text) || ''));
   }
 
   /** 拉取主题详情，成功后渲染正文并加载当前排序下的回复 */
@@ -3397,8 +3533,15 @@
       }
       let msg = err.message;
       if (err.status === 401) msg = '请先登录后再发表回复';
-      else if (err.status === 403) msg = '当前账号暂时不能回复这个帖子';
-      else if (err.status === 422) msg = '内容未通过校验或审核';
+      else if (err.status === 403) {
+        // 优先展示站点返回的具体原因，避免所有 403 都被误判成「账号不能回复」
+        const detail = err.data && (err.data.message || err.data.code || err.data.reasonCode);
+        if (err.data && err.data.code === 'CROSS_SITE_REQUEST_FORBIDDEN') {
+          msg = '请求来源被站点拒绝，请刷新页面后重试';
+        } else {
+          msg = detail || '当前账号暂时不能回复这个帖子';
+        }
+      } else if (err.status === 422) msg = '内容未通过校验或审核';
       toast('回复失败：' + msg, 'err');
       // 失败：撤掉飞行层，把输入框原样还回来（内容一直没清，可直接重发）
       if (flight) {

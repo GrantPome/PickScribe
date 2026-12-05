@@ -56,7 +56,11 @@
       </div>
       <div class="side-card">
         <nav class="nav" aria-label="设置分区">
-          <a class="nav-item is-active" href="#sec-appearance">
+          <a class="nav-item is-active" href="#sec-overview">
+            <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
+            总览
+          </a>
+          <a class="nav-item" href="#sec-appearance">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 12 5.5 19 19"/><path d="M8.4 14.6h7.2"/><path d="M4 21.6h16"/></svg>
             站点外观
           </a>
@@ -102,11 +106,195 @@
     </aside>
 
     <main class="main">
+      <!-- 总览 -->
+      <section class="card" id="sec-overview">
+        <div class="card-head">
+          <h2>总览</h2>
+        </div>
+
+        <div class="ov-hero">
+          <img class="ov-logo" src="../icons/logo.svg" alt="" width="52" height="52" />
+          <div class="ov-hero-main">
+            <p class="ov-title">PickScribe <span class="ov-ver" id="ovVersion">v—</span></p>
+            <p class="ov-sub" id="ovSummary">正在读取插件状态…</p>
+          </div>
+          <div class="ov-hero-actions">
+            <button class="btn" type="button" id="ovOpenSite">打开站点</button>
+            <button class="btn" type="button" id="ovTest">测试连接</button>
+            <button class="btn" type="button" id="ovReplayGuide">重新开始引导</button>
+          </div>
+        </div>
+
+        <h3 class="sub-head">功能状态</h3>
+        <div class="ov-grid">
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">站点外观</span>
+              <a class="ov-link" href="#sec-appearance">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="appearance">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>墨染江湖皮肤</span>
+              <input type="checkbox" data-ov="appearance" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">刷帖体验</span>
+              <a class="ov-link" href="#sec-overlay">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="overlay">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>帖子浮窗预览</span>
+              <input type="checkbox" data-ov="overlay" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">右侧小组件</span>
+              <a class="ov-link" href="#sec-widgets">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="widgets">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>显示小组件</span>
+              <input type="checkbox" data-ov="widgets" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">起始页浮层</span>
+              <a class="ov-link" href="#sec-home">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="home">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>显示起始页</span>
+              <input type="checkbox" data-ov="home" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">搜索页</span>
+              <a class="ov-link" href="#sec-search">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="search">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>搜索页美化</span>
+              <input type="checkbox" data-ov="search" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">站内通知</span>
+              <a class="ov-link" href="#sec-notify">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="notify">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>系统通知推送</span>
+              <input type="checkbox" data-ov="notify" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">AI 功能</span>
+              <a class="ov-link" href="#sec-ai">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="ai">—</p>
+            <label class="field switch-row ov-card-switch">
+              <span>启用 AI</span>
+              <input type="checkbox" data-ov="ai" />
+            </label>
+          </article>
+
+          <article class="ov-card">
+            <div class="ov-card-head">
+              <span class="ov-card-title">开放接口</span>
+              <a class="ov-link" href="#sec-api">去设置</a>
+            </div>
+            <p class="ov-card-desc" data-ov-desc="api">—</p>
+            <p class="ov-static" id="ovApiState">—</p>
+          </article>
+        </div>
+
+        <h3 class="sub-head">数据与用量</h3>
+        <div class="usage">
+          <div class="usage-item"><span>AI 累计 Tokens</span><strong id="ovTokens">0</strong></div>
+          <div class="usage-item"><span>请求次数</span><strong id="ovCalls">0</strong></div>
+          <div class="usage-item"><span>缓存条目</span><strong id="ovCache">0</strong></div>
+          <div class="usage-item"><span>第三方授权</span><strong id="ovGrants">0</strong></div>
+        </div>
+        <p class="note" id="ovDataNote"></p>
+
+        <div class="row">
+          <p class="note">清空后无法恢复。</p>
+          <button class="btn danger" type="button" id="ovClearUsage">清空用量统计</button>
+          <button class="btn danger" type="button" id="ovClearCache">清空 AI 缓存</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row">
+          <a class="btn" href="#sec-ai">AI 功能设置</a>
+          <a class="btn" href="#sec-about">关于与版本</a>
+        </div>
+      </section>
+
       <!-- 站点外观 -->
       <section class="card" id="sec-appearance">
         <div class="card-head">
           <h2>站点外观</h2>
         </div>
+
+        <h3 class="sub-head">顶部导航</h3>
+        <div class="row">
+          <span class="row-label">顶栏显示方式</span>
+          <div class="font-mode" id="topbarModeRow">
+            <label><input type="radio" name="topbarMode" value="both" id="topbarModeBoth" /><span>图标 + 文本</span></label>
+            <label><input type="radio" name="topbarMode" value="text" id="topbarModeText" /><span>纯文本</span></label>
+            <label><input type="radio" name="topbarMode" value="icon" id="topbarModeIcon" /><span>纯图标</span></label>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="row-label">顶栏图标位置</span>
+          <div class="topbar-pos" id="topbarPosRow">
+            <label>论坛
+              <select id="topbarPosForum" aria-label="论坛位置">
+                <option value="left">左</option>
+                <option value="center">中</option>
+                <option value="right">右</option>
+              </select>
+            </label>
+            <label>作品
+              <select id="topbarPosWorks" aria-label="作品位置">
+                <option value="left">左</option>
+                <option value="center">中</option>
+                <option value="right">右</option>
+              </select>
+            </label>
+            <label>搜索
+              <select id="topbarPosSearch" aria-label="搜索位置">
+                <option value="left">左</option>
+                <option value="center">中</option>
+                <option value="right">右</option>
+              </select>
+            </label>
+            <label>创作
+              <select id="topbarPosCreate" aria-label="创作位置">
+                <option value="left">左</option>
+                <option value="center">中</option>
+                <option value="right">右</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
 
         <h3 class="sub-head">字体</h3>
         <div class="checks">
@@ -144,7 +332,7 @@
             <input type="checkbox" id="appearanceG2Radius" />
           </label>
         </div>
-        <p class="note">仅在支持 corner-shape 的浏览器生效；头像与胶囊按钮保持原形。</p>
+        <p class="note">仅支持 corner-shape 的浏览器生效。</p>
 
         <div class="divider"></div>
 
@@ -163,7 +351,6 @@
             <input type="checkbox" id="appearanceLumaCursorFollow" />
           </label>
         </div>
-        <p class="note">关闭后立即恢复原样；鼠标球默认隐藏系统指针，开启「隐藏鼠标球」后仅保留中心小点。</p>
 
         <div class="divider"></div>
 
@@ -188,7 +375,6 @@
             <input type="checkbox" id="appearanceBadgeSound" />
           </label>
         </div>
-        <p class="note">仅 Pickcat 生效；关闭后恢复原生下拉。</p>
       </section>
 
       <!-- 刷帖体验优化 -->
@@ -202,7 +388,6 @@
             <span>启用帖子浮窗预览（首页 / 论坛 / 分类 / 搜索页点击帖子就地展开）</span>
             <input type="checkbox" id="overlayEnabled" />
           </label>
-          <p class="note">关闭后点击帖子恢复站点原生跳转。</p>
         </div>
 
         <div class="divider"></div>
@@ -214,7 +399,6 @@
             <input type="checkbox" id="overlayComposerTools" />
           </label>
         </div>
-        <p class="note">仅在输入框聚焦时展开。</p>
 
         <div class="divider"></div>
 
@@ -262,7 +446,6 @@
       <section class="card" id="sec-widgets">
         <div class="card-head">
           <h2>右侧小组件</h2>
-          <p>在信息流页右侧栏显示可自定义的小组件，可与站点原有板块一起排序。</p>
         </div>
 
         <div class="checks">
@@ -272,7 +455,7 @@
           </label>
         </div>
 
-        <p class="note">尺寸、顺序与增删在站点右栏「自定义」里完成；布局只保存在本机。</p>
+        <p class="note">在信息流页右栏「自定义」里调整。</p>
 
         <div class="row">
           <p class="note" id="widgetsNote"></p>
@@ -321,7 +504,7 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">功能磁贴</h3>
-        <p class="note">↑ ↓ 调整顺序，也可直接在起始页拖动磁贴排序。</p>
+        <p class="note">也可直接在起始页拖动磁贴排序。</p>
         <ul class="home-list" id="homeTileList"></ul>
 
         <div class="divider"></div>
@@ -331,7 +514,6 @@
         <ul class="home-list" id="homeTabList"></ul>
 
         <div class="row home-actions">
-          <p class="note">只读取首页已有内容，不额外请求接口。</p>
           <button id="homeReset" class="btn danger" type="button">恢复默认布局</button>
         </div>
       </section>
@@ -356,7 +538,6 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">搜索记录</h3>
-        <p class="note">记录只保存在本机，不随账号同步。</p>
 
         <div class="checks">
           <label class="field switch-row">
@@ -415,7 +596,7 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">通知类型</h3>
-        <p class="note">取消勾选的类型仍会计入站内未读，只是不再弹系统通知。</p>
+        <p class="note">未勾选的类型仍计入站内未读，只是不弹系统通知。</p>
         <div class="checks">
           <label class="field switch-row">
             <span>回复与评论</span>
@@ -448,7 +629,7 @@
         </label>
 
         <div class="row">
-          <p class="note">首次开启只记录当前未读，之后仅提示新增；系统勿扰时可能被拦截。</p>
+          <p class="note">首次开启只记录当前未读，之后仅提示新增。</p>
           <button id="notifyTest" class="btn" type="button">发送测试通知</button>
         </div>
       </section>
@@ -600,7 +781,6 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">AI 数据</h3>
-        <p class="note">缓存按「帖子 + 模型 + 提示词」区分。</p>
 
         <div class="usage" id="usageBox">
           <div class="usage-item"><span>输入</span><strong id="usagePrompt">0</strong></div>
@@ -608,7 +788,7 @@
           <div class="usage-item"><span>合计</span><strong id="usageTotal">0</strong></div>
           <div class="usage-item"><span>请求次数</span><strong id="usageCalls">0</strong></div>
         </div>
-        <p class="note" id="usageNote">仅统计真实调用；服务商未返回用量时按字符估算。</p>
+        <p class="note" id="usageNote"></p>
         <p class="note" id="usageModels"></p>
 
         <div class="row">
@@ -639,7 +819,7 @@
 
         <div class="callout">
           <p class="callout-title">协议 v1</p>
-          <p class="note">消息限定同源并校验来源，仅在编辑页生效。</p>
+          <p class="note">仅在编辑页生效。</p>
         </div>
 
         <div class="divider"></div>
@@ -665,11 +845,9 @@
       <section class="card" id="sec-api">
         <div class="card-head">
           <h2>开放接口 v1.0</h2>
-          <p>供第三方扩展通过 <code>postMessage</code> 调用；仅做 L1 同源校验。</p>
         </div>
 
         <h3 class="sub-head">能力权限</h3>
-        <p class="note">默认允许读取，写入与 AI 额度默认关闭。</p>
 
         <div class="checks">
           <label class="field switch-row">
@@ -761,8 +939,6 @@
             反馈问题
           </a>
         </div>
-
-        <p class="note">不收集使用数据，配置与密钥仅保存在本机。</p>
       </section>
     </main>
   </div>

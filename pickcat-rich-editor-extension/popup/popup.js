@@ -55,12 +55,6 @@ function render() {
     ? models.map((m) => '<option value="' + m + '">' + m + '</option>').join('')
     : '<option value="">（在设置页填写）</option>';
   $('model').value = config.model || '';
-
-  $('tip').textContent = config.aiEnabled === false
-    ? 'AI 功能总开关已关闭，可在设置页重新开启。'
-    : (config.enabled
-      ? '在 Pickcat 帖子详情页的分隔线下方会显示 AI 总结面板。'
-      : '已在帖子详情页关闭 AI 总结面板。');
 }
 
 $('enabled').addEventListener('change', async (e) => {

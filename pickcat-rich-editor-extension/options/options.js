@@ -6,7 +6,7 @@ import {
   PROVIDERS, getProvider, LENGTHS, LANGS, TRIGGERS,
   DEFAULT_CONFIG, DEFAULT_USER_PROMPT, DEFAULT_SYSTEM_PROMPT,
   NOTIFY_CONFIG_KEY, NOTIFY_DEFAULTS, NOTIFY_INTERVALS, NOTIFY_TYPE_GROUPS,
-  GUIDE_VERSION, GUIDE_KEYS
+  GUIDE_VERSION, GUIDE_KEYS, STORAGE_KEYS
 } from '../shared/constants.js';
 import { getConfig, setConfig, clearCache, exportAll, importAll, getUsageStats, clearUsageStats } from '../shared/storage.js';
 import { chat, estimateTokens, estimateMessagesTokens } from '../background/llm-client.js';
@@ -143,8 +143,8 @@ async function renderUsage() {
     : '';
 
   $('usageNote').textContent = s.updated
-    ? '仅统计真实调用；最近更新于 ' + new Date(s.updated).toLocaleString('zh-CN') + '。'
-    : '还没有调用记录。仅统计真实调用，未返回用量时按字符估算。';
+    ? '最近更新于 ' + new Date(s.updated).toLocaleString('zh-CN')
+    : '还没有调用记录。';
 }
 
 // ============================ 测试连接 ============================
@@ -1039,6 +1039,19 @@ const PLUS_LINK_KEY = 'pcr_plus_link';
 const BADGE_MENU_KEY = 'pcr_badge_menu';
 /** 键 pcr_badge_swing_sound：与 shared/swing-sound.js 保持一致，控制工牌甩动音效（默认关闭） */
 const BADGE_SOUND_KEY = 'pcr_badge_swing_sound';
+/** 键 pcr_topbar_mode：与 topbar/content.js 保持一致，控制顶栏导航显示方式（默认图标 + 文本） */
+const TOPBAR_MODE_KEY = 'pcr_topbar_mode';
+const TOPBAR_MODES = ['both', 'text', 'icon'];
+/** 键 pcr_topbar_layout：与 topbar/content.js 保持一致，控制论坛 / 作品 / 搜索 / 创作的左右中位置 */
+const TOPBAR_LAYOUT_KEY = 'pcr_topbar_layout';
+const TOPBAR_ZONES = ['left', 'center', 'right'];
+const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'right' };
+const TOPBAR_LAYOUT_ITEMS = [
+  ['forum', 'topbarPosForum'],
+  ['works', 'topbarPosWorks'],
+  ['search', 'topbarPosSearch'],
+  ['create', 'topbarPosCreate']
+];
 
 /** 与 content.js / shared/font-host.js 保持一致的字体库位置 */
 const FONT_DB = 'pcr_fonts';
@@ -1214,11 +1227,43 @@ function applyLumaState(on) {
   if (follow) follow.disabled = !on;
 }
 
+function syncTopbarMode(value) {
+  const mode = TOPBAR_MODES.indexOf(value) === -1 ? 'both' : value;
+  $('topbarModeBoth').checked = mode === 'both';
+  $('topbarModeText').checked = mode === 'text';
+  $('topbarModeIcon').checked = mode === 'icon';
+}
+
+/** 归一化顶栏位置配置，缺失或非法值回退默认（论坛 / 作品 / 搜索居中，创作靠右） */
+function normalizeTopbarLayout(raw) {
+  const next = { ...TOPBAR_LAYOUT_DEFAULTS };
+  if (raw && typeof raw === 'object') {
+    TOPBAR_LAYOUT_ITEMS.forEach(([key]) => {
+      if (TOPBAR_ZONES.indexOf(raw[key]) !== -1) next[key] = raw[key];
+    });
+  }
+  return next;
+}
+
+function syncTopbarLayout(value) {
+  const next = normalizeTopbarLayout(value);
+  TOPBAR_LAYOUT_ITEMS.forEach(([key, id]) => {
+    const el = $(id);
+    if (el) el.value = next[key];
+  });
+}
+
+/** 当前手动修改的顶栏位置，避免每次 change 都重新读 storage */
+let topbarLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
+
 async function loadAppearance() {
   const raw = await chrome.storage.local.get([
     HARMONY_FONT_KEY, IMAGE_ZOOM_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, G2_RADIUS_KEY, BADGE_MENU_KEY,
-    BADGE_SOUND_KEY, LUMA_KEY, LUMA_CURSOR_KEY, LUMA_CURSOR_FOLLOW_KEY
+    BADGE_SOUND_KEY, LUMA_KEY, LUMA_CURSOR_KEY, LUMA_CURSOR_FOLLOW_KEY, TOPBAR_MODE_KEY, TOPBAR_LAYOUT_KEY
   ]);
+  syncTopbarMode(raw[TOPBAR_MODE_KEY]);
+  topbarLayout = normalizeTopbarLayout(raw[TOPBAR_LAYOUT_KEY]);
+  syncTopbarLayout(topbarLayout);
   $('appearanceHarmonyFont').checked = raw[HARMONY_FONT_KEY] !== false && raw[HARMONY_FONT_KEY] !== '0';
   $('appearanceImageZoom').checked = raw[IMAGE_ZOOM_KEY] !== false && raw[IMAGE_ZOOM_KEY] !== '0';
   $('appearanceG2Radius').checked = raw[G2_RADIUS_KEY] !== false && raw[G2_RADIUS_KEY] !== '0';
@@ -1274,6 +1319,24 @@ $('appearanceLumaCursorFollow').addEventListener('change', async (e) => {
   setStatus(e.target.checked ? '已启用吸附跟随' : '已关闭吸附跟随', 'ok');
 });
 
+// 顶栏显示方式：写入后由 topbar/content.js 通过 storage 变更即时同步
+['topbarModeBoth', 'topbarModeText', 'topbarModeIcon'].forEach((id) => {
+  $(id).addEventListener('change', async (e) => {
+    if (!e.target.checked) return;
+    await chrome.storage.local.set({ [TOPBAR_MODE_KEY]: e.target.value });
+    setStatus('顶栏显示方式已更新', 'ok');
+  });
+});
+
+// 顶栏图标位置：论坛 / 作品 / 搜索 / 创作分别可选左 / 中 / 右
+TOPBAR_LAYOUT_ITEMS.forEach(([key, id]) => {
+  $(id).addEventListener('change', async (e) => {
+    topbarLayout = { ...topbarLayout, [key]: e.target.value };
+    await chrome.storage.local.set({ [TOPBAR_LAYOUT_KEY]: topbarLayout });
+    setStatus('顶栏图标位置已更新', 'ok');
+  });
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes[LUMA_KEY]) {
@@ -1288,6 +1351,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[LUMA_CURSOR_FOLLOW_KEY]) {
     const v = changes[LUMA_CURSOR_FOLLOW_KEY].newValue;
     $('appearanceLumaCursorFollow').checked = v !== false && v !== '0';
+  }
+  if (changes[TOPBAR_MODE_KEY]) {
+    syncTopbarMode(changes[TOPBAR_MODE_KEY].newValue);
+  }
+  if (changes[TOPBAR_LAYOUT_KEY]) {
+    topbarLayout = normalizeTopbarLayout(changes[TOPBAR_LAYOUT_KEY].newValue);
+    syncTopbarLayout(topbarLayout);
   }
 });
 
@@ -1988,3 +2058,234 @@ themeMedia.addEventListener('change', () => {
 chrome.storage.local.get(THEME_KEY).then((raw) => {
   setTheme((raw && raw[THEME_KEY]) || 'system', false);
 }).catch(() => setTheme('system', false));
+
+// ============================ 总览：一站式状态面板 ============================
+// 说明：总览不新增任何存储键，全部读写上面各分区已在用的键；
+// 开关改动直接复用各分区的归一化函数与内存配置，保证两处界面状态一致。
+
+/** 各模块开关后的提示语 [开启, 关闭] */
+const OV_STATUS_TEXT = {
+  appearance: ['已启用墨染江湖外观', '已恢复原始外观'],
+  overlay: ['已开启帖子浮窗预览', '已关闭帖子浮窗预览'],
+  widgets: ['已显示右侧小组件', '已隐藏右侧小组件'],
+  home: ['已开启起始页浮层', '已关闭起始页浮层'],
+  search: ['已启用搜索页美化', '已关闭搜索页美化'],
+  notify: ['已开启系统通知推送', '已关闭系统通知推送'],
+  ai: ['已开启 AI 功能', '已关闭 AI 功能']
+};
+
+/** 可一键开关的模块（开放接口没有总开关，单独展示授权数量） */
+const OV_MODULES = ['appearance', 'overlay', 'widgets', 'home', 'search', 'notify', 'ai'];
+
+/** 站内通知配置归一化：口径与 loadNotify / background 保持一致 */
+function ovNormalizeNotify(saved) {
+  const s = saved && typeof saved === 'object' ? saved : {};
+  return {
+    ...NOTIFY_DEFAULTS,
+    ...s,
+    hosts: { ...NOTIFY_DEFAULTS.hosts, ...(s.hosts || {}) },
+    types: { ...NOTIFY_DEFAULTS.types, ...(s.types || {}) },
+    keywords: Array.isArray(s.keywords) ? s.keywords : []
+  };
+}
+
+function ovSetToggle(mod, on) {
+  const el = document.querySelector('[data-ov="' + mod + '"]');
+  if (el) el.checked = !!on;
+}
+
+function ovSetDesc(mod, text) {
+  const el = document.querySelector('[data-ov-desc="' + mod + '"]');
+  if (el) el.textContent = text;
+}
+
+/** 总览开关 → 写入对应存储键，并同步详情分区与内存配置 */
+async function ovApply(mod, on) {
+  try {
+    if (mod === 'appearance') {
+      await chrome.storage.local.set({ [LUMA_KEY]: on });
+      $('appearanceLuma').checked = on;
+      applyLumaState(on);
+    } else if (mod === 'overlay') {
+      const raw = await chrome.storage.local.get(OVERLAY_KEY);
+      overlayCfg = { ...normalizeOverlay(raw[OVERLAY_KEY]), enabled: on };
+      paintOverlay();
+      await chrome.storage.local.set({ [OVERLAY_KEY]: overlayCfg });
+    } else if (mod === 'widgets') {
+      const raw = await chrome.storage.local.get(WIDGETS_BOARD_KEY);
+      widgetsBoard = { ...normalizeWidgets(raw[WIDGETS_BOARD_KEY]), enabled: on };
+      paintWidgets();
+      await chrome.storage.local.set({ [WIDGETS_BOARD_KEY]: widgetsBoard });
+    } else if (mod === 'home') {
+      const raw = await chrome.storage.local.get(HOME_KEY);
+      homeCfg = { ...normalizeHome(raw[HOME_KEY]), enabled: on };
+      paintHome();
+      await chrome.storage.local.set({ [HOME_KEY]: homeCfg });
+    } else if (mod === 'search') {
+      const raw = await chrome.storage.local.get(SEARCH_SETTINGS_KEY);
+      searchCfg = { ...normalizeSearch(raw[SEARCH_SETTINGS_KEY]), enabled: on };
+      paintSearch();
+      await chrome.storage.local.set({ [SEARCH_SETTINGS_KEY]: searchCfg });
+    } else if (mod === 'notify') {
+      const raw = await chrome.storage.local.get(NOTIFY_CONFIG_KEY);
+      notifyCfg = { ...ovNormalizeNotify(raw[NOTIFY_CONFIG_KEY]), enabled: on };
+      paintNotify();
+      await chrome.storage.local.set({ [NOTIFY_CONFIG_KEY]: notifyCfg });
+    } else if (mod === 'ai') {
+      // AI 配置走整体保存，避免与设置页的脏标记逻辑冲突
+      await setConfig({ ...(await getConfig()), aiEnabled: on });
+      $('aiEnabled').checked = on;
+      syncAiSwitches();
+    }
+
+    const tip = OV_STATUS_TEXT[mod];
+    if (tip) setStatus(on ? tip[0] : tip[1], 'ok');
+    await renderOverview();
+  } catch (e) {
+    setStatus('保存失败：' + (e && e.message ? e.message : e), 'err');
+    await renderOverview();
+  }
+}
+
+/** 读取全部相关键，刷新总览上的状态、文案与数据 */
+async function renderOverview() {
+  if (!$('ovSummary')) return;
+
+  const raw = await chrome.storage.local.get([
+    HARMONY_FONT_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, IMAGE_ZOOM_KEY, G2_RADIUS_KEY, BADGE_MENU_KEY,
+    LUMA_KEY, OVERLAY_KEY, WIDGETS_BOARD_KEY, HOME_KEY, SEARCH_SETTINGS_KEY,
+    NOTIFY_CONFIG_KEY, API_PERMS_KEY, API_GRANTS_KEY,
+    STORAGE_KEYS.config, STORAGE_KEYS.usage, STORAGE_KEYS.cache
+  ]);
+
+  const lumaOn = raw[LUMA_KEY] !== false && raw[LUMA_KEY] !== '0';
+  const fontOn = raw[HARMONY_FONT_KEY] !== false && raw[HARMONY_FONT_KEY] !== '0';
+  const fontCustom = raw[FONT_MODE_KEY] === 'custom';
+  const g2On = raw[G2_RADIUS_KEY] !== false && raw[G2_RADIUS_KEY] !== '0';
+  const zoomOn = raw[IMAGE_ZOOM_KEY] !== false && raw[IMAGE_ZOOM_KEY] !== '0';
+  const badgeOn = raw[BADGE_MENU_KEY] === true;
+  const faceCount = raw[FONT_CUSTOM_KEY] && Array.isArray(raw[FONT_CUSTOM_KEY].faces)
+    ? raw[FONT_CUSTOM_KEY].faces.length
+    : 0;
+
+  const overlay = normalizeOverlay(raw[OVERLAY_KEY]);
+  const widgets = normalizeWidgets(raw[WIDGETS_BOARD_KEY]);
+  const home = normalizeHome(raw[HOME_KEY]);
+  const search = normalizeSearch(raw[SEARCH_SETTINGS_KEY]);
+  const notify = ovNormalizeNotify(raw[NOTIFY_CONFIG_KEY]);
+  const ai = { ...DEFAULT_CONFIG, ...(raw[STORAGE_KEYS.config] || {}) };
+  const usage = raw[STORAGE_KEYS.usage] || {};
+  const cacheCount = Object.keys(raw[STORAGE_KEYS.cache] || {}).length;
+  const grants = normalizeGrants(raw[API_GRANTS_KEY]);
+  const grantCount = Object.keys(grants.clients || {}).length;
+  const perms = { ...API_PERMS_DEFAULT, ...(raw[API_PERMS_KEY] || {}) };
+
+  // 七个模块开关
+  ovSetToggle('appearance', lumaOn);
+  ovSetToggle('overlay', overlay.enabled);
+  ovSetToggle('widgets', widgets.enabled);
+  ovSetToggle('home', home.enabled);
+  ovSetToggle('search', search.enabled);
+  ovSetToggle('notify', notify.enabled);
+  ovSetToggle('ai', ai.aiEnabled !== false);
+
+  // 每个模块的一句话现状
+  ovSetDesc('appearance', [
+    fontCustom ? (faceCount ? '自定义字体 ' + faceCount + ' 个' : '自定义字体未上传') : (fontOn ? '鸿蒙字体' : '站点原字体'),
+    'G2 圆角' + (g2On ? '开' : '关'),
+    '图片大图' + (zoomOn ? '开' : '关'),
+    '3D 工牌' + (badgeOn ? '开' : '关')
+  ].join(' · '));
+
+  ovSetDesc('overlay', '回复框工具条' + (overlay.composerTools ? '开' : '关')
+    + ' · 毛玻璃' + (overlay.blur ? '开' : '关')
+    + ' · 背景缩放' + (overlay.pageScale ? '开' : '关'));
+
+  ovSetDesc('widgets', widgets.items.length
+    ? '当前 ' + widgets.items.length + ' 个小组件'
+    : '还没有添加小组件');
+
+  ovSetDesc('home', home.tabs.length
+    ? '默认打开「' + (HOME_TABS[home.defaultTab] || home.defaultTab) + '」'
+    : '未配置内容标签页');
+
+  ovSetDesc('search', '吸顶' + (search.sticky ? '开' : '关')
+    + ' · 记录' + (search.history ? '开' : '关')
+    + '（最多 ' + search.historyLimit + ' 条）');
+
+  const hostCount = (notify.hosts.pickcat !== false ? 1 : 0) + (notify.hosts.cdsq !== false ? 1 : 0);
+  ovSetDesc('notify', '每 ' + notify.intervalMinutes + ' 分钟 · 监听 ' + hostCount + ' 个站点');
+
+  const aiSub = ['enabled', 'aiAuto', 'aiChat', 'aiReply', 'aiFormat', 'aiWriter']
+    .filter((k) => ai[k] !== false).length;
+  ovSetDesc('ai', getProvider(ai.provider).name + ' · ' + (ai.model || '未填模型')
+    + ' · 子功能 ' + aiSub + '/6');
+
+  ovSetDesc('api', '读取帖子' + (perms.readPost ? '开' : '关')
+    + ' · 读取编辑器' + (perms.readEditor ? '开' : '关')
+    + ' · 写入编辑器' + (perms.writeEditor ? '开' : '关')
+    + ' · AI 额度' + (perms.aiQuota ? '开' : '关'));
+
+  const apiState = $('ovApiState');
+  if (apiState) {
+    apiState.textContent = grantCount
+      ? '已授权 ' + grantCount + ' 个第三方扩展'
+      : '还没有第三方扩展获得授权';
+  }
+
+  // 顶部汇总
+  const onCount = OV_MODULES.filter((m) => {
+    if (m === 'appearance') return lumaOn;
+    if (m === 'overlay') return overlay.enabled;
+    if (m === 'widgets') return widgets.enabled;
+    if (m === 'home') return home.enabled;
+    if (m === 'search') return search.enabled;
+    if (m === 'notify') return notify.enabled;
+    return ai.aiEnabled !== false;
+  }).length;
+  $('ovSummary').textContent = '已启用 ' + onCount + '/' + OV_MODULES.length + ' 个功能模块'
+    + ' · ' + (grantCount ? grantCount + ' 个第三方扩展已授权' : '暂无第三方授权');
+
+  // 数据与用量
+  $('ovTokens').textContent = fmtInt(usage.total);
+  $('ovCalls').textContent = fmtInt(usage.calls);
+  $('ovCache').textContent = fmtInt(cacheCount);
+  $('ovGrants').textContent = fmtInt(grantCount);
+  $('ovDataNote').textContent = faceCount ? '自定义字体 ' + faceCount + ' 个' : '';
+  $('ovVersion').textContent = 'v' + chrome.runtime.getManifest().version;
+}
+
+(function bindOverview() {
+  if (!$('ovSummary')) return;
+
+  // 总览开关
+  document.querySelectorAll('[data-ov]').forEach((el) => {
+    el.addEventListener('change', (e) => ovApply(el.dataset.ov, e.target.checked));
+  });
+
+  // 快捷操作：全部复用已有按钮逻辑，避免重复实现
+  $('ovOpenSite').addEventListener('click', () => {
+    chrome.tabs.create({ url: 'https://pickcat.dao3.fun/' });
+  });
+  $('ovTest').addEventListener('click', () => $('testBtn').click());
+  $('ovReplayGuide').addEventListener('click', () => $('replayGuide').click());
+  $('ovClearCache').addEventListener('click', () => $('clearCache').click());
+  $('ovClearUsage').addEventListener('click', () => $('clearUsage').click());
+
+  renderOverview().catch((e) => setStatus('读取总览失败：' + e.message, 'err'));
+
+  // 任一相关键变化（设置页自身或站点内改动）都刷新总览
+  const ovKeys = new Set([
+    HARMONY_FONT_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, IMAGE_ZOOM_KEY, G2_RADIUS_KEY, BADGE_MENU_KEY,
+    LUMA_KEY, OVERLAY_KEY, WIDGETS_BOARD_KEY, HOME_KEY, SEARCH_SETTINGS_KEY,
+    NOTIFY_CONFIG_KEY, API_PERMS_KEY, API_GRANTS_KEY,
+    STORAGE_KEYS.config, STORAGE_KEYS.usage, STORAGE_KEYS.cache
+  ]);
+  let ovTimer = 0;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (!Object.keys(changes).some((k) => ovKeys.has(k))) return;
+    clearTimeout(ovTimer);
+    ovTimer = setTimeout(() => renderOverview().catch(() => {}), 80);
+  });
+})();

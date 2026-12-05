@@ -693,6 +693,31 @@ code {
 }
 .font-mode.is-off { opacity: .45; }
 
+/* 顶栏图标位置：四项并排的小下拉框，高度与其它右侧控件对齐 */
+.topbar-pos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  flex: none;
+}
+.topbar-pos label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.topbar-pos select {
+  width: auto;
+  min-width: 58px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 26px 0 10px;
+  font-size: 13px;
+  background-position: calc(100% - 13px) calc(50% - 2px), calc(100% - 8px) calc(50% - 2px);
+}
+
 .font-faces {
   display: flex;
   flex-direction: column;
@@ -1052,6 +1077,100 @@ a.btn svg { width: 15px; height: 15px; flex: none; }
 /* 卡片首尾元素不收额外外边距：卡片内边距始终是完整的 24px */
 .card > :first-child { margin-top: 0; }
 .card > :last-child { margin-bottom: 0; }
+
+/* ============================ 总览 ============================ */
+
+/* 身份卡：logo + 版本 + 汇总状态 + 快捷操作 */
+.ov-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  margin: var(--sp-4) 0;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-muted);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+}
+.ov-logo { width: 52px; height: 52px; flex: none; }
+.ov-hero-main { flex: 1 1 auto; min-width: 0; }
+.ov-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--ui-text-highlighted);
+}
+.ov-ver {
+  margin-left: 4px;
+  color: var(--ui-text-dimmed);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ov-sub { margin: 2px 0 0; color: var(--ui-text-muted); font-size: 12.5px; }
+.ov-hero-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+.ov-hero-actions .btn { height: 32px; }
+
+/* 功能卡：两列网格，标题右侧为「去设置」入口，底部为一键开关 */
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0;
+}
+.ov-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 10px 6px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-muted);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+}
+.ov-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.ov-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ui-text-highlighted);
+}
+.ov-link {
+  flex: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--ui-text-dimmed);
+  font-size: 12px;
+  text-decoration: none;
+  transition: background-color .15s, color .15s;
+}
+.ov-link:hover { background: var(--ui-bg-accented); color: var(--ui-primary); }
+.ov-link:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+.ov-card-desc {
+  margin: 0;
+  min-height: 18px;
+  color: var(--ui-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* 卡片内开关：沿用 switch-row，但去掉整块背景，压缩高度 */
+.ov-card .field.switch-row {
+  margin: 2px 0 0;
+  padding: 4px 2px;
+  gap: 8px;
+  background: transparent;
+}
+.ov-card .field.switch-row:hover { background: transparent; }
+.ov-card .field.switch-row > span { font-size: 12.5px; color: var(--ui-text-muted); }
+.ov-card .field.switch-row:hover > span { color: var(--ui-text); }
+.ov-static { margin: 2px 0 0; padding: 6px 2px; color: var(--ui-text-muted); font-size: 12.5px; }
+
+@media (max-width: 900px) {
+  .ov-grid { grid-template-columns: 1fr; }
+  .ov-hero { flex-wrap: wrap; }
+  .ov-hero-actions { justify-content: flex-start; }
+}
 
 /* ============================ 窄屏 ============================ */
 

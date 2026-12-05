@@ -678,7 +678,6 @@
     } catch (e) { /* 隐私模式等写入失败时只少一层跨页衔接，不影响跳转 */ }
   }
 
-  /** 编辑器页面骨架：镜头推进后半段用它预告下一页的大致排版，避免直接闪出纯色 */
   /** 真实页面加载期间的站点底色衬底：避免长时间停留在幕布色上 */
   function buildZoomBackdrop() {
     const backdrop = document.createElement('div');
@@ -689,8 +688,10 @@
 
   /**
    * 镜头推进的统一收尾（起始页磁贴、站点发帖按钮共用）：
-   *   幕布后半段渐显盖住放大的内容 → 站点底色铺满 → 同源 iframe 载入真实发帖编辑页并淡入 → 整页跳转。
-   * 预览直接加载站点页面本身，看到的就是真实样式；颜色写进 sessionStorage，
+   *   幕布后半段渐显盖住放大的内容 → 站点底色铺满 → 整页跳转发帖编辑页。
+   * 发帖编辑页禁止被嵌入（X-Frame-Options: DENY / frame-ancestors 'none'），
+   * 同源 iframe 预览只会被浏览器拦成灰底错误页，因此不再加载预览，
+   * 铺好站点底色直接跳转；颜色写进 sessionStorage，
    * 由 document_start 的 page-transition.js 在下一页接力淡出。
    */
   function finishComposeZoom(container, color, url) {
@@ -724,14 +725,6 @@
       { opacity: 1 }
     ], { duration: 620, delay: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
 
-    // 同源 iframe 直接加载发帖编辑页：预览即站点真实样式，不用灰条模拟
-    const preview = document.createElement('iframe');
-    preview.className = 'pch-zoom-preview';
-    preview.setAttribute('aria-hidden', 'true');
-    preview.setAttribute('tabindex', '-1');
-    preview.setAttribute('inert', '');
-    container.appendChild(preview);
-
     // 不移除浮层再跳转，避免中途闪出站点页面；整页导航会带着幕布一起卸载
     let jumped = false;
     const jump = () => {
@@ -740,28 +733,8 @@
       location.assign(target);
     };
 
-    let revealed = false;
-    const revealPreview = () => {
-      if (revealed) return;
-      revealed = true;
-      const fade = preview.animate([
-        { opacity: 0 },
-        { opacity: 1 }
-      ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-
-      // 预览淡入后再稳一下；整体不短于 950ms，保留镜头的推进感
-      const finish = () => {
-        const wait = Math.max(140, 950 - (performance.now() - t0));
-        setTimeout(jump, wait);
-      };
-      if (fade.finished) fade.finished.then(finish).catch(finish);
-      else setTimeout(finish, 560);
-    };
-
-    preview.addEventListener('load', revealPreview, { once: true });
-    setTimeout(revealPreview, 1100);   // 真实页面迟迟没加载完时也按时切页
-    setTimeout(jump, 2000);           // 硬兜底
-    preview.src = target;
+    // 站点底色铺满、幕布完全不透明后跳转，整体不短于 950ms，保留镜头的推进感
+    setTimeout(jump, Math.max(0, 950 - (performance.now() - t0)));
   }
 
   /**

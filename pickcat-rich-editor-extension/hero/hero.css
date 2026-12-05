@@ -1,0 +1,379 @@
+/**
+ * 首页 Hero —— 样式
+ *
+ * 只在 html.pcn-home-hero 下生效：
+ *   - 顶栏透明，保留左侧小 LOGO、论坛 / 作品导航和右侧入口；
+ *   - 原生搜索在首屏被压缩到 0 宽并隐藏内容，随滚动展开，缩放完成后再恢复；
+ *   - Hero 高度由脚本按「首屏只露一行帖子」计算，写入 --pcn-hero-h；
+ *   - 滚动时 Hero 大 LOGO 与搜索框切换到 position:fixed，由脚本逐帧移动到顶栏位置；
+ *   - 背景跟随站点明暗主题，纯 CSS 渐变 + 团雾光晕 + 细点阵，无图片依赖。
+ */
+
+/* ============================ 1. 首页顶栏 ============================ */
+
+html.pcn-home-hero header[role="banner"] {
+  background: transparent !important;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+
+/* 原生搜索由脚本压缩到 0 宽（并隐藏内容），随滚动展开；
+   这样首屏不会空出一块，也不会改变导航与创作按钮的顺序。 */
+
+/* 首屏隐藏顶栏 LOGO，等 Hero LOGO 缩放到位后再显示 */
+html.pcn-home-hero:not(.pcn-hero-settled) header[role="banner"]:not(.pcn-mobile-header) a[aria-label="PICKCAT 首页"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 缩放完成：顶栏恢复实色 */
+html.pcn-home-hero.pcn-hero-settled header[role="banner"] {
+  background: var(--ui-bg-shell, #ffffff) !important;
+  box-shadow: 0 1px 0 var(--ui-border, rgba(15, 20, 30, .08)), 0 8px 24px rgba(15, 20, 30, .05);
+}
+
+html.dark.pcn-home-hero.pcn-hero-settled header[role="banner"] {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .08), 0 8px 24px rgba(0, 0, 0, .42);
+}
+
+/* 移动端顶栏：首屏让位给 Hero，内容隐藏；缩放完成后恢复 */
+header.pcn-mobile-header > * {
+  transition: opacity .2s ease;
+}
+
+html.pcn-home-hero:not(.pcn-hero-settled) header.pcn-mobile-header {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+html.pcn-home-hero:not(.pcn-hero-settled) header.pcn-mobile-header > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.pcn-home-hero.pcn-hero-settled header.pcn-mobile-header {
+  background: var(--ui-bg-shell, #ffffff) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 1px 0 var(--ui-border, rgba(15, 20, 30, .08));
+}
+
+/* ============================ 2. Hero 容器 ============================ */
+
+.pcn-hero {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  height: var(--pcn-hero-h, auto);
+  min-height: var(--pcn-hero-h, clamp(340px, 46vh, 470px));
+  margin-top: calc(-1 * var(--pcn-mobile-header-h, 4.25rem));
+  padding: var(--pcn-mobile-header-h, 4.25rem) 24px 48px;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, #fbfbfc 0%, var(--ui-bg-muted, #f2f2f4) 100%);
+}
+
+html.dark .pcn-hero {
+  background: linear-gradient(180deg, #171719 0%, #101012 100%);
+}
+
+/* 顶部一团品牌色柔光，让简洁背景不显得平 */
+.pcn-hero-bg {
+  position: absolute;
+  left: 50%;
+  top: -34%;
+  width: min(820px, 92vw);
+  height: 74%;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(240, 62, 70, .14), transparent 72%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+
+html.dark .pcn-hero-bg {
+  background: radial-gradient(closest-side, rgba(240, 62, 70, .22), transparent 72%);
+}
+
+/* 细点阵纹理，只铺上半部分并向下淡出 */
+.pcn-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(currentColor 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ui-text, #1f1f23);
+  opacity: .035;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+}
+
+html.dark .pcn-hero::before {
+  color: #ffffff;
+  opacity: .05;
+}
+
+/* 桌面端顶栏高 4rem：Hero 上移相同高度，铺到顶栏背后 */
+@media (width >= 64rem) {
+  .pcn-hero {
+    margin-top: -4rem;
+    padding-top: 4rem;
+    min-height: var(--pcn-hero-h, clamp(400px, 48vh, 500px));
+  }
+}
+
+/* ============================ 3. Hero 内容 ============================ */
+
+.pcn-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(24px, 4.2vh, 36px);
+  width: 100%;
+  max-width: 760px;
+}
+
+.pcn-hero-logo {
+  display: block;
+  width: clamp(210px, 22vw, 280px);
+  line-height: 0;
+  filter: drop-shadow(0 12px 28px rgba(15, 20, 30, .10));
+  transition: transform .2s ease;
+}
+
+html.dark .pcn-hero-logo {
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, .5));
+}
+
+.pcn-hero-logo:hover {
+  transform: translateY(-1px);
+}
+
+.pcn-hero-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* 选择器要压过上面的 .pcn-hero-logo img { display: block } */
+.pcn-hero-logo .pcn-hero-logo-dark {
+  display: none;
+}
+
+html.dark .pcn-hero-logo .pcn-hero-logo-light {
+  display: none;
+}
+
+html.dark .pcn-hero-logo .pcn-hero-logo-dark {
+  display: block;
+}
+
+/* ============================ 4. Hero 搜索框 ============================ */
+
+.pcn-hero-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(560px, 88vw);
+  height: 52px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .88);
+  border: 1px solid rgba(15, 20, 30, .08);
+  box-shadow: 0 12px 34px rgba(15, 20, 30, .08), 0 1px 0 rgba(255, 255, 255, .7) inset;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  overflow: hidden;
+}
+
+html.dark .pcn-hero-search {
+  background: rgba(34, 34, 38, .76);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .38), 0 1px 0 rgba(255, 255, 255, .05) inset;
+}
+
+.pcn-hero-search:focus-within {
+  border-color: var(--ui-primary, #f03e46);
+  box-shadow: 0 0 0 3px rgba(240, 62, 70, .14), 0 12px 34px rgba(15, 20, 30, .10);
+}
+
+.pcn-hero-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 58px 0 24px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text, #1f1f23);
+  font: inherit;
+  font-size: 15px;
+}
+
+html.dark .pcn-hero-search input {
+  color: #f4f4f5;
+}
+
+.pcn-hero-search input::placeholder {
+  color: var(--ui-text-muted, #8a8a90);
+}
+
+.pcn-hero-search button {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-text-muted, #77777d);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, transform .15s ease;
+}
+
+.pcn-hero-search button:hover {
+  background: var(--ui-bg-elevated, rgba(15, 20, 30, .06));
+  color: var(--ui-text, #222226);
+}
+
+.pcn-hero-search button:active {
+  transform: translateY(-50%) scale(.94);
+}
+
+.pcn-hero-search button:focus-visible {
+  outline: 2px solid var(--ui-primary, #f03e46);
+  outline-offset: 2px;
+}
+
+/* ============================ 5. 继续刷帖 ============================ */
+
+/* 位于搜索框下方，点击后平滑滚动到信息流正常位置 */
+.pcn-hero-hint {
+  position: absolute;
+  left: 50%;
+  top: var(--pcn-hint-top, 70%);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-muted, #8a8a90);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, opacity .35s ease;
+}
+
+/* 点击后逐渐淡出，不再参与后续滚动动画 */
+.pcn-hero-hint.is-dismissed {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.pcn-hero-hint:hover {
+  color: var(--ui-text, #222226);
+  background: rgba(127, 127, 127, .10);
+}
+
+html.dark .pcn-hero-hint:hover {
+  background: rgba(255, 255, 255, .08);
+}
+
+.pcn-hero-hint:focus-visible {
+  outline: 2px solid var(--ui-primary, #f03e46);
+  outline-offset: 2px;
+}
+
+.pcn-hero-hint-arrow {
+  display: inline-block;
+  animation: pcn-hint-bob 1.6s ease-in-out infinite;
+}
+
+@keyframes pcn-hint-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcn-hero-hint-arrow { animation: none; }
+}
+
+/* ============================ 6. 滚动缩放 ============================ */
+
+/* 进入动画后脱离文档流，由脚本逐帧写入 left / top / width / height */
+.pcn-hero-logo.pcn-flying,
+.pcn-hero-search.pcn-flying {
+  position: fixed;
+  margin: 0;
+  transition: none !important;
+  will-change: left, top, width, height, opacity;
+}
+
+.pcn-hero-logo.pcn-flying {
+  z-index: 60;
+  filter: none;
+  transform: none !important;
+}
+
+.pcn-hero-logo.pcn-flying img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pcn-hero-search.pcn-flying {
+  z-index: 60;
+}
+
+/* ============================ 7. 窄屏 ============================ */
+
+@media (max-width: 40rem) {
+  .pcn-hero {
+    min-height: var(--pcn-hero-h, 300px);
+    padding: var(--pcn-mobile-header-h, 4.25rem) 16px 40px;
+  }
+
+  .pcn-hero-inner {
+    gap: 22px;
+  }
+
+  .pcn-hero-logo {
+    width: clamp(180px, 52vw, 220px);
+  }
+
+  .pcn-hero-search {
+    height: 48px;
+  }
+
+  .pcn-hero-search input {
+    padding-left: 20px;
+    padding-right: 54px;
+    font-size: 14px;
+  }
+
+  .pcn-hero-search button {
+    right: 6px;
+    width: 36px;
+    height: 36px;
+  }
+}

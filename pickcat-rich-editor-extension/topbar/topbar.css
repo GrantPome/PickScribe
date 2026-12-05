@@ -1,0 +1,199 @@
+/**
+ * 顶栏导航重排 —— 样式
+ *
+ * 排布思路：
+ *   - 右侧操作组改为 display: contents，让站点原生入口直接成为顶栏的 flex 子项；
+ *   - 扩展新建左 / 中 / 右三个位置容器 .pcn-slot，论坛 / 作品 / 搜索 / 创作按设置搬进对应容器；
+ *   - 中间容器获得左右自动外边距，落在可用区域中心，再由脚本用 --pcn-shift 精确补偿；
+ *   - 站点 LOGO 仍贴左，主题 / 通知 / 头像仍贴右。
+ *
+ * 三种显示方式由 header[data-pcn-mode] 切换：
+ *   both（默认）图标 + 文本 / text 纯文本 / icon 纯图标。
+ */
+
+/* ============================ 1. 位置容器 ============================ */
+
+/* 右侧操作组不再生成盒子，其子项直接参与顶栏排布 */
+header.pcn-header .pcn-right {
+  display: contents !important;
+}
+
+header.pcn-header .pcn-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 没有入口的容器不占位，也不产生顶栏 gap */
+header.pcn-header .pcn-slot:empty {
+  display: none !important;
+}
+
+/* 中间组：左右自动外边距 + 脚本位移补偿 */
+header.pcn-header .pcn-slot-center {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  position: relative;
+  left: var(--pcn-shift, 0px);
+}
+
+/* 中间组为空时，右侧组自己争取右侧空白，保证仍贴右 */
+header.pcn-header .pcn-slot-center:empty + .pcn-slot-right {
+  margin-left: auto !important;
+}
+
+/* 论坛与作品被分到不同位置时，原生 nav 只作为隐藏容器保留语义 */
+header.pcn-header .pcn-nav-split {
+  display: none !important;
+}
+
+header.pcn-header .pcn-nav {
+  gap: 8px;
+}
+
+/* 站点在宽屏给 nav 加了左侧外边距（ml-6），放进位置容器后由容器 gap 负责间距 */
+header.pcn-header .pcn-slot > .pcn-nav {
+  margin-left: 0 !important;
+}
+
+/* ============================ 2. 导航图标 ============================ */
+
+header.pcn-header .pcn-nav .pcn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+
+header.pcn-header .pcn-nav .pcn-ico svg {
+  display: block;
+}
+
+/* 纯文本：隐藏论坛 / 作品的图标 */
+header.pcn-header[data-pcn-mode="text"] .pcn-nav .pcn-ico {
+  display: none;
+}
+
+header.pcn-header[data-pcn-mode="text"] .pcn-create > svg {
+  display: none !important;
+}
+
+/* 纯图标：导航与创作都收成 40px 方形按钮，文字用 font-size: 0 隐藏 */
+header.pcn-header[data-pcn-mode="icon"] .pcn-nav a {
+  width: 40px;
+  min-width: 40px;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  gap: 0 !important;
+  font-size: 0 !important;
+  justify-content: center;
+}
+
+header.pcn-header[data-pcn-mode="icon"] .pcn-create {
+  width: 40px;
+  min-width: 40px;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  gap: 0 !important;
+  font-size: 0 !important;
+}
+
+/* 纯图标模式下取消创作按钮的品牌红，和主题 / 搜索图标保持一致。
+   站点的 bg-primary! / text-on-primary! 位于 @layer utilities。
+   注意：扩展注入的 CSS 里不能声明 @layer——它会在站点自己的 layer
+   顺序声明之前注册 utilities 层，使站点的 utilities 层优先级掉到 base 之下，
+   导致全站 px/gap 等工具类失效。这里改用更高特异性 + !important 覆盖。 */
+header.pcn-header[data-pcn-mode="icon"] .pcn-create {
+  background-color: transparent !important;
+  color: var(--ui-text-muted, #5f6875) !important;
+  box-shadow: none !important;
+}
+
+header.pcn-header[data-pcn-mode="icon"] .pcn-create:hover,
+header.pcn-header[data-pcn-mode="icon"] .pcn-create:active {
+  background-color: var(--ui-bg-elevated, rgba(127, 127, 127, .12)) !important;
+  color: var(--ui-text, currentColor) !important;
+}
+
+header.pcn-header[data-pcn-mode="icon"] .pcn-create:focus-visible {
+  outline: 2px solid var(--ui-primary, #f03e46);
+  outline-offset: 2px;
+}
+
+/* ============================ 3. 搜索框 ============================ */
+
+/* 收起态的触发按钮：默认不显示，仅在纯文本 / 纯图标模式下出现 */
+header.pcn-header .pcn-search-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-text-muted, #5f6875);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+header.pcn-header .pcn-search-toggle:hover {
+  background: var(--ui-bg-elevated, rgba(127, 127, 127, .12));
+  color: var(--ui-text, currentColor);
+}
+
+header.pcn-header .pcn-search-toggle:focus-visible {
+  outline: 2px solid var(--ui-primary, #f03e46);
+  outline-offset: 2px;
+}
+
+header.pcn-header .pcn-search-ico {
+  display: inline-flex;
+  line-height: 0;
+}
+
+/* 纯文本模式只留文字，纯图标模式只留放大镜 */
+header.pcn-header[data-pcn-mode="text"] .pcn-search-ico {
+  display: none;
+}
+
+header.pcn-header[data-pcn-mode="icon"] .pcn-search-text {
+  display: none;
+}
+
+/* 纯图标模式下与其它图标按钮统一为 40px 方形 */
+header.pcn-header[data-pcn-mode="icon"] .pcn-search-toggle {
+  width: 40px;
+  min-width: 40px;
+  padding-left: 0;
+  padding-right: 0;
+  gap: 0;
+}
+
+/* 收起态：表单宽度归零到内容宽，原生输入区隐藏，露出触发按钮 */
+header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded),
+header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) {
+  width: auto !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded) > [data-slot="root"],
+header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) > [data-slot="root"] {
+  display: none !important;
+}
+
+header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded) .pcn-search-toggle,
+header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) .pcn-search-toggle {
+  display: inline-flex;
+}

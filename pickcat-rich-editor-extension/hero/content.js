@@ -1,0 +1,562 @@
+/**
+ * 首页 Hero —— 内容脚本
+ *
+ * 只在社区首页（/）生效：
+ *   1. 在站点顶栏下方插入一块首屏 Hero，内含放大的 PICKCAT LOGO 与搜索框；
+ *   2. 首屏高度按「正好露出一行帖子」计算，往下滚动才是完整信息流；
+ *   3. 滚动时大 LOGO 与搜索框会平滑缩小、移动到顶栏里各自的原始位置
+ *      （桌面：左侧小 LOGO / 中间原生搜索；移动端：移动顶栏 LOGO / 搜索按钮）；
+ *   4. 顶栏透明期间「论坛 / 作品」导航始终可见；原生搜索被压到 0 宽并隐藏内容，
+ *      随滚动展开，等缩放完成后再恢复；顶栏 LOGO 在首屏隐藏，等 Hero LOGO 落位后再显示。
+ *   5. 搜索框下方提供「↓ 滚动继续刷帖」，点击平滑滚动到信息流正常位置。
+ *
+ * 背景跟随站点明暗主题（html.light / html.dark），不依赖任何图片资源。
+ * 搜索提交到站点原生结果页 /search?q=...，与站内搜索行为一致。
+ */
+
+(() => {
+  'use strict';
+
+  const HOME_PATH = '/';
+  const ROOT_CLASS = 'pcn-home-hero';
+  const SETTLED_CLASS = 'pcn-hero-settled';
+  const FLY_CLASS = 'pcn-flying';
+  const HERO_CLASS = 'pcn-hero';
+  const HEADER_SEL = 'header[role="banner"]';
+
+  // 滚动进度到达 0.94 时完全交给顶栏原生控件
+  const FADE_END = 0.94;
+
+  let hero = null;
+  let heroLogo = null;
+  let heroSearch = null;
+  let scrollBox = null;
+  let headerH = 0;
+  let starts = null;
+  let flying = false;
+  let rafPending = false;
+  let lastHeroH = 0;
+  let searchForm = null;
+  let nativeSearchWidth = 0;
+  let headerGap = 10;
+  let wasScrolled = false;
+  let heroHint = null;
+  /** 顶栏搜索框完整展开时的位置（位置配置 / 显示方式变化后重测） */
+  let searchTarget = null;
+  /** 提示按钮点击后主动淡出，避免与飞行中的搜索框重叠 */
+  let hintDismissed = false;
+  let hintDismissedAt = 0;
+
+  const ICON_SEARCH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function lerp(from, to, t) {
+    return from + (to - from) * t;
+  }
+
+  function smoothstep(t) {
+    const x = clamp(t, 0, 1);
+    return x * x * (3 - 2 * x);
+  }
+
+  function isHome() {
+    return location.pathname === HOME_PATH;
+  }
+
+  function scrollTop() {
+    return (scrollBox && scrollBox.scrollTop) || window.scrollY || 0;
+  }
+
+  function visibleHeader() {
+    return [...document.querySelectorAll(HEADER_SEL)].find((el) => el.offsetHeight > 0) || null;
+  }
+
+  function buildHero() {
+    const section = document.createElement('section');
+    section.className = HERO_CLASS;
+    section.setAttribute('aria-label', 'PICKCAT 首页');
+    section.innerHTML =
+      '<div class="pcn-hero-bg" aria-hidden="true"></div>' +
+      '<div class="pcn-hero-inner">' +
+        '<a class="pcn-hero-logo" href="/" aria-label="PICKCAT 首页">' +
+          '<img class="pcn-hero-logo-light" src="/images/brand/pickcat-logo-light.png" alt="PICKCAT">' +
+          '<img class="pcn-hero-logo-dark" src="/images/brand/pickcat-logo-dark.png" alt="" aria-hidden="true">' +
+        '</a>' +
+        '<form class="pcn-hero-search" role="search">' +
+          '<input type="text" name="q" inputmode="search" enterkeyhint="search" autocomplete="off" ' +
+            'placeholder="搜索帖子、用户和作品" aria-label="搜索帖子、用户和作品">' +
+          '<button type="submit" aria-label="搜索" title="搜索">' + ICON_SEARCH + '</button>' +
+        '</form>' +
+      '</div>' +
+      '<button type="button" class="pcn-hero-hint">' +
+        '<span class="pcn-hero-hint-arrow" aria-hidden="true">↓</span>' +
+        '<span>滚动继续刷帖</span>' +
+      '</button>';
+
+    const form = section.querySelector('.pcn-hero-search');
+    const input = form.querySelector('input');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = (input.value || '').trim();
+      if (!q) { input.focus(); return; }
+      location.assign('/search?q=' + encodeURIComponent(q));
+    });
+
+    // 点击提示：先淡出自身，再平滑滚动到 Hero 完全离开、信息流回到正常位置
+    section.querySelector('.pcn-hero-hint').addEventListener('click', () => {
+      hintDismissed = true;
+      hintDismissedAt = Date.now();
+      const hint = section.querySelector('.pcn-hero-hint');
+      if (hint) hint.classList.add('is-dismissed');
+
+      const box = scrollBox || document.querySelector('[data-page-scroll]');
+      const target = Math.max(0, (section.offsetHeight || 0) - headerH);
+      if (box && typeof box.scrollTo === 'function') {
+        box.scrollTo({ top: target, behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: target, behavior: 'smooth' });
+      }
+    });
+
+    return section;
+  }
+
+  /** 记录 Hero 内容在页面顶部的自然位置，作为缩放动画的起点 */
+  function measureStarts(offsetY) {
+    if (!heroLogo || !heroSearch) return;
+    const logoRect = heroLogo.getBoundingClientRect();
+    const searchRect = heroSearch.getBoundingClientRect();
+    if (!logoRect.width || !searchRect.width) return;
+    starts = {
+      logo: {
+        left: logoRect.left,
+        top: logoRect.top + offsetY,
+        width: logoRect.width,
+        height: logoRect.height
+      },
+      search: {
+        left: searchRect.left,
+        top: searchRect.top + offsetY,
+        width: searchRect.width,
+        height: searchRect.height
+      }
+    };
+  }
+
+  const COLLAPSE_PROPS = [
+    'width', 'min-width', 'flex', 'margin-left', 'margin-right',
+    'overflow', 'padding', 'visibility'
+  ];
+
+  function clearSearchCollapse() {
+    if (!searchForm) return;
+    COLLAPSE_PROPS.forEach((prop) => searchForm.style.removeProperty(prop));
+  }
+
+  /** 量取顶栏搜索框完整展开时的宽度与位置：飞行终点与压缩动画都依赖它 */
+  function refreshSearchTarget() {
+    if (!searchForm) return;
+    const header = visibleHeader();
+    if (!header || searchForm.closest('header') !== header) return;
+
+    const saved = COLLAPSE_PROPS.map((prop) => [
+      prop,
+      searchForm.style.getPropertyValue(prop),
+      searchForm.style.getPropertyPriority(prop)
+    ]);
+    saved.forEach(([prop]) => searchForm.style.removeProperty(prop));
+
+    const rect = searchForm.getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(searchForm).borderTopLeftRadius) || 8;
+
+    saved.forEach(([prop, value, priority]) => {
+      if (value) searchForm.style.setProperty(prop, value, priority);
+    });
+
+    if (rect.width > 1 && rect.height > 1) {
+      nativeSearchWidth = Math.round(rect.width);
+      searchTarget = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        radius: Math.min(radius, rect.height / 2)
+      };
+    }
+  }
+
+  /** 首屏把原生搜索压到 0 宽（内容隐藏），随滚动展开到完整宽度 */
+  function collapseSearch(raw, settled) {
+    if (!searchForm) return;
+    if (settled) {
+      clearSearchCollapse();
+      return;
+    }
+
+    const t = smoothstep(clamp((raw - 0.5) / (FADE_END - 0.5), 0, 1));
+    const width = Math.round((nativeSearchWidth || 0) * t);
+    const margin = -Math.round((headerGap / 2) * (1 - t));
+
+    // 顶栏的纯文本 / 纯图标模式给搜索框写了 !important，这里必须同级覆盖
+    searchForm.style.setProperty('width', width + 'px', 'important');
+    searchForm.style.setProperty('min-width', '0px', 'important');
+    searchForm.style.setProperty('flex', '0 0 auto', 'important');
+    searchForm.style.setProperty('margin-left', margin + 'px', 'important');
+    searchForm.style.setProperty('margin-right', margin + 'px', 'important');
+    searchForm.style.setProperty('overflow', 'hidden', 'important');
+    searchForm.style.setProperty('padding', '0', 'important');
+    searchForm.style.setProperty('visibility', 'hidden', 'important');
+  }
+
+  /** 提示文字紧跟搜索框下方 */
+  function updateHintTop() {
+    if (!hero || !starts) return;
+    hero.style.setProperty('--pcn-hint-top', Math.round(starts.search.top + starts.search.height + 24) + 'px');
+  }
+
+  /** 顶栏里 LOGO 与搜索框的实际位置，作为缩放动画的终点 */
+  function targetRects() {
+    const header = visibleHeader();
+    if (!header) return null;
+
+    const logoEl = header.querySelector('a[aria-label="PICKCAT 首页"]')
+      || header.querySelector('a[href="/"]');
+    if (!logoEl) return null;
+
+    // 用真正显示出来的 LOGO 图片尺寸，避免移动端外链盒子比图片略高
+    const logoImg = [...logoEl.querySelectorAll('img')]
+      .find((img) => img.getBoundingClientRect().width > 0);
+    const logoRect = (logoImg || logoEl).getBoundingClientRect();
+    if (!logoRect.width) return null;
+
+    let searchRect;
+    let radius = 8;
+
+    const desktopForm = searchForm && searchForm.closest('header') === header ? searchForm : null;
+
+    if (desktopForm) {
+      // 原生搜索此刻可能被压到 0 宽，终点使用完整展开时记录的位置
+      if (!searchTarget) refreshSearchTarget();
+      if (!searchTarget) return null;
+      searchRect = {
+        left: searchTarget.left,
+        top: searchTarget.top,
+        width: searchTarget.width,
+        height: searchTarget.height
+      };
+      radius = searchTarget.radius || 8;
+    } else {
+      // 移动端：直接使用移动顶栏里的搜索按钮位置
+      const searchEl = [...header.querySelectorAll('form[role="search"], button[aria-label*="搜索"]')]
+        .find((el) => el.getBoundingClientRect().width > 0);
+      if (!searchEl) return null;
+      const rect = searchEl.getBoundingClientRect();
+      searchRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      radius = parseFloat(getComputedStyle(searchEl).borderTopLeftRadius) || 8;
+    }
+
+    if (!searchRect.width || !searchRect.height) return null;
+
+    return {
+      logo: {
+        left: logoRect.left,
+        top: logoRect.top,
+        width: logoRect.width,
+        height: logoRect.height
+      },
+      search: {
+        left: searchRect.left,
+        top: searchRect.top,
+        width: searchRect.width,
+        height: searchRect.height,
+        radius: Math.min(radius, searchRect.height / 2)
+      }
+    };
+  }
+
+  function setBox(el, from, to, t) {
+    el.style.left = lerp(from.left, to.left, t) + 'px';
+    el.style.top = lerp(from.top, to.top, t) + 'px';
+    el.style.width = lerp(from.width, to.width, t) + 'px';
+    el.style.height = lerp(from.height, to.height, t) + 'px';
+  }
+
+  function startFly() {
+    if (flying || !heroLogo || !heroSearch) return;
+    heroLogo.classList.add(FLY_CLASS);
+    heroSearch.classList.add(FLY_CLASS);
+    flying = true;
+  }
+
+  function stopFly() {
+    if (!flying) return;
+    [heroLogo, heroSearch].forEach((el) => {
+      if (!el) return;
+      el.classList.remove(FLY_CLASS);
+      ['left', 'top', 'width', 'height', 'border-radius', 'opacity'].forEach((prop) => {
+        el.style.removeProperty(prop);
+      });
+    });
+    flying = false;
+  }
+
+  /** 移动端底部固定主导航的高度，避免第一行帖子被底栏盖住 */
+  function bottomNavInset() {
+    const nav = document.querySelector('nav[aria-label="主导航"]');
+    if (!nav) return 0;
+    const rect = nav.getBoundingClientRect();
+    if (!rect.height || rect.top < window.innerHeight * 0.5) return 0;
+    if (getComputedStyle(nav).position !== 'fixed') return 0;
+    return rect.height;
+  }
+
+  /**
+   * 首屏高度 = 视口高度 - 列表顶部留白 - 单条帖子高度 - 底部固定栏高度，
+   * 这样首屏底部刚好完整露出一行帖子，第二行落在折叠线以下。
+   */
+  function computeHeroHeight() {
+    if (!hero) return;
+    const firstArticle = document.querySelector('main article');
+    if (!firstArticle) return;
+
+    const heroRect = hero.getBoundingClientRect();
+    const articleRect = firstArticle.getBoundingClientRect();
+    const gap = articleRect.top - heroRect.bottom;
+    // 列表还没渲染出真实高度时先不计算，等下一轮 ensure 再试
+    if (articleRect.height < 40 || gap <= 0 || gap > 480) return;
+
+    const viewportH = (scrollBox && scrollBox.clientHeight) || window.innerHeight;
+    const target = Math.round(viewportH - gap - articleRect.height - bottomNavInset());
+    const height = Math.max(320, target);
+    if (Math.abs(height - lastHeroH) <= 1) return;
+
+    lastHeroH = height;
+    document.documentElement.style.setProperty('--pcn-hero-h', height + 'px');
+    if (!flying && scrollTop() === 0) measureStarts(0);
+    updateHintTop();
+  }
+
+  function updateScrollState() {
+    rafPending = false;
+    if (!document.documentElement.classList.contains(ROOT_CLASS) || !hero) return;
+
+    const y = scrollTop();
+    const heroH = hero.offsetHeight || lastHeroH || 0;
+    // 用 Hero 自身高度决定动画距离，滚动离开首屏时正好完成缩放
+    const distance = Math.max(220, Math.min(520, heroH - headerH));
+    const raw = distance > 0 ? clamp(y / distance, 0, 1) : 0;
+    const settled = raw >= FADE_END;
+
+    const root = document.documentElement;
+    const settledChanged = root.classList.contains(SETTLED_CLASS) !== settled;
+    root.classList.toggle(SETTLED_CLASS, settled);
+    collapseSearch(raw, settled);
+
+    if (heroHint) {
+      // 点击后主动淡出；否则随滚动快速淡出，避免与飞行中的搜索框重叠
+      if (hintDismissed) {
+        heroHint.classList.add('is-dismissed');
+        heroHint.style.pointerEvents = 'none';
+      } else {
+        const hintOpacity = clamp(1 - raw / 0.12, 0, 1);
+        heroHint.style.opacity = String(hintOpacity);
+        heroHint.style.pointerEvents = hintOpacity < 0.2 ? 'none' : '';
+      }
+    }
+    // 回到首屏一段时间后恢复提示，方便再次使用
+    if (raw <= 0 && hintDismissed && Date.now() - hintDismissedAt > 800) {
+      hintDismissed = false;
+      if (heroHint) {
+        heroHint.classList.remove('is-dismissed');
+        heroHint.style.opacity = '';
+        heroHint.style.pointerEvents = '';
+      }
+    }
+
+    if (settledChanged || (raw <= 0 && wasScrolled)) {
+      // 搜索框展开状态变化、回到首屏后，让 topbar 重新对齐中间组
+      window.dispatchEvent(new Event('pcn:topbar-align'));
+    }
+    wasScrolled = raw > 0;
+
+    if (raw <= 0) {
+      stopFly();
+      measureStarts(0);
+      updateHintTop();
+      return;
+    }
+
+    // 首帧滚动或窗口尺寸变化后需重新量起点；若正在动画中，先临时回到文档流再测量
+    if (!starts) {
+      if (flying) stopFly();
+      measureStarts(y);
+    }
+    const targets = targetRects();
+    if (!targets) {
+      stopFly();
+      return;
+    }
+
+    startFly();
+
+    const progress = smoothstep(raw);
+    // 落地前保持完全不透明；到达终点时原生控件已在同一位置接替，直接隐藏不会有跳变
+    const opacity = settled ? 0 : 1;
+
+    setBox(heroLogo, starts.logo, targets.logo, progress);
+    setBox(heroSearch, starts.search, targets.search, progress);
+    heroLogo.style.opacity = String(opacity);
+    heroSearch.style.opacity = String(opacity);
+    heroSearch.style.borderRadius = lerp(999, targets.search.radius, progress) + 'px';
+  }
+
+  function scheduleUpdate() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(updateScrollState);
+  }
+
+  function cleanup() {
+    document.documentElement.classList.remove(ROOT_CLASS, SETTLED_CLASS);
+    document.documentElement.style.removeProperty('--pcn-hero-h');
+    document.documentElement.style.removeProperty('--pcn-hint-top');
+    document.querySelectorAll('.pcn-mobile-header').forEach((el) => el.classList.remove('pcn-mobile-header'));
+    stopFly();
+    clearSearchCollapse();
+    searchForm = null;
+    nativeSearchWidth = 0;
+    searchTarget = null;
+    hintDismissed = false;
+    hintDismissedAt = 0;
+    if (hero && hero.isConnected) hero.remove();
+    hero = null;
+    heroLogo = null;
+    heroSearch = null;
+    heroHint = null;
+    starts = null;
+    lastHeroH = 0;
+  }
+
+  function ensure() {
+    if (!isHome()) {
+      cleanup();
+      return;
+    }
+
+    const headers = [...document.querySelectorAll(HEADER_SEL)];
+    if (!headers.length) return;
+
+    // 站点有两个 header：桌面版与移动版。移动版带 desktop:hidden。
+    const mobileHeader = headers.find((h) => (h.className || '').indexOf('desktop:hidden') !== -1);
+    if (mobileHeader) mobileHeader.classList.add('pcn-mobile-header');
+
+    // 移动端顶栏高度可能随公告等行变化，量出来供 Hero 负边距使用
+    const mobileHeight = mobileHeader ? Math.round(mobileHeader.getBoundingClientRect().height) : 0;
+    if (mobileHeight) {
+      document.documentElement.style.setProperty('--pcn-mobile-header-h', mobileHeight + 'px');
+    }
+
+    // 当前实际可见的顶栏高度，用于判断首屏是否已滚完
+    const visible = headers.find((h) => h.offsetHeight > 0);
+    headerH = visible ? visible.offsetHeight : 0;
+    const desktopHeader = headers.find((h) => h !== mobileHeader);
+    const desktopActive = !!desktopHeader && desktopHeader === visible;
+
+    // 插到最后一个 header 之后：桌面端跳过隐藏的移动 header，移动端则刚好压在移动顶栏下
+    const anchor = headers[headers.length - 1];
+    document.documentElement.classList.add(ROOT_CLASS);
+
+    if (!hero || !hero.isConnected || hero.previousElementSibling !== anchor) {
+      if (hero && hero.isConnected) hero.remove();
+      hero = buildHero();
+      heroLogo = hero.querySelector('.pcn-hero-logo');
+      heroSearch = hero.querySelector('.pcn-hero-search');
+      heroHint = hero.querySelector('.pcn-hero-hint');
+      anchor.insertAdjacentElement('afterend', hero);
+      starts = null;
+      lastHeroH = 0;
+    }
+
+    if (desktopActive) {
+      const nextForm = desktopHeader.querySelector('form[role="search"]');
+      if (nextForm !== searchForm) {
+        searchForm = nextForm;
+        searchTarget = null;
+        nativeSearchWidth = 0;
+      }
+      // 搜索框可能位于左 / 中 / 右任意位置容器，间距取所在容器
+      const parent = searchForm ? searchForm.parentElement : null;
+      headerGap = parseFloat(getComputedStyle(parent || desktopHeader).columnGap)
+        || parseFloat(getComputedStyle(desktopHeader).columnGap)
+        || 10;
+    } else {
+      clearSearchCollapse();
+      searchForm = null;
+      searchTarget = null;
+      nativeSearchWidth = 0;
+    }
+
+    scrollBox = document.querySelector('[data-page-scroll]');
+    computeHeroHeight();
+    updateScrollState();
+
+    // 位置配置 / 显示方式变化后，等 topbar 对齐完成再重测搜索框终点
+    if (desktopActive && !searchTarget) {
+      window.dispatchEvent(new Event('pcn:topbar-align'));
+      requestAnimationFrame(refreshSearchTarget);
+    }
+  }
+
+  document.addEventListener('scroll', scheduleUpdate, { passive: true, capture: true });
+  window.addEventListener('resize', () => {
+    starts = null;
+    nativeSearchWidth = 0;
+    searchTarget = null;
+    requestAnimationFrame(() => {
+      ensure();
+      scheduleUpdate();
+    });
+  });
+  // topbar 重新对齐后，搜索框的实际落点可能变化，重新量一次终点
+  window.addEventListener('pcn:topbar-align', () => {
+    if (!searchForm) return;
+    requestAnimationFrame(refreshSearchTarget);
+  });
+
+  // 顶栏显示方式或入口位置变化后，原生搜索宽度 / 落点都会变，重新测量
+  try {
+    if (chrome && chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (!changes.pcr_topbar_mode && !changes.pcr_topbar_layout) return;
+        nativeSearchWidth = 0;
+        searchTarget = null;
+        ensure();
+      });
+    }
+  } catch (e) { /* 扩展上下文失效时忽略 */ }
+
+  // 站点是 SPA：站点内跳转后尽快移除 / 恢复 Hero，避免在其它页面短暂残留
+  function scheduleEnsure() {
+    setTimeout(ensure, 80);
+    setTimeout(ensure, 400);
+  }
+
+  document.addEventListener('click', (e) => {
+    const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (href.charAt(0) !== '/' || href.indexOf('//') === 0) return;
+    scheduleEnsure();
+  }, true);
+
+  window.addEventListener('popstate', scheduleEnsure);
+
+  ensure();
+  setInterval(ensure, 900);
+})();

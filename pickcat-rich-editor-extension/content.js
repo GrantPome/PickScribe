@@ -153,9 +153,14 @@
     // 5b) 站点自定义图片引用：![<id>]（无网址，由站点渲染时解析）。
     //     必须转成占位元素并原样保留 —— 若当普通文字处理，提交时方括号会被转义成 \!\[…\]，
     //     站点就再也认不出这个图片标记，图片会直接消失。
-    s = s.replace(/!\[([0-9A-Za-z_-]{8,})\]/g, (m, id) =>
-      keep('<span class="' + NS + '-img-ref" contenteditable="false" data-ref="' + escapeAttr(id) + '"' +
-        ' title="图片引用：' + escapeAttr(id) + '（提交后由站点渲染）">图片</span>'));
+    //     另：插入图片后、正式发布前，站点会先写成 ![local:<uuid>]，到提交时才上传并替换成
+    //     真实文件 ID。这个带冒号的本地引用同样必须原样保留，否则上传逻辑找不到它，图片就丢了。
+    s = s.replace(/!\[((?:local:)?[0-9A-Za-z_-]{8,})\]/g, (m, id) => {
+      const isLocal = id.indexOf('local:') === 0;
+      return keep('<span class="' + NS + '-img-ref" contenteditable="false" data-ref="' + escapeAttr(id) + '"' +
+        ' title="' + (isLocal ? '本地图片，发布时自动上传' : '图片引用：' + escapeAttr(id) + '（提交后由站点渲染）') +
+        '">图片</span>');
+    });
 
     // 6) 链接：[text](url "title")
     s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g, (m, txt, url, title) => {
@@ -2672,8 +2677,8 @@
     const snippet = String(insertedSnippet || '');
     let host = null;
 
-    // 1) 站点自定义图片引用 ![<id>]：富文本里渲染成 .pcr-img-ref[data-ref]
-    const ref = (snippet.match(/!\[([0-9A-Za-z_-]{8,})\]/) || [])[1];
+    // 1) 站点自定义图片引用 ![<id>] / ![local:<uuid>]：富文本里渲染成 .pcr-img-ref[data-ref]
+    const ref = (snippet.match(/!\[((?:local:)?[0-9A-Za-z_-]{8,})\]/) || [])[1];
     if (ref) {
       const esc = (window.CSS && CSS.escape) ? CSS.escape(ref) : ref.replace(/"/g, '\\"');
       const el = editor.querySelector('.' + NS + '-img-ref[data-ref="' + esc + '"]');
