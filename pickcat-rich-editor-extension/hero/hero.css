@@ -12,7 +12,6 @@
 /* ============================ 1. 首页顶栏 ============================ */
 
 html.pcn-home-hero header[role="banner"] {
-  background: transparent !important;
   transition: background-color .2s ease, box-shadow .2s ease;
 }
 
@@ -25,15 +24,13 @@ html.pcn-home-hero:not(.pcn-hero-settled) header[role="banner"]:not(.pcn-mobile-
   pointer-events: none !important;
 }
 
-/* 缩放完成：顶栏恢复实色 */
-html.pcn-home-hero.pcn-hero-settled header[role="banner"] {
-  background: var(--ui-bg-shell, #ffffff) !important;
-  box-shadow: 0 1px 0 var(--ui-border, rgba(15, 20, 30, .08)), 0 8px 24px rgba(15, 20, 30, .05);
+/* 文本品牌模式：Hero 不显示 LOGO，左上角原生 LOGO 从首屏起常驻 */
+html.pcn-home-hero.pcn-hero-text-brand:not(.pcn-hero-settled) header[role="banner"]:not(.pcn-mobile-header) a[aria-label="PICKCAT 首页"] {
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
-html.dark.pcn-home-hero.pcn-hero-settled header[role="banner"] {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .08), 0 8px 24px rgba(0, 0, 0, .42);
-}
+/* 顶栏底色统一由 topbar.css 的白色渐变蒙层负责，这里不再覆盖 */
 
 /* 移动端顶栏：首屏让位给 Hero，内容隐藏；缩放完成后恢复 */
 header.pcn-mobile-header > * {
@@ -174,6 +171,38 @@ html.dark .pcn-hero-logo .pcn-hero-logo-light {
 
 html.dark .pcn-hero-logo .pcn-hero-logo-dark {
   display: block;
+}
+
+/* 文字品牌：衬线字体，精致一点；只随页面自然滚动，不参与缩放动画 */
+.pcn-hero-wordmark {
+  display: block;
+  max-width: 100%;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, Georgia, "Times New Roman", serif;
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: .08em;
+  text-align: center;
+  color: var(--ui-text, #1f1f23);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  filter: drop-shadow(0 12px 28px rgba(15, 20, 30, .10));
+  transition: color .15s ease, opacity .15s ease;
+}
+
+html.dark .pcn-hero-wordmark {
+  color: #f4f4f5;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, .5));
+}
+
+.pcn-hero-wordmark:hover {
+  color: var(--ui-primary, #f03e46);
+}
+
+.pcn-hero-wordmark:focus-visible {
+  outline: 2px solid var(--ui-primary, #f03e46);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 /* ============================ 4. Hero 搜索框 ============================ */
@@ -359,6 +388,10 @@ html.dark .pcn-hero-hint:hover {
 
   .pcn-hero-logo {
     width: clamp(180px, 52vw, 220px);
+  }
+
+  .pcn-hero-wordmark {
+    font-size: clamp(28px, 9vw, 40px);
   }
 
   .pcn-hero-search {

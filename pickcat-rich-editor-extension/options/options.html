@@ -251,48 +251,103 @@
         </div>
 
         <h3 class="sub-head">顶部导航</h3>
-        <div class="row">
-          <span class="row-label">顶栏显示方式</span>
-          <div class="font-mode" id="topbarModeRow">
-            <label><input type="radio" name="topbarMode" value="both" id="topbarModeBoth" /><span>图标 + 文本</span></label>
-            <label><input type="radio" name="topbarMode" value="text" id="topbarModeText" /><span>纯文本</span></label>
-            <label><input type="radio" name="topbarMode" value="icon" id="topbarModeIcon" /><span>纯图标</span></label>
+        <div class="row topbar-config-row">
+          <span class="row-label">顶栏组件</span>
+          <div class="topbar-config">
+            <div class="topbar-grid">
+              <div class="topbar-cell">
+                <span class="topbar-cell-name">论坛</span>
+                <select id="topbarPosForum" aria-label="论坛位置">
+                  <option value="left">左</option>
+                  <option value="center">中</option>
+                  <option value="right">右</option>
+                </select>
+                <select id="topbarModeForum" aria-label="论坛状态">
+                  <option value="both">图标 + 文本</option>
+                  <option value="text">纯文本</option>
+                  <option value="icon">纯图标</option>
+                </select>
+              </div>
+              <div class="topbar-cell">
+                <span class="topbar-cell-name">作品</span>
+                <select id="topbarPosWorks" aria-label="作品位置">
+                  <option value="left">左</option>
+                  <option value="center">中</option>
+                  <option value="right">右</option>
+                </select>
+                <select id="topbarModeWorks" aria-label="作品状态">
+                  <option value="both">图标 + 文本</option>
+                  <option value="text">纯文本</option>
+                  <option value="icon">纯图标</option>
+                </select>
+              </div>
+              <div class="topbar-cell">
+                <span class="topbar-cell-name">搜索</span>
+                <select id="topbarPosSearch" aria-label="搜索位置">
+                  <option value="left">左</option>
+                  <option value="center">中</option>
+                  <option value="right">右</option>
+                </select>
+                <select id="topbarModeSearch" aria-label="搜索状态">
+                  <option value="both">图标 + 文本</option>
+                  <option value="text">纯文本</option>
+                  <option value="icon">纯图标</option>
+                </select>
+              </div>
+              <div class="topbar-cell">
+                <span class="topbar-cell-name">创作</span>
+                <select id="topbarPosCreate" aria-label="创作位置">
+                  <option value="left">左</option>
+                  <option value="center">中</option>
+                  <option value="right">右</option>
+                </select>
+                <select id="topbarModeCreate" aria-label="创作状态">
+                  <option value="both">图标 + 文本</option>
+                  <option value="text">纯文本</option>
+                  <option value="icon">纯图标</option>
+                </select>
+              </div>
+            </div>
+            <div class="topbar-preview-wrap">
+              <div class="topbar-preview-head">
+                <span>实时预览</span>
+                <div class="tbp-view-tabs" id="topbarPreviewTabs">
+                  <button type="button" data-view="normal" class="is-active">滚动后</button>
+                  <button type="button" data-view="hero">首屏</button>
+                </div>
+              </div>
+              <div class="topbar-preview" id="topbarPreview" aria-label="顶栏实时预览"></div>
+              <p class="topbar-preview-note">首屏视图下 LOGO 隐藏，左侧组件会贴到最左；滚动后回到 LOGO 右侧。</p>
+            </div>
           </div>
         </div>
 
-        <div class="row">
-          <span class="row-label">顶栏图标位置</span>
-          <div class="topbar-pos" id="topbarPosRow">
-            <label>论坛
-              <select id="topbarPosForum" aria-label="论坛位置">
-                <option value="left">左</option>
-                <option value="center">中</option>
-                <option value="right">右</option>
-              </select>
-            </label>
-            <label>作品
-              <select id="topbarPosWorks" aria-label="作品位置">
-                <option value="left">左</option>
-                <option value="center">中</option>
-                <option value="right">右</option>
-              </select>
-            </label>
-            <label>搜索
-              <select id="topbarPosSearch" aria-label="搜索位置">
-                <option value="left">左</option>
-                <option value="center">中</option>
-                <option value="right">右</option>
-              </select>
-            </label>
-            <label>创作
-              <select id="topbarPosCreate" aria-label="创作位置">
-                <option value="left">左</option>
-                <option value="center">中</option>
-                <option value="right">右</option>
-              </select>
-            </label>
-          </div>
+        <div class="divider"></div>
+
+        <h3 class="sub-head">首屏</h3>
+        <div class="checks">
+          <label class="field switch-row">
+            <span>启用首屏大搜索（品牌 + 搜索框）</span>
+            <input type="checkbox" id="appearanceHomeHero" />
+          </label>
         </div>
+
+        <div class="grid">
+          <label class="field">
+            <span>搜索框上方内容</span>
+            <select id="heroBrandMode" aria-label="搜索框上方内容">
+              <option value="logo">LOGO</option>
+              <option value="custom">自定义文本</option>
+              <option value="preset">系统预设文本（善用搜索功能）</option>
+            </select>
+          </label>
+          <label class="field" id="heroBrandTextRow" hidden>
+            <span>自定义文本 <em>留空时使用预设「善用搜索功能」</em></span>
+            <input id="heroBrandText" type="text" maxlength="24" placeholder="输入搜索框上方的文字" autocomplete="off" spellcheck="false" />
+          </label>
+        </div>
+
+        <p class="note">文本使用衬线字体；选择文本时左上角 LOGO 常驻原位，不再随滚动缩放。关闭首屏大搜索后首页恢复站点原始布局，仅在社区首页 / 生效。</p>
 
         <div class="divider"></div>
 

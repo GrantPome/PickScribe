@@ -149,10 +149,9 @@ html[data-luma="on"] header {
               border-color var(--lg-dur, 400ms) var(--lg-ease);
 }
 
+/* 滚动后也不铺底色：顶栏保持透明，毛玻璃由顶栏组件自己承载 */
 html[data-luma="on"].pcl-scrolled header {
-  background-color: var(--lg-mica);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
+  background-color: transparent;
   border-bottom-color: var(--lg-border-subtle);
 }
 

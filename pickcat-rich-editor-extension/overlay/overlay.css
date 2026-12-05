@@ -1444,6 +1444,12 @@ html.pco-lock body {
   box-shadow: 0 12px 30px -16px rgba(8, 10, 16, 0.42);
 }
 
+/* 正文与「审核中」状态字上下排：状态字单独占一行，不再压住正文 */
+#pco-root .pco-send-ghost-box {
+  display: flex;
+  flex-direction: column;
+}
+
 /* 等待列表刷新时，飞行层自己也带一条进度光带，避免看起来像卡住 */
 #pco-root .pco-send-ghost.is-waiting .pco-composer-box::after {
   content: "";
@@ -1470,11 +1476,10 @@ html.pco-lock body {
   overflow-wrap: anywhere;
 }
 
-/* 审核中：气泡右下角的小状态字，绝对定位不占正文布局 */
+/* 审核中：气泡底部的小状态字，独立成行右对齐，不压正文 */
 #pco-root .pco-send-ghost-status {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
+  align-self: flex-end;
+  margin: 0 8px 6px;
   padding: 1px 7px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--pco-dim) 14%, transparent);

@@ -3,27 +3,32 @@
  *
  * 目标：
  *   1. 把「论坛 / 作品 / 搜索 / 创作」重排为左 / 中 / 右三组，每一项的位置可在设置页单独配置；
- *   2. 设置页可切换三种显示方式：图标 + 文本（默认）、纯文本、纯图标。
+ *   2. 四个入口各自可切换「图标 + 文本 / 纯文本 / 纯图标」三种状态。
  *
  * 实现约束：
  *   - 三组容器是扩展新建的 .pcn-slot 节点，只搬运站点原生元素，不复制、不重建业务节点，
  *     保留站点 Vue 事件与弹层锚点；
  *   - 中间组用左右自动外边距落在可用区域中心，再用 --pcn-shift 补偿两侧宽度差；
  *   - 不改站点业务逻辑，新增节点与样式均使用 pcn- 前缀；
- *   - 存储键 pcr_topbar_mode / pcr_topbar_layout，与设置页保持一致。
+ *   - 存储键 pcr_topbar_mode（旧全局状态，用于迁移）/ pcr_topbar_item_modes（每项状态）/ pcr_topbar_layout。
  */
 
 (() => {
   'use strict';
 
   const MODE_KEY = 'pcr_topbar_mode';
+  const ITEM_MODE_KEY = 'pcr_topbar_item_modes';
   const MODES = ['both', 'text', 'icon'];
   const DEFAULT_MODE = 'both';
 
   const LAYOUT_KEY = 'pcr_topbar_layout';
+  const DEFAULTS_MARKER_KEY = 'pcr_topbar_defaults_v2';
   const ZONES = ['left', 'center', 'right'];
   const ITEMS = ['forum', 'works', 'search', 'create'];
-  const DEFAULT_LAYOUT = { forum: 'center', works: 'center', search: 'center', create: 'right' };
+  const DEFAULT_LAYOUT = { forum: 'center', works: 'center', search: 'center', create: 'center' };
+  const DEFAULT_ITEM_MODES = { forum: 'icon', works: 'icon', search: 'both', create: 'both' };
+  /** 上一版出厂默认：创作靠右。只用于一次性迁移，不覆盖用户自定义 */
+  const LEGACY_DEFAULT_LAYOUT = { forum: 'center', works: 'center', search: 'center', create: 'right' };
 
   const HEADER_SEL = 'header[role="banner"]';
   const NAV_SEL = 'nav[aria-label="内容导航"]';
@@ -37,9 +42,11 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
   };
 
-  let mode = DEFAULT_MODE;
+  let legacyMode = DEFAULT_MODE;
+  let legacyExplicit = false;
+  let itemModes = { ...DEFAULT_ITEM_MODES };
   let layout = { ...DEFAULT_LAYOUT };
-  let appliedMode = null;
+  let appliedItemModes = '';
   let header = null;
   let rightGroup = null;
   let navEl = null;
@@ -54,6 +61,37 @@
 
   function normalizeMode(value) {
     return MODES.indexOf(value) === -1 ? DEFAULT_MODE : value;
+  }
+
+  /** 每项状态独立归一化；缺省项回退到传入的默认组（旧全局状态或新出厂默认） */
+  function normalizeItemModes(raw, fallback) {
+    const base = fallback && typeof fallback === 'object' ? fallback : DEFAULT_ITEM_MODES;
+    const next = {};
+    ITEMS.forEach((key) => {
+      const value = raw && typeof raw === 'object' ? raw[key] : null;
+      const fb = MODES.indexOf(base[key]) === -1 ? DEFAULT_ITEM_MODES[key] : base[key];
+      next[key] = MODES.indexOf(value) === -1 ? fb : value;
+    });
+    return next;
+  }
+
+  /** 旧版全局状态 → 四项统一状态 */
+  function legacyModes(mode) {
+    const value = normalizeMode(mode);
+    return { forum: value, works: value, search: value, create: value };
+  }
+
+  /**
+   * 一次性默认值迁移：
+   * 旧版出厂默认是「创作靠右」，新版改为全部居中。
+   * 只在没有迁移标记、且保存值完全等于旧默认时迁移，避免覆盖用户自定义。
+   */
+  function migrateLegacyLayout(raw) {
+    if (raw && raw[DEFAULTS_MARKER_KEY]) return null;
+    const saved = raw && raw[LAYOUT_KEY];
+    if (!saved || typeof saved !== 'object') return null;
+    const isLegacyDefault = ITEMS.every((key) => saved[key] === LEGACY_DEFAULT_LAYOUT[key]);
+    return isLegacyDefault ? { ...DEFAULT_LAYOUT } : null;
   }
 
   function normalizeLayout(raw) {
@@ -77,18 +115,37 @@
     const fallback = () => {
       if (done) return;
       done = true;
-      mode = DEFAULT_MODE;
+      legacyMode = DEFAULT_MODE;
+      legacyExplicit = false;
+      itemModes = { ...DEFAULT_ITEM_MODES };
       layout = { ...DEFAULT_LAYOUT };
       applyAll();
     };
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-        chrome.storage.local.get([MODE_KEY, LAYOUT_KEY], (raw) => {
+        chrome.storage.local.get([MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY], (raw) => {
           if (done) return;
           if (chrome.runtime && chrome.runtime.lastError) { fallback(); return; }
           done = true;
-          mode = normalizeMode(raw && raw[MODE_KEY]);
-          layout = normalizeLayout(raw && raw[LAYOUT_KEY]);
+
+          legacyExplicit = !!(raw && Object.prototype.hasOwnProperty.call(raw, MODE_KEY));
+          legacyMode = normalizeMode(raw && raw[MODE_KEY]);
+          itemModes = normalizeItemModes(
+            raw && raw[ITEM_MODE_KEY],
+            legacyExplicit ? legacyModes(legacyMode) : DEFAULT_ITEM_MODES
+          );
+
+          const migrated = migrateLegacyLayout(raw);
+          layout = migrated || normalizeLayout(raw && raw[LAYOUT_KEY]);
+
+          // 写回一次性迁移结果与标记，避免下次再按旧默认处理
+          const patch = {};
+          if (migrated) patch[LAYOUT_KEY] = migrated;
+          if (!raw || !raw[DEFAULTS_MARKER_KEY]) patch[DEFAULTS_MARKER_KEY] = true;
+          if (Object.keys(patch).length) {
+            try { chrome.storage.local.set(patch); } catch (e) { /* 写入失败不影响本次渲染 */ }
+          }
+
           applyAll();
         });
         return;
@@ -102,8 +159,18 @@
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
         let changed = false;
+        if (changes[ITEM_MODE_KEY]) {
+          itemModes = normalizeItemModes(
+            changes[ITEM_MODE_KEY].newValue,
+            legacyExplicit ? legacyModes(legacyMode) : DEFAULT_ITEM_MODES
+          );
+          changed = true;
+        }
         if (changes[MODE_KEY]) {
-          mode = normalizeMode(changes[MODE_KEY].newValue);
+          // 旧版全局开关仍然生效：整体覆盖四项，方便脚本或旧设置继续使用
+          legacyExplicit = true;
+          legacyMode = normalizeMode(changes[MODE_KEY].newValue);
+          itemModes = legacyModes(legacyMode);
           changed = true;
         }
         if (changes[LAYOUT_KEY]) {
@@ -115,19 +182,58 @@
     } catch (e) { /* noop */ }
   }
 
-  /** 显示方式（图标 + 文本 / 纯文本 / 纯图标） */
-  function applyMode() {
-    if (!header) return;
-    // 只有显示方式真正变化时才处理搜索框的展开态，
-    // 避免低频看护在用户已展开输入框后又把它收起来。
-    const changed = appliedMode !== mode || header.dataset.pcnMode !== mode;
-    header.dataset.pcnMode = mode;
-    appliedMode = mode;
-    if (!changed) return;
+  /** 创作按钮与其余顶栏组件统一成毛玻璃胶囊。
+      站点的 bg-primary! / text-on-primary! 在 @layer utilities 里且带 !important，
+      普通 CSS（含更高特异性）无法稳定覆盖，这里用内联 !important 直接压过去；
+      悬停态用指针事件同步切换，避免依赖会失效的 :hover 规则。 */
+  function applyCreateStyle(hover) {
+    if (!createBtn) return;
+    createBtn.dataset.pcnCreateStyled = '1';
+    createBtn.style.setProperty('background-color', hover
+      ? 'var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84))'
+      : 'var(--pcn-glass-bg, rgba(255, 255, 255, 0.64))', 'important');
+    createBtn.style.setProperty('color', 'var(--pcn-glass-fg, var(--ui-text, inherit))', 'important');
+    createBtn.style.setProperty('box-shadow',
+      'var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14))', 'important');
+    createBtn.style.setProperty('border',
+      '1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08))', 'important');
+    createBtn.style.setProperty('border-radius', '999px', 'important');
+    createBtn.style.setProperty('backdrop-filter', 'blur(10px) saturate(1.2)', 'important');
+    createBtn.style.setProperty('-webkit-backdrop-filter', 'blur(10px) saturate(1.2)', 'important');
+  }
 
+  function bindCreate(btn) {
+    if (btn.dataset.pcnCreateBound === '1') return;
+    btn.dataset.pcnCreateBound = '1';
+    btn.addEventListener('pointerenter', () => applyCreateStyle(true));
+    btn.addEventListener('pointerleave', () => applyCreateStyle(false));
+    btn.addEventListener('focus', () => applyCreateStyle(true));
+    btn.addEventListener('blur', () => applyCreateStyle(false));
+  }
+
+  /** 每个入口各自的显示状态（图标 + 文本 / 纯文本 / 纯图标） */
+  function applyItemModes() {
+    if (!header) return;
+
+    header.dataset.pcnForumMode = itemModes.forum;
+    header.dataset.pcnWorksMode = itemModes.works;
+    header.dataset.pcnSearchMode = itemModes.search;
+    header.dataset.pcnCreateMode = itemModes.create;
+    // 清掉旧版全局属性，避免残留样式
+    header.removeAttribute('data-pcn-mode');
+
+    const key = ITEMS.map((item) => itemModes[item]).join('|');
+    // 状态没变时不重写内联样式，避免看护周期把悬停背景顶掉
+    const needCreateRestyle = createBtn && createBtn.dataset.pcnCreateStyled !== '1';
+    if (key === appliedItemModes && !needCreateRestyle) return;
+    appliedItemModes = key;
+    applyCreateStyle(false);
+
+    // 只有搜索项的状态真正变化时才处理展开态，
+    // 避免低频看护在用户已展开输入框后又把它收起来。
     const form = header.querySelector('.pcn-search');
     if (!form) return;
-    if (mode === 'both') {
+    if (itemModes.search === 'both') {
       form.classList.remove('is-expanded');
       return;
     }
@@ -154,7 +260,7 @@
     });
 
     document.addEventListener('mousedown', (e) => {
-      if (mode === 'both' || !form.classList.contains('is-expanded')) return;
+      if (itemModes.search === 'both' || !form.classList.contains('is-expanded')) return;
       if (form.contains(e.target)) return;
       if (input && input.value.trim()) return;
       form.classList.remove('is-expanded');
@@ -170,8 +276,9 @@
   function prepareNav(nav) {
     nav.classList.add('pcn-nav');
     nav.querySelectorAll('a[href]').forEach((link) => {
+      const key = (link.getAttribute('href') || '').indexOf('works') !== -1 ? 'works' : 'forum';
+      link.classList.add('pcn-' + key);
       if (!link.querySelector('.pcn-ico')) {
-        const key = (link.getAttribute('href') || '').indexOf('works') !== -1 ? 'works' : 'forum';
         const span = document.createElement('span');
         span.className = 'pcn-ico';
         span.setAttribute('aria-hidden', 'true');
@@ -180,6 +287,11 @@
         if (!link.getAttribute('title')) {
           link.setAttribute('title', (link.textContent || '').trim());
         }
+      }
+      if (link.dataset.pcnSegBound !== '1') {
+        link.dataset.pcnSegBound = '1';
+        link.addEventListener('pointerenter', () => applyNavSegStyle(link));
+        link.addEventListener('pointerleave', () => applyNavSegStyle(null));
       }
     });
   }
@@ -274,10 +386,67 @@
       if (forumLink) desired[layout.forum].push(forumLink);
       if (worksLink) desired[layout.works].push(worksLink);
     }
+    // 搜索入口按钮（搜索页美化的胶囊）与原生搜索框一起进同一组，避免被位置同步清掉
+    const searchTab = header.querySelector('.pcs-searchtab');
+    if (searchTab) desired[layout.search].push(searchTab);
     desired[layout.search].push(searchForm);
     desired[layout.create].push(createBtn);
 
     ZONES.forEach((zone) => syncSlot(zone, desired[zone]));
+    applyNavSegStyle();
+    applyRightGlass();
+  }
+
+  /** 右侧控件（通知 / 头像 / 主题 / 登录等）与创作、搜索统一成毛玻璃胶囊。
+      站点给这些按钮加了 bg-transparent! / text-muted! / hover:bg-accented! 等
+      @layer utilities 的 !important，纯 CSS 压不住，这里统一用内联 !important 写入。 */
+  function applyRightGlass(hoverEl) {
+    if (!rightGroup) return;
+    rightGroup.querySelectorAll(':scope > a[href], :scope > button, :scope > [role="button"]')
+      .forEach((el) => {
+        if (el.classList.contains('pcn-create') || el.classList.contains('pcn-search')) return;
+        if (el.dataset.pcnGlassBound !== '1') {
+          el.dataset.pcnGlassBound = '1';
+          el.addEventListener('pointerenter', () => applyRightGlass(el));
+          el.addEventListener('pointerleave', () => applyRightGlass(null));
+        }
+        const hover = hoverEl === el || el.matches(':hover');
+        el.style.setProperty('background-color', hover
+          ? 'var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84))'
+          : 'var(--pcn-glass-bg, rgba(255, 255, 255, 0.64))', 'important');
+        el.style.setProperty('border',
+          '1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08))', 'important');
+        el.style.setProperty('border-radius', '999px', 'important');
+        el.style.setProperty('box-shadow',
+          'var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14))', 'important');
+        el.style.setProperty('color',
+          'var(--pcn-glass-fg, var(--ui-text, inherit))', 'important');
+      });
+  }
+
+  /** 论坛 / 作品同组时渲染分段控制器：当前路由用深色药丸高亮。
+      站点给作品链接加了 bg-transparent! / hover:bg-accented!（@layer utilities 的 !important），
+      普通 CSS 压不住，这里用内联 !important 控制底色、文字色与投影。 */
+  function applyNavSegStyle(hoverEl) {
+    const links = [forumLink, worksLink].filter(Boolean);
+    if (!links.length) return;
+    const grouped = !!navEl && !navEl.classList.contains('pcn-nav-split');
+    links.forEach((a) => {
+      if (!grouped) {
+        ['background-color', 'color', 'box-shadow'].forEach((prop) => a.style.removeProperty(prop));
+        return;
+      }
+      const active = a.getAttribute('aria-current') === 'page' || a.classList.contains('router-link-active');
+      const hover = hoverEl === a || a.matches(':hover');
+      a.style.setProperty('background-color',
+        active ? 'var(--pcn-seg-active-bg, #1d1d1f)'
+          : hover ? 'var(--pcn-seg-hover-bg, rgba(15, 20, 30, 0.06))' : 'transparent', 'important');
+      a.style.setProperty('color',
+        active ? 'var(--pcn-seg-active-fg, #ffffff)'
+          : 'var(--pcn-seg-fg, var(--ui-text-muted, #5f6875))', 'important');
+      a.style.setProperty('box-shadow',
+        active ? 'var(--pcn-seg-active-shadow, 0 2px 6px rgba(15, 20, 30, 0.22))' : 'none', 'important');
+    });
   }
 
   /**
@@ -308,7 +477,7 @@
 
   function applyAll() {
     if (!header) return;
-    applyMode();
+    applyItemModes();
     applyLayout();
     alignCenter();
   }
@@ -343,6 +512,7 @@
     prepareNav(nav);
     prepareSearch(form);
     create.classList.add('pcn-create');
+    bindCreate(create);
 
     ensureSlots();
     applyAll();

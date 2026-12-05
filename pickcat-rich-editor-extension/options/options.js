@@ -1027,6 +1027,33 @@ const FONT_CUSTOM_KEY = 'pcr_custom_font';
 const IMAGE_ZOOM_KEY = 'pcr_image_zoom';
 /** 键 pcr_g2_radius：与 content.js 的 RADIUS_KEY 保持一致，控制全站 G2 连续圆角（默认开启） */
 const G2_RADIUS_KEY = 'pcr_g2_radius';
+/** 键 pcr_hero_home：与 hero/content.js 的 HERO_KEY 保持一致，控制首页首屏 Hero 大搜索（默认开启） */
+const HOME_HERO_KEY = 'pcr_hero_home';
+/** 键 pcr_hero_brand：与 hero/content.js 的 BRAND_KEY 保持一致，控制搜索框上方的品牌内容 */
+const HOME_HERO_BRAND_KEY = 'pcr_hero_brand';
+/** 系统预设文本：自定义文本留空时使用 */
+const HOME_HERO_BRAND_PRESET = '善用搜索功能';
+
+/** 品牌配置归一：非法值回退到 LOGO 模式 */
+function normalizeHeroBrand(value) {
+  const src = value && typeof value === 'object' ? value : {};
+  const mode = src.mode === 'custom' || src.mode === 'preset' ? src.mode : 'logo';
+  const text = typeof src.text === 'string' ? src.text.trim().slice(0, 24) : '';
+  return { mode, text };
+}
+
+/** 读取表单里的品牌配置，保存前统一清洗 */
+function heroBrandState() {
+  return {
+    mode: $('heroBrandMode').value,
+    text: $('heroBrandText').value.trim().slice(0, 24)
+  };
+}
+
+/** 只有自定义文本需要显示输入框 */
+function syncHeroBrandUi() {
+  $('heroBrandTextRow').hidden = $('heroBrandMode').value !== 'custom';
+}
 /** 键 pcr_luma_skin：与 luma/content.js、弹窗保持一致，控制 Luma·Gran 流光外观（默认开启） */
 const LUMA_KEY = 'pcr_luma_skin';
 /** 键 pcr_luma_cursor：与 luma/content.js 保持一致，控制鼠标球光标（默认开启，依赖 Luma·Gran） */
@@ -1039,18 +1066,24 @@ const PLUS_LINK_KEY = 'pcr_plus_link';
 const BADGE_MENU_KEY = 'pcr_badge_menu';
 /** 键 pcr_badge_swing_sound：与 shared/swing-sound.js 保持一致，控制工牌甩动音效（默认关闭） */
 const BADGE_SOUND_KEY = 'pcr_badge_swing_sound';
-/** 键 pcr_topbar_mode：与 topbar/content.js 保持一致，控制顶栏导航显示方式（默认图标 + 文本） */
+/** 键 pcr_topbar_mode：旧版全局状态，仅用于迁移到每项独立状态 */
 const TOPBAR_MODE_KEY = 'pcr_topbar_mode';
+/** 键 pcr_topbar_item_modes：论坛 / 作品 / 搜索 / 创作各自的显示状态 */
+const TOPBAR_ITEM_MODE_KEY = 'pcr_topbar_item_modes';
 const TOPBAR_MODES = ['both', 'text', 'icon'];
+const TOPBAR_ITEM_MODE_DEFAULTS = { forum: 'icon', works: 'icon', search: 'both', create: 'both' };
 /** 键 pcr_topbar_layout：与 topbar/content.js 保持一致，控制论坛 / 作品 / 搜索 / 创作的左右中位置 */
 const TOPBAR_LAYOUT_KEY = 'pcr_topbar_layout';
+const TOPBAR_DEFAULTS_MARKER_KEY = 'pcr_topbar_defaults_v2';
 const TOPBAR_ZONES = ['left', 'center', 'right'];
-const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'right' };
-const TOPBAR_LAYOUT_ITEMS = [
-  ['forum', 'topbarPosForum'],
-  ['works', 'topbarPosWorks'],
-  ['search', 'topbarPosSearch'],
-  ['create', 'topbarPosCreate']
+const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'center' };
+/** 上一版出厂默认：创作靠右，仅用于一次性迁移 */
+const TOPBAR_LEGACY_DEFAULT_LAYOUT = { forum: 'center', works: 'center', search: 'center', create: 'right' };
+const TOPBAR_ITEMS = [
+  { key: 'forum', label: '论坛', posId: 'topbarPosForum', modeId: 'topbarModeForum' },
+  { key: 'works', label: '作品', posId: 'topbarPosWorks', modeId: 'topbarModeWorks' },
+  { key: 'search', label: '搜索', posId: 'topbarPosSearch', modeId: 'topbarModeSearch' },
+  { key: 'create', label: '创作', posId: 'topbarPosCreate', modeId: 'topbarModeCreate' }
 ];
 
 /** 与 content.js / shared/font-host.js 保持一致的字体库位置 */
@@ -1227,18 +1260,37 @@ function applyLumaState(on) {
   if (follow) follow.disabled = !on;
 }
 
-function syncTopbarMode(value) {
-  const mode = TOPBAR_MODES.indexOf(value) === -1 ? 'both' : value;
-  $('topbarModeBoth').checked = mode === 'both';
-  $('topbarModeText').checked = mode === 'text';
-  $('topbarModeIcon').checked = mode === 'icon';
+/** 归一化每项显示状态；缺失项回退 fallback（默认 both，或旧版全局状态） */
+function normalizeTopbarItemModes(raw, fallback) {
+  const base = fallback && typeof fallback === 'object' ? fallback : TOPBAR_ITEM_MODE_DEFAULTS;
+  const next = {};
+  TOPBAR_ITEMS.forEach(({ key }) => {
+    const value = raw && typeof raw === 'object' ? raw[key] : null;
+    const fb = TOPBAR_MODES.indexOf(base[key]) === -1 ? TOPBAR_ITEM_MODE_DEFAULTS[key] : base[key];
+    next[key] = TOPBAR_MODES.indexOf(value) === -1 ? fb : value;
+  });
+  return next;
 }
 
-/** 归一化顶栏位置配置，缺失或非法值回退默认（论坛 / 作品 / 搜索居中，创作靠右） */
+function syncTopbarItemModes(value) {
+  const next = normalizeTopbarItemModes(value, topbarItemModesFallback);
+  TOPBAR_ITEMS.forEach(({ key, modeId }) => {
+    const el = $(modeId);
+    if (el) el.value = next[key];
+  });
+}
+
+/** 旧版全局状态 → 四项统一状态 */
+function topbarModesFromLegacy(mode) {
+  const value = TOPBAR_MODES.indexOf(mode) === -1 ? 'both' : mode;
+  return { forum: value, works: value, search: value, create: value };
+}
+
+/** 归一化顶栏位置配置，缺失或非法值回退默认（四项均居中） */
 function normalizeTopbarLayout(raw) {
   const next = { ...TOPBAR_LAYOUT_DEFAULTS };
   if (raw && typeof raw === 'object') {
-    TOPBAR_LAYOUT_ITEMS.forEach(([key]) => {
+    TOPBAR_ITEMS.forEach(({ key }) => {
       if (TOPBAR_ZONES.indexOf(raw[key]) !== -1) next[key] = raw[key];
     });
   }
@@ -1247,26 +1299,113 @@ function normalizeTopbarLayout(raw) {
 
 function syncTopbarLayout(value) {
   const next = normalizeTopbarLayout(value);
-  TOPBAR_LAYOUT_ITEMS.forEach(([key, id]) => {
-    const el = $(id);
+  TOPBAR_ITEMS.forEach(({ key, posId }) => {
+    const el = $(posId);
     if (el) el.value = next[key];
   });
 }
 
-/** 当前手动修改的顶栏位置，避免每次 change 都重新读 storage */
+/** 当前手动修改的顶栏配置，避免每次 change 都重新读 storage */
 let topbarLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
+let topbarItemModes = { ...TOPBAR_ITEM_MODE_DEFAULTS };
+let topbarItemModesFallback = { ...TOPBAR_ITEM_MODE_DEFAULTS };
+/** 预览状态：normal = 滚动后（LOGO 显示），hero = 首屏（LOGO 隐藏，左侧组件贴最左） */
+let topbarPreviewView = 'normal';
+
+/** 预览用小图标 */
+const TBP_ICONS = {
+  forum: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>',
+  works: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  theme: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>'
+};
+
+function previewItem(key, label, mode) {
+  let inner = '';
+  if (key === 'forum' || key === 'works') {
+    inner = '<span class="tbp-ico">' + TBP_ICONS[key] + '</span><span class="tbp-text">' + label + '</span>';
+  } else if (key === 'search') {
+    if (mode === 'both') {
+      inner = '<span class="tbp-search-box"><span class="tbp-text">搜索帖子、用户和作品</span>'
+        + '<span class="tbp-ico">' + TBP_ICONS.search + '</span></span>';
+    } else {
+      inner = '<span class="tbp-ico">' + TBP_ICONS.search + '</span><span class="tbp-text">搜索</span>';
+    }
+  } else if (key === 'create') {
+    inner = '<span class="tbp-ico">' + TBP_ICONS.plus + '</span><span class="tbp-text">创作</span>';
+  }
+  return '<span class="tbp-item tbp-' + key + ' is-' + mode + '">' + inner + '</span>';
+}
+
+/** 实时预览：把当前下拉框选择映射成顶栏示意，首屏视图会演示左侧组件贴最左 */
+function renderTopbarPreview() {
+  const box = $('topbarPreview');
+  if (!box) return;
+  box.classList.toggle('is-hero', topbarPreviewView === 'hero');
+  document.querySelectorAll('#topbarPreviewTabs button').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === topbarPreviewView);
+  });
+
+  const zones = { left: [], center: [], right: [] };
+  TOPBAR_ITEMS.forEach(({ key, label }) => {
+    const zone = TOPBAR_ZONES.indexOf(topbarLayout[key]) === -1 ? 'left' : topbarLayout[key];
+    zones[zone].push(previewItem(key, label, topbarItemModes[key] || 'both'));
+  });
+
+  box.innerHTML = '<div class="tbp-bar">'
+    + '<span class="tbp-logo">PICKCAT</span>'
+    + '<span class="tbp-zone tbp-zone-left">' + zones.left.join('') + '</span>'
+    + '<span class="tbp-zone tbp-zone-center">' + zones.center.join('') + '</span>'
+    + '<span class="tbp-zone tbp-zone-right">' + zones.right.join('') + '</span>'
+    + '<span class="tbp-actions">'
+    + '<span class="tbp-icon-btn">' + TBP_ICONS.theme + '</span>'
+    + '<span class="tbp-login">登录</span>'
+    + '<span class="tbp-register">注册</span>'
+    + '</span>'
+    + '</div>';
+}
 
 async function loadAppearance() {
   const raw = await chrome.storage.local.get([
-    HARMONY_FONT_KEY, IMAGE_ZOOM_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, G2_RADIUS_KEY, BADGE_MENU_KEY,
-    BADGE_SOUND_KEY, LUMA_KEY, LUMA_CURSOR_KEY, LUMA_CURSOR_FOLLOW_KEY, TOPBAR_MODE_KEY, TOPBAR_LAYOUT_KEY
+    HARMONY_FONT_KEY, IMAGE_ZOOM_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, G2_RADIUS_KEY, HOME_HERO_KEY,
+    HOME_HERO_BRAND_KEY, BADGE_MENU_KEY,
+    BADGE_SOUND_KEY, LUMA_KEY, LUMA_CURSOR_KEY, LUMA_CURSOR_FOLLOW_KEY, TOPBAR_MODE_KEY,
+    TOPBAR_ITEM_MODE_KEY, TOPBAR_LAYOUT_KEY, TOPBAR_DEFAULTS_MARKER_KEY
   ]);
-  syncTopbarMode(raw[TOPBAR_MODE_KEY]);
-  topbarLayout = normalizeTopbarLayout(raw[TOPBAR_LAYOUT_KEY]);
+
+  // 旧版全局状态显式存在时才作为缺省值，否则使用新版每项默认
+  const legacyExplicit = Object.prototype.hasOwnProperty.call(raw, TOPBAR_MODE_KEY);
+  topbarItemModesFallback = legacyExplicit
+    ? topbarModesFromLegacy(raw[TOPBAR_MODE_KEY])
+    : { ...TOPBAR_ITEM_MODE_DEFAULTS };
+  topbarItemModes = normalizeTopbarItemModes(raw[TOPBAR_ITEM_MODE_KEY], topbarItemModesFallback);
+  syncTopbarItemModes(topbarItemModes);
+
+  // 旧版出厂默认（创作靠右）一次性迁移到四项居中；只迁移完全等于旧默认的值
+  let migratedLayout = null;
+  const savedLayout = raw[TOPBAR_LAYOUT_KEY];
+  if (!raw[TOPBAR_DEFAULTS_MARKER_KEY] && savedLayout && typeof savedLayout === 'object'
+    && TOPBAR_ITEMS.every(({ key }) => savedLayout[key] === TOPBAR_LEGACY_DEFAULT_LAYOUT[key])) {
+    migratedLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
+  }
+  topbarLayout = migratedLayout || normalizeTopbarLayout(savedLayout);
   syncTopbarLayout(topbarLayout);
+
+  if (migratedLayout || !raw[TOPBAR_DEFAULTS_MARKER_KEY]) {
+    const patch = { [TOPBAR_DEFAULTS_MARKER_KEY]: true };
+    if (migratedLayout) patch[TOPBAR_LAYOUT_KEY] = migratedLayout;
+    try { await chrome.storage.local.set(patch); } catch (e) { /* 写入失败不影响本次显示 */ }
+  }
+  renderTopbarPreview();
   $('appearanceHarmonyFont').checked = raw[HARMONY_FONT_KEY] !== false && raw[HARMONY_FONT_KEY] !== '0';
   $('appearanceImageZoom').checked = raw[IMAGE_ZOOM_KEY] !== false && raw[IMAGE_ZOOM_KEY] !== '0';
   $('appearanceG2Radius').checked = raw[G2_RADIUS_KEY] !== false && raw[G2_RADIUS_KEY] !== '0';
+  $('appearanceHomeHero').checked = raw[HOME_HERO_KEY] !== false && raw[HOME_HERO_KEY] !== '0';
+  const heroBrand = normalizeHeroBrand(raw[HOME_HERO_BRAND_KEY]);
+  $('heroBrandMode').value = heroBrand.mode;
+  $('heroBrandText').value = heroBrand.text;
+  syncHeroBrandUi();
   $('appearanceLuma').checked = raw[LUMA_KEY] !== false && raw[LUMA_KEY] !== '0';
   $('appearanceLumaCursor').checked = raw[LUMA_CURSOR_KEY] === true;
   $('appearanceLumaCursorFollow').checked = raw[LUMA_CURSOR_FOLLOW_KEY] !== false
@@ -1300,6 +1439,27 @@ $('appearanceG2Radius').addEventListener('change', async (e) => {
   setStatus(e.target.checked ? '已启用全站 G2 连续圆角' : '已恢复站点原圆角', 'ok');
 });
 
+// 首屏大搜索：hero/content.js 监听存储变更后即时启停首页 Hero
+$('appearanceHomeHero').addEventListener('change', async (e) => {
+  await chrome.storage.local.set({ [HOME_HERO_KEY]: e.target.checked });
+  setStatus(e.target.checked ? '已启用首屏大搜索' : '已关闭首屏大搜索，首页恢复原始布局', 'ok');
+});
+
+// 首屏品牌：LOGO / 自定义文本 / 系统预设文本，保存后由 hero/content.js 即时重建
+$('heroBrandMode').addEventListener('change', async () => {
+  syncHeroBrandUi();
+  const brand = heroBrandState();
+  await chrome.storage.local.set({ [HOME_HERO_BRAND_KEY]: brand });
+  const label = brand.mode === 'logo' ? 'LOGO' : (brand.mode === 'preset' ? '预设文本' : '自定义文本');
+  setStatus('搜索框上方内容已切换为' + label, 'ok');
+});
+
+$('heroBrandText').addEventListener('change', async () => {
+  const brand = heroBrandState();
+  await chrome.storage.local.set({ [HOME_HERO_BRAND_KEY]: brand });
+  setStatus(brand.text ? '首屏自定义文本已保存' : '自定义文本为空，将使用预设 ' + HOME_HERO_BRAND_PRESET, 'ok');
+});
+
 // Luma·Gran 外观：设置页即时换肤，站点页面通过 storage 变更同步
 $('appearanceLuma').addEventListener('change', async (e) => {
   await chrome.storage.local.set({ [LUMA_KEY]: e.target.checked });
@@ -1319,21 +1479,28 @@ $('appearanceLumaCursorFollow').addEventListener('change', async (e) => {
   setStatus(e.target.checked ? '已启用吸附跟随' : '已关闭吸附跟随', 'ok');
 });
 
-// 顶栏显示方式：写入后由 topbar/content.js 通过 storage 变更即时同步
-['topbarModeBoth', 'topbarModeText', 'topbarModeIcon'].forEach((id) => {
-  $(id).addEventListener('change', async (e) => {
-    if (!e.target.checked) return;
-    await chrome.storage.local.set({ [TOPBAR_MODE_KEY]: e.target.value });
-    setStatus('顶栏显示方式已更新', 'ok');
+// 顶栏组件：论坛 / 作品 / 搜索 / 创作分别设置显示状态与左右中位置
+TOPBAR_ITEMS.forEach(({ key, posId, modeId }) => {
+  $(modeId).addEventListener('change', async (e) => {
+    topbarItemModes = { ...topbarItemModes, [key]: e.target.value };
+    renderTopbarPreview();
+    await chrome.storage.local.set({ [TOPBAR_ITEM_MODE_KEY]: topbarItemModes });
+    setStatus('顶栏组件状态已更新', 'ok');
+  });
+
+  $(posId).addEventListener('change', async (e) => {
+    topbarLayout = { ...topbarLayout, [key]: e.target.value };
+    renderTopbarPreview();
+    await chrome.storage.local.set({ [TOPBAR_LAYOUT_KEY]: topbarLayout });
+    setStatus('顶栏组件位置已更新', 'ok');
   });
 });
 
-// 顶栏图标位置：论坛 / 作品 / 搜索 / 创作分别可选左 / 中 / 右
-TOPBAR_LAYOUT_ITEMS.forEach(([key, id]) => {
-  $(id).addEventListener('change', async (e) => {
-    topbarLayout = { ...topbarLayout, [key]: e.target.value };
-    await chrome.storage.local.set({ [TOPBAR_LAYOUT_KEY]: topbarLayout });
-    setStatus('顶栏图标位置已更新', 'ok');
+// 预览切换：滚动后 / 首屏
+document.querySelectorAll('#topbarPreviewTabs button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    topbarPreviewView = btn.dataset.view === 'hero' ? 'hero' : 'normal';
+    renderTopbarPreview();
   });
 });
 
@@ -1345,6 +1512,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
     $('appearanceLuma').checked = on;
     applyLumaState(on);
   }
+  if (changes[HOME_HERO_KEY]) {
+    const v = changes[HOME_HERO_KEY].newValue;
+    $('appearanceHomeHero').checked = v !== false && v !== '0';
+  }
+  if (changes[HOME_HERO_BRAND_KEY]) {
+    const brand = normalizeHeroBrand(changes[HOME_HERO_BRAND_KEY].newValue);
+    $('heroBrandMode').value = brand.mode;
+    $('heroBrandText').value = brand.text;
+    syncHeroBrandUi();
+  }
   if (changes[LUMA_CURSOR_KEY]) {
     $('appearanceLumaCursor').checked = changes[LUMA_CURSOR_KEY].newValue === true;
   }
@@ -1353,11 +1530,21 @@ chrome.storage.onChanged.addListener((changes, area) => {
     $('appearanceLumaCursorFollow').checked = v !== false && v !== '0';
   }
   if (changes[TOPBAR_MODE_KEY]) {
-    syncTopbarMode(changes[TOPBAR_MODE_KEY].newValue);
+    // 旧版全局状态变化时，四项一起回退到该状态
+    topbarItemModesFallback = topbarModesFromLegacy(changes[TOPBAR_MODE_KEY].newValue);
+    topbarItemModes = normalizeTopbarItemModes(null, topbarItemModesFallback);
+    syncTopbarItemModes(topbarItemModes);
+    renderTopbarPreview();
+  }
+  if (changes[TOPBAR_ITEM_MODE_KEY]) {
+    topbarItemModes = normalizeTopbarItemModes(changes[TOPBAR_ITEM_MODE_KEY].newValue, topbarItemModesFallback);
+    syncTopbarItemModes(topbarItemModes);
+    renderTopbarPreview();
   }
   if (changes[TOPBAR_LAYOUT_KEY]) {
     topbarLayout = normalizeTopbarLayout(changes[TOPBAR_LAYOUT_KEY].newValue);
     syncTopbarLayout(topbarLayout);
+    renderTopbarPreview();
   }
 });
 

@@ -107,10 +107,9 @@
         '</a>' +
         '<div class="pcs-form-wrap">' +
           '<form class="pcs-form" role="search" autocomplete="off">' +
-            '<span class="pcs-form-ico">' + ICONS.search + '</span>' +
             '<input class="pcs-input" type="search" name="q" placeholder="搜索帖子、用户和作品" ' +
               'autocomplete="off" spellcheck="false" aria-label="搜索帖子、用户和作品" />' +
-            '<button class="pcs-submit" type="submit">查找</button>' +
+            '<button class="pcs-submit" type="submit" aria-label="搜索" title="搜索">' + ICONS.search + '</button>' +
           '</form>' +
           '<div class="pcs-history">' +
             '<div class="pcs-history-head">' +
@@ -470,8 +469,11 @@
       next.className = HOME_BTN;
       next.setAttribute('role', 'button');
       next.setAttribute('aria-label', '搜索');
-      next.innerHTML = ICONS.search + '<span>搜索</span>';
+      next.innerHTML = '<span class="pcs-searchtab-text">搜索帖子、用户和作品</span>'
+        + '<span class="pcs-searchtab-ico">' + ICONS.search + '</span>';
       form.parentNode.insertBefore(next, form);
+      // 胶囊宽度会改变顶栏中间组的宽度，通知 topbar 重新居中
+      window.dispatchEvent(new Event('pcn:topbar-align'));
     });
 
     // 站点重渲染后可能留下没有对应输入框的孤立按钮

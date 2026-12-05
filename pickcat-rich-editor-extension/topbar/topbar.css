@@ -7,8 +7,8 @@
  *   - 中间容器获得左右自动外边距，落在可用区域中心，再由脚本用 --pcn-shift 精确补偿；
  *   - 站点 LOGO 仍贴左，主题 / 通知 / 头像仍贴右。
  *
- * 三种显示方式由 header[data-pcn-mode] 切换：
- *   both（默认）图标 + 文本 / text 纯文本 / icon 纯图标。
+ * 三种显示状态由每项独立的数据属性切换：
+ *   header[data-pcn-forum-mode] / works / search / create，取值 both / text / icon。
  */
 
 /* ============================ 1. 位置容器 ============================ */
@@ -32,6 +32,13 @@ header.pcn-header .pcn-slot:empty {
   display: none !important;
 }
 
+/* 左侧组：首页首屏顶栏 LOGO 隐藏时贴到最左；LOGO 出现时随滚动让出位置。
+   --pcn-left-progress 由 hero/content.js 按滚动进度写入（0 隐藏 → 1 显示）。 */
+header.pcn-header .pcn-slot-left {
+  position: relative;
+  left: calc((var(--pcn-left-progress, 1) - 1) * var(--pcn-left-inset, 0px));
+}
+
 /* 中间组：左右自动外边距 + 脚本位移补偿 */
 header.pcn-header .pcn-slot-center {
   margin-left: auto !important;
@@ -51,7 +58,7 @@ header.pcn-header .pcn-nav-split {
 }
 
 header.pcn-header .pcn-nav {
-  gap: 8px;
+  gap: 2px;
 }
 
 /* 站点在宽屏给 nav 加了左侧外边距（ml-6），放进位置容器后由容器 gap 负责间距 */
@@ -73,17 +80,19 @@ header.pcn-header .pcn-nav .pcn-ico svg {
   display: block;
 }
 
-/* 纯文本：隐藏论坛 / 作品的图标 */
-header.pcn-header[data-pcn-mode="text"] .pcn-nav .pcn-ico {
+/* 纯文本：只隐藏对应入口的图标，文字保留 */
+header.pcn-header[data-pcn-forum-mode="text"] .pcn-forum .pcn-ico,
+header.pcn-header[data-pcn-works-mode="text"] .pcn-works .pcn-ico {
   display: none;
 }
 
-header.pcn-header[data-pcn-mode="text"] .pcn-create > svg {
+header.pcn-header[data-pcn-create-mode="text"] .pcn-create > svg {
   display: none !important;
 }
 
-/* 纯图标：导航与创作都收成 40px 方形按钮，文字用 font-size: 0 隐藏 */
-header.pcn-header[data-pcn-mode="icon"] .pcn-nav a {
+/* 纯图标：对应入口收成 40px 方形按钮，文字用 font-size: 0 隐藏 */
+header.pcn-header[data-pcn-forum-mode="icon"] .pcn-forum,
+header.pcn-header[data-pcn-works-mode="icon"] .pcn-works {
   width: 40px;
   min-width: 40px;
   padding-left: 0 !important;
@@ -93,7 +102,7 @@ header.pcn-header[data-pcn-mode="icon"] .pcn-nav a {
   justify-content: center;
 }
 
-header.pcn-header[data-pcn-mode="icon"] .pcn-create {
+header.pcn-header[data-pcn-create-mode="icon"] .pcn-create {
   width: 40px;
   min-width: 40px;
   padding-left: 0 !important;
@@ -102,24 +111,10 @@ header.pcn-header[data-pcn-mode="icon"] .pcn-create {
   font-size: 0 !important;
 }
 
-/* 纯图标模式下取消创作按钮的品牌红，和主题 / 搜索图标保持一致。
-   站点的 bg-primary! / text-on-primary! 位于 @layer utilities。
-   注意：扩展注入的 CSS 里不能声明 @layer——它会在站点自己的 layer
-   顺序声明之前注册 utilities 层，使站点的 utilities 层优先级掉到 base 之下，
-   导致全站 px/gap 等工具类失效。这里改用更高特异性 + !important 覆盖。 */
-header.pcn-header[data-pcn-mode="icon"] .pcn-create {
-  background-color: transparent !important;
-  color: var(--ui-text-muted, #5f6875) !important;
-  box-shadow: none !important;
-}
-
-header.pcn-header[data-pcn-mode="icon"] .pcn-create:hover,
-header.pcn-header[data-pcn-mode="icon"] .pcn-create:active {
-  background-color: var(--ui-bg-elevated, rgba(127, 127, 127, .12)) !important;
-  color: var(--ui-text, currentColor) !important;
-}
-
-header.pcn-header[data-pcn-mode="icon"] .pcn-create:focus-visible {
+/* 创作项为纯图标时取消品牌红。
+   站点 bg-primary! / text-on-primary! 位于 @layer utilities，普通规则无法稳定覆盖，
+   因此背景与文字色由 content.js 以 inline !important 写入；这里只保留尺寸与焦点样式。 */
+header.pcn-header[data-pcn-create-mode="icon"] .pcn-create:focus-visible {
   outline: 2px solid var(--ui-primary, #f03e46);
   outline-offset: 2px;
 }
@@ -163,16 +158,16 @@ header.pcn-header .pcn-search-ico {
 }
 
 /* 纯文本模式只留文字，纯图标模式只留放大镜 */
-header.pcn-header[data-pcn-mode="text"] .pcn-search-ico {
+header.pcn-header[data-pcn-search-mode="text"] .pcn-search-ico {
   display: none;
 }
 
-header.pcn-header[data-pcn-mode="icon"] .pcn-search-text {
+header.pcn-header[data-pcn-search-mode="icon"] .pcn-search-text {
   display: none;
 }
 
 /* 纯图标模式下与其它图标按钮统一为 40px 方形 */
-header.pcn-header[data-pcn-mode="icon"] .pcn-search-toggle {
+header.pcn-header[data-pcn-search-mode="icon"] .pcn-search-toggle {
   width: 40px;
   min-width: 40px;
   padding-left: 0;
@@ -181,19 +176,207 @@ header.pcn-header[data-pcn-mode="icon"] .pcn-search-toggle {
 }
 
 /* 收起态：表单宽度归零到内容宽，原生输入区隐藏，露出触发按钮 */
-header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded),
-header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) {
+header.pcn-header[data-pcn-search-mode="text"] .pcn-search:not(.is-expanded),
+header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) {
   width: auto !important;
   min-width: 0 !important;
   flex: 0 0 auto !important;
 }
 
-header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded) > [data-slot="root"],
-header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) > [data-slot="root"] {
+header.pcn-header[data-pcn-search-mode="text"] .pcn-search:not(.is-expanded) > [data-slot="root"],
+header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) > [data-slot="root"] {
   display: none !important;
 }
 
-header.pcn-header[data-pcn-mode="text"] .pcn-search:not(.is-expanded) .pcn-search-toggle,
-header.pcn-header[data-pcn-mode="icon"] .pcn-search:not(.is-expanded) .pcn-search-toggle {
+header.pcn-header[data-pcn-search-mode="text"] .pcn-search:not(.is-expanded) .pcn-search-toggle,
+header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) .pcn-search-toggle {
   display: inline-flex;
 }
+
+/* ============================ 4. 透明顶栏与毛玻璃组件 ============================ */
+
+/* 顶栏底条：恢复一条白色渐变蒙层，顶部最实、向下渐隐到透明 */
+header.pcn-header {
+  --pcn-glass-bg: rgba(255, 255, 255, 0.42);
+  --pcn-glass-bg-hover: rgba(255, 255, 255, 0.58);
+  --pcn-glass-border: rgba(15, 20, 30, 0.08);
+  --pcn-glass-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
+                      0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --pcn-glass-fg: var(--ui-text, #1c1c1e);
+  --pcn-seg-fg: var(--ui-text, #1c1c1e);
+  --pcn-seg-active-bg: color-mix(in srgb, var(--ui-primary, #fa322d) 12%, transparent);
+  --pcn-seg-active-fg: var(--ui-primary, #fa322d);
+  --pcn-seg-active-shadow: 0 1px 2px rgba(15, 20, 30, 0.06);
+  --pcn-seg-hover-bg: rgba(15, 20, 30, 0.06);
+  background-color: transparent !important;
+  background-image: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.7),
+    rgba(255, 255, 255, 0.34) 62%,
+    rgba(255, 255, 255, 0)) !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.dark header.pcn-header {
+  --pcn-glass-bg: rgba(34, 34, 38, 0.38);
+  --pcn-glass-bg-hover: rgba(48, 48, 54, 0.48);
+  --pcn-glass-border: rgba(255, 255, 255, 0.12);
+  --pcn-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3),
+                      0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --pcn-glass-fg: var(--ui-text, #f5f5f7);
+  --pcn-seg-fg: rgba(255, 255, 255, 0.88);
+  --pcn-seg-active-bg: color-mix(in srgb, var(--ui-primary, #fa322d) 18%, transparent);
+  --pcn-seg-active-fg: color-mix(in srgb, var(--ui-primary, #fa322d) 82%, #fff);
+  --pcn-seg-active-shadow: none;
+  --pcn-seg-hover-bg: rgba(255, 255, 255, 0.08);
+  background-image: linear-gradient(180deg,
+    rgba(14, 14, 16, 0.64),
+    rgba(14, 14, 16, 0.3) 62%,
+    rgba(14, 14, 16, 0)) !important;
+}
+
+/* 论坛 / 作品：拆分到不同位置时各自成独立胶囊（同组时由分段控制器承载） */
+header.pcn-header .pcn-slot > .pcn-forum,
+header.pcn-header .pcn-slot > .pcn-works {
+  border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
+  border-radius: 999px;
+  background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14)) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  transition: background-color .16s ease, color .16s ease;
+}
+
+header.pcn-header .pcn-slot > .pcn-forum:hover,
+header.pcn-header .pcn-slot > .pcn-works:hover {
+  background-color: var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.58));
+}
+
+/* 原生搜索框（启用搜索页美化时它会被隐藏，仅在其它情形可见） */
+header.pcn-header .pcn-search,
+header[role="banner"] form[role="search"] {
+  border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
+  border-radius: 999px;
+  background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+header.pcn-header .pcn-search input,
+header[role="banner"] form[role="search"] input {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+header.pcn-header .pcn-search-toggle {
+  border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
+  border-radius: 999px;
+  background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+html.dark header.pcn-header .pcn-slot > .pcn-forum,
+html.dark header.pcn-header .pcn-slot > .pcn-works,
+html.dark header.pcn-header .pcn-search,
+html.dark header.pcn-header .pcn-search-toggle,
+html.dark header[role="banner"] form[role="search"] {
+  border-color: var(--pcn-glass-border, rgba(255, 255, 255, 0.12));
+  background-color: var(--pcn-glass-bg, rgba(34, 34, 38, 0.38));
+}
+
+html.dark header.pcn-header .pcn-search,
+html.dark header.pcn-header .pcn-search-toggle,
+html.dark header[role="banner"] form[role="search"] {
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(0, 0, 0, 0.5));
+}
+
+html.dark header.pcn-header .pcn-slot > .pcn-forum,
+html.dark header.pcn-header .pcn-slot > .pcn-works {
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(0, 0, 0, 0.5)) !important;
+}
+
+html.dark header.pcn-header .pcn-slot > .pcn-forum:hover,
+html.dark header.pcn-header .pcn-slot > .pcn-works:hover {
+  background-color: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
+}
+
+/* 论坛 / 作品同组时：分段控制器（Segmented Control） */
+header.pcn-header .pcn-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--pcn-glass-border);
+  border-radius: 999px;
+  background-color: var(--pcn-glass-bg);
+  box-shadow: var(--pcn-glass-shadow);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+/* 拆分到不同位置时导航清空，隐藏容器，链接各自成胶囊 */
+header.pcn-header .pcn-nav.pcn-nav-split {
+  display: none !important;
+}
+
+header.pcn-header .pcn-nav > a {
+  height: 34px;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--pcn-seg-fg) !important;
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+
+header.pcn-header .pcn-nav > a[aria-current="page"] {
+  background-color: var(--pcn-seg-active-bg) !important;
+  box-shadow: var(--pcn-seg-active-shadow) !important;
+  color: var(--pcn-seg-active-fg) !important;
+}
+
+/* 纯图标模式：段内收成 34px 方形，拼成 40px 高的分段条 */
+header.pcn-header[data-pcn-forum-mode="icon"] .pcn-nav > .pcn-forum,
+header.pcn-header[data-pcn-works-mode="icon"] .pcn-nav > .pcn-works {
+  width: 34px;
+  min-width: 34px;
+  padding: 0 !important;
+}
+
+/* 创作 / 通知 / 头像等右侧控件：与论坛、搜索同款毛玻璃胶囊 */
+header.pcn-header .pcn-right :where(a, button, [role="button"]) {
+  border: 1px solid var(--pcn-glass-border) !important;
+  border-radius: 999px !important;
+  background-color: var(--pcn-glass-bg) !important;
+  box-shadow: var(--pcn-glass-shadow) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  color: var(--pcn-glass-fg);
+}
+
+header.pcn-header .pcn-right :where(a, button, [role="button"]):hover {
+  background-color: var(--pcn-glass-bg-hover) !important;
+}
+
+/* 搜索入口胶囊跟随「纯文本 / 纯图标」设置收放 */
+header.pcn-header[data-pcn-search-mode="icon"] .pcs-searchtab {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+header.pcn-header[data-pcn-search-mode="icon"] .pcs-searchtab-text {
+  display: none;
+}
+
+header.pcn-header[data-pcn-search-mode="text"] .pcs-searchtab-ico {
+  display: none;
+}
+

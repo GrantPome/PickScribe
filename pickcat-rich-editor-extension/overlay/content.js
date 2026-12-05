@@ -3131,8 +3131,14 @@
   /** 飞行层右下角的小状态字：审核期间明确告诉用户「还在审核」，通过后自动飞过去 */
   function setFlightStatus(flight, text) {
     if (!flight || !flight.ghost) return;
-    const el = flight.ghost.querySelector('.pco-send-ghost-status');
-    if (el) el.textContent = text || '';
+    const ghost = flight.ghost;
+    const el = ghost.querySelector('.pco-send-ghost-status');
+    if (!el) return;
+    el.textContent = text || '';
+    if (!text) return;
+    // 气泡宽度是按正文量出来的，可能比状态字还窄：按状态字所需宽度补足，避免被裁
+    const need = Math.ceil(el.getBoundingClientRect().width) + 8 * 2 + 11;
+    if (need > ghost.getBoundingClientRect().width) ghost.style.width = need + 'px';
   }
 
   /** 收尾：清掉输入框内容并恢复输入区（此时内容已经交给飞行层） */

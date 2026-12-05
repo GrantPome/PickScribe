@@ -12,13 +12,24 @@
  *
  * 背景跟随站点明暗主题（html.light / html.dark），不依赖任何图片资源。
  * 搜索提交到站点原生结果页 /search?q=...，与站内搜索行为一致。
+ * 设置页「站点外观 → 首屏」可关闭该功能（pcr_hero_home），关闭后不注入 Hero；
+ * 搜索框上方内容可切换 LOGO / 自定义文本 / 预设文本（pcr_hero_brand），
+ * 文本模式使用衬线字体，顶栏原生 LOGO 首屏常驻且不参与缩放。
  */
 
 (() => {
   'use strict';
 
   const HOME_PATH = '/';
+  /** 键 pcr_hero_home：与设置页保持一致，控制首屏大搜索（默认开启） */
+  const HERO_KEY = 'pcr_hero_home';
+  /** 键 pcr_hero_brand：搜索框上方的品牌内容 { mode: 'logo' | 'custom' | 'preset', text } */
+  const BRAND_KEY = 'pcr_hero_brand';
+  /** 系统预设文本：自定义文本留空时使用 */
+  const BRAND_PRESET = '善用搜索功能';
   const ROOT_CLASS = 'pcn-home-hero';
+  /** 文本品牌模式：顶栏原生 LOGO 首屏常驻，不参与缩放 */
+  const TEXT_BRAND_CLASS = 'pcn-hero-text-brand';
   const SETTLED_CLASS = 'pcn-hero-settled';
   const FLY_CLASS = 'pcn-flying';
   const HERO_CLASS = 'pcn-hero';
@@ -27,6 +38,13 @@
   // 滚动进度到达 0.94 时完全交给顶栏原生控件
   const FADE_END = 0.94;
 
+  /** 开关是否开启；ready 之前不做任何注入，避免关闭状态下首屏闪一下 Hero */
+  let enabled = true;
+  let ready = false;
+  /** 当前品牌配置；mode 为 logo 时渲染 LOGO，text / preset 时渲染文字 */
+  let brand = { mode: 'logo', text: '' };
+  /** 已构建 Hero 的品牌签名，变化时重建内容 */
+  let builtBrandSig = '';
   let hero = null;
   let heroLogo = null;
   let heroSearch = null;
@@ -43,9 +61,15 @@
   let heroHint = null;
   /** 顶栏搜索框完整展开时的位置（位置配置 / 显示方式变化后重测） */
   let searchTarget = null;
+  /** 顶栏 LOGO 宽度 + 间距：首屏隐藏 LOGO 时左侧组件靠这个值贴到最左 */
+  let logoInset = 0;
+  /** 左侧组件让位进度：0 = LOGO 隐藏（贴最左），1 = LOGO 显示（回到原位） */
+  let leftProgress = 0;
   /** 提示按钮点击后主动淡出，避免与飞行中的搜索框重叠 */
   let hintDismissed = false;
   let hintDismissedAt = 0;
+  /** 「滚动继续刷帖」的自定义滚动动画帧 */
+  let hintScrollRaf = 0;
 
   const ICON_SEARCH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
     + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -68,6 +92,30 @@
     return location.pathname === HOME_PATH;
   }
 
+  /** 存储值归一：只有显式 false / '0' 才算关闭，未设置时保持开启 */
+  function normalizeEnabled(value) {
+    return value !== false && value !== '0';
+  }
+
+  /** 品牌配置归一：非法值回退到 LOGO 模式 */
+  function normalizeBrand(value) {
+    const src = value && typeof value === 'object' ? value : {};
+    const mode = src.mode === 'custom' || src.mode === 'preset' ? src.mode : 'logo';
+    const text = typeof src.text === 'string' ? src.text.trim().slice(0, 24) : '';
+    return { mode, text };
+  }
+
+  /** 文本品牌内容：自定义文本留空时回退到系统预设 */
+  function brandText() {
+    return brand.mode === 'custom' && brand.text ? brand.text : BRAND_PRESET;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+  }
+
   function scrollTop() {
     return (scrollBox && scrollBox.scrollTop) || window.scrollY || 0;
   }
@@ -76,17 +124,61 @@
     return [...document.querySelectorAll(HEADER_SEL)].find((el) => el.offsetHeight > 0) || null;
   }
 
+  /** 顶栏当前真正使用的搜索入口：开启搜索页美化后，原生表单被 .pcs-searchtab 顶替 */
+  function resolveSearchEntry(header) {
+    if (!header) return null;
+    return header.querySelector('.pcs-searchtab') || header.querySelector('form[role="search"]');
+  }
+
+  /**
+   * 自定义平滑滚动：原生 behavior: smooth 无法调速，
+   * 这里用 rAF + 缓入缓出，时长约为原生的两倍（速度慢一半）。
+   */
+  function slowScrollTo(box, top) {
+    if (hintScrollRaf) cancelAnimationFrame(hintScrollRaf);
+
+    const start = box ? box.scrollTop : window.scrollY;
+    const delta = top - start;
+    if (Math.abs(delta) < 1) return;
+
+    const duration = Math.min(2200, Math.max(900, Math.abs(delta) * 2.2));
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      // easeInOutCubic：起步和收尾都更柔和
+      const eased = t < 0.5
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const y = start + delta * eased;
+      if (box) box.scrollTo(0, y);
+      else window.scrollTo(0, y);
+      hintScrollRaf = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+
+    hintScrollRaf = requestAnimationFrame(step);
+  }
+
   function buildHero() {
     const section = document.createElement('section');
     section.className = HERO_CLASS;
     section.setAttribute('aria-label', 'PICKCAT 首页');
+
+    // 品牌区：LOGO 或文字；文字模式使用衬线字体，尺寸由 CSS 控制
+    const text = brandText();
+    const brandHtml = brand.mode === 'logo'
+      ? '<a class="pcn-hero-logo" href="/" aria-label="PICKCAT 首页">' +
+          '<img class="pcn-hero-logo-light" src="/images/brand/pickcat-logo-light.png" alt="PICKCAT">' +
+          '<img class="pcn-hero-logo-dark" src="/images/brand/pickcat-logo-dark.png" alt="" aria-hidden="true">' +
+        '</a>'
+      : '<a class="pcn-hero-wordmark" href="/" aria-label="' + escapeHtml(text) + ' 首页">' +
+          escapeHtml(text) +
+        '</a>';
+
     section.innerHTML =
       '<div class="pcn-hero-bg" aria-hidden="true"></div>' +
       '<div class="pcn-hero-inner">' +
-        '<a class="pcn-hero-logo" href="/" aria-label="PICKCAT 首页">' +
-          '<img class="pcn-hero-logo-light" src="/images/brand/pickcat-logo-light.png" alt="PICKCAT">' +
-          '<img class="pcn-hero-logo-dark" src="/images/brand/pickcat-logo-dark.png" alt="" aria-hidden="true">' +
-        '</a>' +
+        brandHtml +
         '<form class="pcn-hero-search" role="search">' +
           '<input type="text" name="q" inputmode="search" enterkeyhint="search" autocomplete="off" ' +
             'placeholder="搜索帖子、用户和作品" aria-label="搜索帖子、用户和作品">' +
@@ -116,11 +208,7 @@
 
       const box = scrollBox || document.querySelector('[data-page-scroll]');
       const target = Math.max(0, (section.offsetHeight || 0) - headerH);
-      if (box && typeof box.scrollTo === 'function') {
-        box.scrollTo({ top: target, behavior: 'smooth' });
-      } else {
-        window.scrollTo({ top: target, behavior: 'smooth' });
-      }
+      slowScrollTo(box && typeof box.scrollTo === 'function' ? box : null, target);
     });
 
     return section;
@@ -128,17 +216,11 @@
 
   /** 记录 Hero 内容在页面顶部的自然位置，作为缩放动画的起点 */
   function measureStarts(offsetY) {
-    if (!heroLogo || !heroSearch) return;
-    const logoRect = heroLogo.getBoundingClientRect();
+    if (!heroSearch) return;
     const searchRect = heroSearch.getBoundingClientRect();
-    if (!logoRect.width || !searchRect.width) return;
-    starts = {
-      logo: {
-        left: logoRect.left,
-        top: logoRect.top + offsetY,
-        width: logoRect.width,
-        height: logoRect.height
-      },
+    if (!searchRect.width) return;
+
+    const next = {
       search: {
         left: searchRect.left,
         top: searchRect.top + offsetY,
@@ -146,6 +228,21 @@
         height: searchRect.height
       }
     };
+
+    // 文本品牌不参与缩放，只记录搜索框的起点
+    if (brand.mode === 'logo' && heroLogo) {
+      const logoRect = heroLogo.getBoundingClientRect();
+      if (logoRect.width && logoRect.height) {
+        next.logo = {
+          left: logoRect.left,
+          top: logoRect.top + offsetY,
+          width: logoRect.width,
+          height: logoRect.height
+        };
+      }
+    }
+
+    starts = next;
   }
 
   const COLLAPSE_PROPS = [
@@ -158,11 +255,48 @@
     COLLAPSE_PROPS.forEach((prop) => searchForm.style.removeProperty(prop));
   }
 
+  /** 量取顶栏 LOGO 宽度与顶栏间距，作为左侧组件的让位距离 */
+  function measureLogoInset(header) {
+    if (!header) return;
+    const logoEl = header.querySelector('a[aria-label="PICKCAT 首页"]')
+      || header.querySelector('a[href="/"]');
+    if (!logoEl) { logoInset = 0; return; }
+    const logoImg = [...logoEl.querySelectorAll('img')]
+      .find((img) => img.getBoundingClientRect().width > 0);
+    const width = (logoImg || logoEl).getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(header).columnGap) || 10;
+    logoInset = width > 0 ? Math.round(width + gap) : 0;
+  }
+
+  /** 把让位进度写到顶栏，由 topbar.css 的 .pcn-slot-left 消费 */
+  function applyLeftProgress(header, progress) {
+    leftProgress = progress;
+    if (!header) return;
+    header.style.setProperty('--pcn-left-inset', logoInset + 'px');
+    header.style.setProperty('--pcn-left-progress', progress.toFixed(4));
+  }
+
   /** 量取顶栏搜索框完整展开时的宽度与位置：飞行终点与压缩动画都依赖它 */
   function refreshSearchTarget() {
-    if (!searchForm) return;
     const header = visibleHeader();
-    if (!header || searchForm.closest('header') !== header) return;
+    // 移动端顶栏由 hero.css 整体淡出 / 恢复，不做宽度压缩，也不需要桌面搜索框终点
+    if (!header || header.classList.contains('pcn-mobile-header')) return;
+
+    // 搜索页美化开启时原生表单被 .pcs-searchtab 顶替，入口可能变化，这里重新识别
+    const entry = resolveSearchEntry(header);
+    if (!entry) return;
+    if (entry !== searchForm) {
+      clearSearchCollapse();
+      searchForm = entry;
+      nativeSearchWidth = 0;
+      searchTarget = null;
+    }
+    if (searchForm.closest('header') !== header) return;
+
+    // 终点按「LOGO 已显示」的最终布局测量，实际位置再按滚动进度补偿
+    const prevProgress = header.style.getPropertyValue('--pcn-left-progress');
+    const prevPriority = header.style.getPropertyPriority('--pcn-left-progress');
+    header.style.setProperty('--pcn-left-progress', '1');
 
     const saved = COLLAPSE_PROPS.map((prop) => [
       prop,
@@ -177,6 +311,8 @@
     saved.forEach(([prop, value, priority]) => {
       if (value) searchForm.style.setProperty(prop, value, priority);
     });
+    if (prevProgress) header.style.setProperty('--pcn-left-progress', prevProgress, prevPriority);
+    else header.style.setProperty('--pcn-left-progress', leftProgress.toFixed(4));
 
     if (rect.width > 1 && rect.height > 1) {
       nativeSearchWidth = Math.round(rect.width);
@@ -224,15 +360,25 @@
     const header = visibleHeader();
     if (!header) return null;
 
-    const logoEl = header.querySelector('a[aria-label="PICKCAT 首页"]')
-      || header.querySelector('a[href="/"]');
-    if (!logoEl) return null;
+    let logo = null;
+    // 文本品牌不缩放 LOGO，只有 LOGO 模式才需要终点
+    if (brand.mode === 'logo') {
+      const logoEl = header.querySelector('a[aria-label="PICKCAT 首页"]')
+        || header.querySelector('a[href="/"]');
+      if (!logoEl) return null;
 
-    // 用真正显示出来的 LOGO 图片尺寸，避免移动端外链盒子比图片略高
-    const logoImg = [...logoEl.querySelectorAll('img')]
-      .find((img) => img.getBoundingClientRect().width > 0);
-    const logoRect = (logoImg || logoEl).getBoundingClientRect();
-    if (!logoRect.width) return null;
+      // 用真正显示出来的 LOGO 图片尺寸，避免移动端外链盒子比图片略高
+      const logoImg = [...logoEl.querySelectorAll('img')]
+        .find((img) => img.getBoundingClientRect().width > 0);
+      const logoRect = (logoImg || logoEl).getBoundingClientRect();
+      if (!logoRect.width) return null;
+      logo = {
+        left: logoRect.left,
+        top: logoRect.top,
+        width: logoRect.width,
+        height: logoRect.height
+      };
+    }
 
     let searchRect;
     let radius = 8;
@@ -249,10 +395,14 @@
         width: searchTarget.width,
         height: searchTarget.height
       };
+      // 搜索框在左侧组时，终点要跟随「LOGO 让位进度」一起左移
+      if (desktopForm.closest('.pcn-slot-left')) {
+        searchRect.left += (leftProgress - 1) * logoInset;
+      }
       radius = searchTarget.radius || 8;
     } else {
       // 移动端：直接使用移动顶栏里的搜索按钮位置
-      const searchEl = [...header.querySelectorAll('form[role="search"], button[aria-label*="搜索"]')]
+      const searchEl = [...header.querySelectorAll('form[role="search"], .pcs-searchtab, button[aria-label*="搜索"]')]
         .find((el) => el.getBoundingClientRect().width > 0);
       if (!searchEl) return null;
       const rect = searchEl.getBoundingClientRect();
@@ -263,12 +413,7 @@
     if (!searchRect.width || !searchRect.height) return null;
 
     return {
-      logo: {
-        left: logoRect.left,
-        top: logoRect.top,
-        width: logoRect.width,
-        height: logoRect.height
-      },
+      logo,
       search: {
         left: searchRect.left,
         top: searchRect.top,
@@ -287,8 +432,9 @@
   }
 
   function startFly() {
-    if (flying || !heroLogo || !heroSearch) return;
-    heroLogo.classList.add(FLY_CLASS);
+    if (flying || !heroSearch) return;
+    // 文本品牌随页面自然滚走，只有 LOGO 模式飞入顶栏
+    if (brand.mode === 'logo' && heroLogo) heroLogo.classList.add(FLY_CLASS);
     heroSearch.classList.add(FLY_CLASS);
     flying = true;
   }
@@ -352,6 +498,13 @@
     const raw = distance > 0 ? clamp(y / distance, 0, 1) : 0;
     const settled = raw >= FADE_END;
 
+    // LOGO 模式：首屏隐藏顶栏 LOGO，左侧组件贴最左，随滚动平滑让位；
+    // 文本模式：顶栏 LOGO 常驻，左侧组件始终留在原位。
+    const leftHost = searchForm ? searchForm.closest('header') : null;
+    applyLeftProgress(leftHost, brand.mode === 'logo'
+      ? smoothstep(clamp(raw / FADE_END, 0, 1))
+      : 1);
+
     const root = document.documentElement;
     const settledChanged = root.classList.contains(SETTLED_CLASS) !== settled;
     root.classList.toggle(SETTLED_CLASS, settled);
@@ -408,9 +561,11 @@
     // 落地前保持完全不透明；到达终点时原生控件已在同一位置接替，直接隐藏不会有跳变
     const opacity = settled ? 0 : 1;
 
-    setBox(heroLogo, starts.logo, targets.logo, progress);
+    if (brand.mode === 'logo' && heroLogo && starts.logo && targets.logo) {
+      setBox(heroLogo, starts.logo, targets.logo, progress);
+      heroLogo.style.opacity = String(opacity);
+    }
     setBox(heroSearch, starts.search, targets.search, progress);
-    heroLogo.style.opacity = String(opacity);
     heroSearch.style.opacity = String(opacity);
     heroSearch.style.borderRadius = lerp(999, targets.search.radius, progress) + 'px';
   }
@@ -422,12 +577,18 @@
   }
 
   function cleanup() {
-    document.documentElement.classList.remove(ROOT_CLASS, SETTLED_CLASS);
+    document.documentElement.classList.remove(ROOT_CLASS, SETTLED_CLASS, TEXT_BRAND_CLASS);
     document.documentElement.style.removeProperty('--pcn-hero-h');
     document.documentElement.style.removeProperty('--pcn-hint-top');
     document.querySelectorAll('.pcn-mobile-header').forEach((el) => el.classList.remove('pcn-mobile-header'));
     stopFly();
     clearSearchCollapse();
+    // 离开首页后撤销左侧组件的让位偏移，避免残留空白
+    document.querySelectorAll(HEADER_SEL).forEach((el) => {
+      el.style.removeProperty('--pcn-left-inset');
+      el.style.removeProperty('--pcn-left-progress');
+    });
+    leftProgress = 1;
     searchForm = null;
     nativeSearchWidth = 0;
     searchTarget = null;
@@ -439,11 +600,13 @@
     heroSearch = null;
     heroHint = null;
     starts = null;
+    builtBrandSig = '';
     lastHeroH = 0;
   }
 
   function ensure() {
-    if (!isHome()) {
+    if (!ready) return;
+    if (!enabled || !isHome()) {
       cleanup();
       return;
     }
@@ -470,21 +633,28 @@
     // 插到最后一个 header 之后：桌面端跳过隐藏的移动 header，移动端则刚好压在移动顶栏下
     const anchor = headers[headers.length - 1];
     document.documentElement.classList.add(ROOT_CLASS);
+    // 文本模式让顶栏原生 LOGO 首屏常驻（见 hero.css 的 .pcn-hero-text-brand）
+    document.documentElement.classList.toggle(TEXT_BRAND_CLASS, brand.mode !== 'logo');
 
-    if (!hero || !hero.isConnected || hero.previousElementSibling !== anchor) {
+    // 品牌模式或文本变化时也需要重建 Hero 内容
+    const brandSig = brand.mode + '|' + brandText();
+    if (!hero || !hero.isConnected || hero.previousElementSibling !== anchor || builtBrandSig !== brandSig) {
+      if (flying) stopFly();
       if (hero && hero.isConnected) hero.remove();
       hero = buildHero();
-      heroLogo = hero.querySelector('.pcn-hero-logo');
+      heroLogo = hero.querySelector('.pcn-hero-logo, .pcn-hero-wordmark');
       heroSearch = hero.querySelector('.pcn-hero-search');
       heroHint = hero.querySelector('.pcn-hero-hint');
       anchor.insertAdjacentElement('afterend', hero);
+      builtBrandSig = brandSig;
       starts = null;
       lastHeroH = 0;
     }
 
     if (desktopActive) {
-      const nextForm = desktopHeader.querySelector('form[role="search"]');
+      const nextForm = resolveSearchEntry(desktopHeader);
       if (nextForm !== searchForm) {
+        clearSearchCollapse();
         searchForm = nextForm;
         searchTarget = null;
         nativeSearchWidth = 0;
@@ -494,6 +664,7 @@
       headerGap = parseFloat(getComputedStyle(parent || desktopHeader).columnGap)
         || parseFloat(getComputedStyle(desktopHeader).columnGap)
         || 10;
+      measureLogoInset(desktopHeader);
     } else {
       clearSearchCollapse();
       searchForm = null;
@@ -522,21 +693,38 @@
       scheduleUpdate();
     });
   });
-  // topbar 重新对齐后，搜索框的实际落点可能变化，重新量一次终点
+  // topbar 重新对齐后，搜索入口可能被替换、落点也会变化：
+  // 先重新识别入口并量一次终点，再按当前滚动进度补一次压缩 / 飞行
   window.addEventListener('pcn:topbar-align', () => {
-    if (!searchForm) return;
-    requestAnimationFrame(refreshSearchTarget);
+    if (!hero || !document.documentElement.classList.contains(ROOT_CLASS)) return;
+    requestAnimationFrame(() => {
+      refreshSearchTarget();
+      scheduleUpdate();
+    });
   });
 
-  // 顶栏显示方式或入口位置变化后，原生搜索宽度 / 落点都会变，重新测量
+  // 开关变化时即时启停；顶栏显示方式或入口位置变化后，原生搜索宽度 / 落点都会变，重新测量
   try {
     if (chrome && chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
-        if (!changes.pcr_topbar_mode && !changes.pcr_topbar_layout) return;
-        nativeSearchWidth = 0;
-        searchTarget = null;
-        ensure();
+        if (changes[HERO_KEY]) {
+          enabled = normalizeEnabled(changes[HERO_KEY].newValue);
+          starts = null;
+          nativeSearchWidth = 0;
+          searchTarget = null;
+          ensure();
+        }
+        if (changes[BRAND_KEY]) {
+          brand = normalizeBrand(changes[BRAND_KEY].newValue);
+          starts = null;
+          ensure();
+        }
+        if (changes.pcr_topbar_mode || changes.pcr_topbar_layout) {
+          nativeSearchWidth = 0;
+          searchTarget = null;
+          ensure();
+        }
       });
     }
   } catch (e) { /* 扩展上下文失效时忽略 */ }
@@ -557,6 +745,24 @@
 
   window.addEventListener('popstate', scheduleEnsure);
 
-  ensure();
+  // 先读开关与品牌配置再注入：关闭时首页保持站点原始布局
+  try {
+    if (chrome && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get([HERO_KEY, BRAND_KEY], (raw) => {
+        enabled = normalizeEnabled(raw && raw[HERO_KEY]);
+        brand = normalizeBrand(raw && raw[BRAND_KEY]);
+        ready = true;
+        ensure();
+      });
+    } else {
+      ready = true;
+      ensure();
+    }
+  } catch (e) {
+    // 扩展上下文失效时按默认开启处理
+    ready = true;
+    ensure();
+  }
+
   setInterval(ensure, 900);
 })();

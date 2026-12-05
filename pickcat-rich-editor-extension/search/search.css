@@ -217,44 +217,43 @@ html[data-theme="dark"] .pcs-logo-light {
   margin-top: clamp(26px, 4.5vh, 42px);
 }
 
+/* 与首页 Hero 一致：胶囊 + 半透明毛玻璃，放大镜在右 */
 .pcs-form {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   height: 56px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--pcs-input);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.26s ease;
+  padding: 0 8px 0 24px;
+  border: 1px solid rgba(15, 20, 30, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
+              0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html.dark .pcs-form {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(34, 34, 38, 0.72);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3),
+              0 1px 0 rgba(255, 255, 255, 0.05) inset;
 }
 
 .pcs-form:hover {
-  border-color: var(--pcs-border);
+  border-color: rgba(15, 20, 30, 0.16);
+}
+
+html.dark .pcs-form:hover {
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .pcs-form:focus-within {
   border-color: var(--pcs-primary);
-  background: var(--pcs-input);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pcs-primary) 12%, transparent);
-}
-
-.pcs-form-ico {
-  flex: none;
-  display: inline-flex;
-  color: var(--pcs-dim);
-  transition: color 0.2s ease;
-}
-
-.pcs-form-ico svg {
-  width: 20px;
-  height: 20px;
-}
-
-.pcs-form:focus-within .pcs-form-ico {
-  color: var(--pcs-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pcs-primary) 14%, transparent),
+              0 12px 34px rgba(15, 20, 30, 0.1);
 }
 
 .pcs-input {
@@ -280,33 +279,35 @@ html[data-theme="dark"] .pcs-logo-light {
   appearance: none;
 }
 
-/* 搜索框右侧的红色查找按钮 */
+/* 右侧圆形放大镜按钮，形态与 Hero 一致 */
 .pcs-submit {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  padding: 0 18px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
-  background: var(--pcs-primary);
-  color: #fff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pcs-dim);
   cursor: pointer;
-  transition: background-color 0.16s ease, box-shadow 0.2s ease, transform 0.12s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.pcs-submit svg {
+  width: 20px;
+  height: 20px;
 }
 
 .pcs-submit:hover {
-  background: color-mix(in oklab, var(--pcs-primary) 88%, #000);
+  background: color-mix(in oklab, var(--pcs-text) 7%, transparent);
+  color: var(--pcs-text);
 }
 
 .pcs-submit:active {
-  background: color-mix(in oklab, var(--pcs-primary) 78%, #000);
-  transform: scale(0.97);
+  transform: scale(0.94);
 }
 
 .pcs-submit:focus-visible {
@@ -331,9 +332,12 @@ html[data-theme="dark"] .pcs-logo-light {
   gap: 7px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--pcs-border) 80%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--pcs-bg) 55%, transparent);
+  box-shadow: 0 6px 16px -10px rgba(15, 20, 30, 0.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
   color: var(--pcs-muted);
   font: inherit;
   font-size: 13.5px;
@@ -541,16 +545,27 @@ html.pcs-result .pcs-hero {
   animation: none;
 }
 
-/* 吸顶：滚动到搜索区贴住视口顶部后固定，避免结果区被顶栏挤压 */
+/* 吸顶：滚动到搜索区贴住视口顶部后固定，避免结果区被顶栏挤压。
+   底条恢复一条白色渐变蒙层，顶部实、向下渐隐，保证压住结果时仍可读 */
 html.pcs-result.pcs-sticky .pcs-hero {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: var(--ui-bg-muted, var(--pcs-bg));
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.94),
+    rgba(255, 255, 255, 0.72) 62%,
+    rgba(255, 255, 255, 0));
+}
+
+html.dark.pcs-result.pcs-sticky .pcs-hero {
+  background: linear-gradient(180deg,
+    rgba(14, 14, 16, 0.9),
+    rgba(14, 14, 16, 0.62) 62%,
+    rgba(14, 14, 16, 0));
 }
 
 html.pcs-result.pcs-stuck .pcs-hero {
-  box-shadow: inset 0 -1px 0 var(--pcs-border), 0 10px 22px -20px rgba(0, 0, 0, 0.55);
+  box-shadow: none;
 }
 
 html.pcs-result .pcs-logo {
@@ -569,29 +584,21 @@ html.pcs-result .pcs-form-wrap {
 
 html.pcs-result .pcs-form {
   height: 44px;
-  padding: 0 14px;
-  border-radius: 8px;
-  background: var(--pcs-input);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  padding: 0 6px 0 16px;
 }
 
-html.pcs-result .pcs-form:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pcs-primary) 14%, transparent);
+html.pcs-result .pcs-submit {
+  width: 34px;
+  height: 34px;
 }
 
-html.pcs-result .pcs-form-ico svg {
+html.pcs-result .pcs-submit svg {
   width: 17px;
   height: 17px;
 }
 
 html.pcs-result .pcs-input {
   font-size: 14px;
-}
-
-/* 结果态：查找按钮收小一档，和 44px 的搜索框对齐 */
-html.pcs-result .pcs-submit {
-  height: 32px;
-  padding: 0 14px;
 }
 
 /* 结果态：筛选胶囊紧贴搜索框下方，左对齐 */
@@ -697,6 +704,7 @@ html.pcs-search main > section nav[aria-label*="分页"] {
   }
   .pcs-form,
   .pcs-filter,
+  .pcs-searchtab,
   .pcs-back,
   .pcs-sitelink,
   .pcs-logo {
@@ -711,37 +719,73 @@ form.pcs-searchtab-orig {
   display: none !important;
 }
 
+/* 顶栏搜索入口：与首页 Hero 同款胶囊，占位文字在左、放大镜在右 */
 .pcs-searchtab {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: var(--ui-bg-input, #f4f4f5);
+  justify-content: space-between;
+  gap: 8px;
+  width: clamp(190px, 22vw, 300px);
+  height: 40px;
+  padding: 0 6px 0 18px;
+  border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
+  border-radius: 999px;
+  background: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
   color: var(--ui-text-muted, #5c5c61);
   font: inherit;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+html.dark .pcs-searchtab {
+  border-color: var(--pcn-glass-border, rgba(255, 255, 255, 0.12));
+  background: var(--pcn-glass-bg, rgba(34, 34, 38, 0.38));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(0, 0, 0, 0.5));
+}
+
+.pcs-searchtab-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  color: var(--ui-text-dimmed, #8e8e93);
+}
+
+.pcs-searchtab-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--ui-text-muted, #77777d);
 }
 
 .pcs-searchtab svg {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   flex: none;
 }
 
 .pcs-searchtab:hover {
-  border-color: var(--ui-border, rgba(0, 0, 0, 0.1));
-  background: var(--ui-bg-accented, #f1f1f3);
-  color: var(--ui-text, #1c1c1e);
+  border-color: rgba(15, 20, 30, 0.16);
+  background: var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.58));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
+}
+
+html.dark .pcs-searchtab:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
 }
 
 .pcs-searchtab:focus-visible {
@@ -759,6 +803,7 @@ form.pcs-searchtab-orig {
   /* 移动端顶栏的搜索行整行留给按钮，避免只剩一段空白 */
   .pcs-searchtab {
     flex: 1;
+    width: auto;
     min-width: 0;
     height: 40px;
     font-size: 13.5px;
@@ -778,7 +823,7 @@ form.pcs-searchtab-orig {
 
   .pcs-form {
     height: 50px;
-    padding: 0 16px;
+    padding: 0 6px 0 18px;
   }
 
   .pcs-form-wrap {
@@ -790,8 +835,8 @@ form.pcs-searchtab-orig {
   }
 
   .pcs-submit {
-    height: 34px;
-    padding: 0 14px;
+    width: 36px;
+    height: 36px;
   }
 
   .pcs-filters {
@@ -841,7 +886,7 @@ form.pcs-searchtab-orig {
 
   html.pcs-result .pcs-form {
     height: 44px;
-    padding: 0 12px;
+    padding: 0 6px 0 14px;
   }
 
   html.pcs-result .pcs-input {

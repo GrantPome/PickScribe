@@ -208,8 +208,12 @@
   function applyLogoIcon(item) {
     const icon = item.querySelector('svg, img');
     if (!icon) return;
+    // 菜单可能正处于入场缩放动画中，getBoundingClientRect 会带上 transform；
+    // 尺寸改用计算样式里的布局值，避免图标被按缩小后的测量值渲染。
     const rect = icon.getBoundingClientRect();
     const cs = getComputedStyle(icon);
+    const iconW = Math.round(parseFloat(cs.width)) || Math.round(rect.width) || 16;
+    const iconH = Math.round(parseFloat(cs.height)) || Math.round(rect.height) || 16;
     const logo = document.createElement('span');
     logo.className = 'pcr-menu-logo';
     logo.setAttribute('aria-hidden', 'true');
@@ -221,8 +225,8 @@
       'display:inline-block;flex:none;background-color:currentColor;' +
       '-webkit-mask:url("' + url + '") center/contain no-repeat;' +
       'mask:url("' + url + '") center/contain no-repeat;' +
-      'width:' + (Math.round(rect.width) || 16) + 'px;' +
-      'height:' + (Math.round(rect.height) || 16) + 'px;' +
+      'width:' + iconW + 'px;' +
+      'height:' + iconH + 'px;' +
       'margin-left:' + cs.marginLeft + ';' +
       'margin-right:' + cs.marginRight + ';';
     icon.replaceWith(logo);
