@@ -229,9 +229,9 @@ html[data-theme="dark"] .pcs-logo-light {
   border-radius: 999px;
   background-color: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
   background-image: linear-gradient(180deg,
-    rgba(0, 0, 0, var(--pcn-shade-opacity, 0.1)) 0%,
-    rgba(0, 0, 0, calc(var(--pcn-shade-opacity, 0.1) * 0.55)) calc(var(--pcn-shade-fade, 46%) * 0.48),
-    rgba(0, 0, 0, 0) var(--pcn-shade-fade, 46%));
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+    rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%));
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25);
   backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25);
   box-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
@@ -276,6 +276,10 @@ html.dark .pcs-form:hover {
 
 .pcs-input::placeholder {
   color: var(--pcs-dim);
+}
+
+html.dark .pcs-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .pcs-input::-webkit-search-cancel-button {
@@ -762,6 +766,10 @@ html.dark .pcs-searchtab {
   text-overflow: ellipsis;
   text-align: left;
   color: var(--ui-text-dimmed, #8e8e93);
+}
+
+html.dark .pcs-searchtab-text {
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .pcs-searchtab-ico {

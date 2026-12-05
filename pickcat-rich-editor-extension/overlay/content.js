@@ -948,6 +948,15 @@
             '<div class="pco-scroll" data-role="scroll">' +
               '<div class="pco-content" data-role="content"></div>' +
               skeletonMain() +
+              '<div class="pco-like-bottom" data-role="like-bottom" hidden>' +
+                '<button type="button" class="pco-like-big" data-role="like-big" ' +
+                  'aria-pressed="false" aria-label="点赞（长按蓄力）" title="点赞（长按蓄力）">' +
+                  '<span class="pco-like-charge" aria-hidden="true"></span>' +
+                  '<span class="pco-like-heart" aria-hidden="true">' + icon('heart', 20) + '</span>' +
+                  '<span class="pco-like-label">点赞</span>' +
+                  '<span class="pco-like-num" data-role="like-bottom-count">—</span>' +
+                '</button>' +
+              '</div>' +
             '</div>' +
           '</section>' +
           '<aside class="pco-side" aria-label="帖子回复">' +
@@ -1695,8 +1704,20 @@
   const MEDIA_LABEL_RULES = [
     { test: /bilibili\.com|b23\.tv/i, label: '哔哩哔哩视频' },
     { test: /youtube\.com|youtu\.be/i, label: 'YouTube 视频' },
-    { test: /codemao/i, label: '作品演示' }
+    { test: /codemao/i, label: '作品演示' },
+    { test: /music\.163\.com/i, label: '网易云音乐' }
   ];
+
+  /** 网易云播放器的高度由嵌入地址的 height 参数决定（歌曲通常 66px），不要按视频比例拉伸 */
+  function musicHeightOf(src) {
+    let height = 66;
+    try {
+      const raw = new URL(src, location.href).searchParams.get('height');
+      const parsed = parseInt(raw, 10);
+      if (parsed >= 40 && parsed <= 460) height = parsed;
+    } catch (e) { /* noop */ }
+    return height;
+  }
 
   function mediaLabelFor(src) {
     const s = String(src || '');
@@ -1711,12 +1732,15 @@
     const attr = (name) => el.getAttribute(name) || '';
     if (el.tagName === 'IFRAME') {
       const src = attr('src') || attr('data-src');
+      const music = /music\.163\.com/i.test(src);
       return {
         kind: 'iframe',
         src: src,
         label: attr('title') || mediaLabelFor(src),
         title: attr('title'),
-        allow: attr('allow')
+        allow: attr('allow'),
+        music: music,
+        height: music ? musicHeightOf(src) : 0
       };
     }
     if (el.tagName === 'VIDEO') {
@@ -1769,6 +1793,11 @@
     host.className = 'pco-media-host';
     host.setAttribute('data-pco-media', '1');
     host.__pcoMeta = meta;
+    if (meta.music) {
+      // 播放器本身带控件，按 iframe 声明的真实高度收起，不再套 16:9 视频画幅
+      host.classList.add('is-music');
+      host.style.height = (meta.height + 2) + 'px';
+    }
     const facade = document.createElement('button');
     facade.type = 'button';
     facade.className = 'pco-media-facade';
@@ -1893,6 +1922,39 @@
     });
   }
 
+  /**
+   * 渲染帖子 / 回复里的 LaTeX。
+   * 站点把 $...$ / $$...$$ 输出成 <span|div class="math"> 原始 TeX，正常页面由站点前端
+   * 交给 KaTeX 渲染；浮层是独立插入的 DOM，需要自己补一次同样的渲染。
+   * KaTeX 由 overlay/vendor/katex.min.js 以内容脚本形式先行加载，样式复用站点全局 KaTeX CSS。
+   */
+  function renderMath(scope) {
+    if (!scope) return;
+    const nodes = scope.querySelectorAll('.math:not([data-pco-math])');
+    if (!nodes.length) return;
+    const katex = window.katex;
+    if (!katex || typeof katex.render !== 'function') return;
+    nodes.forEach((el) => {
+      el.setAttribute('data-pco-math', '');
+      // 已经是 KaTeX 产物就跳过，避免二次渲染把结构冲掉
+      if (el.querySelector('.katex, .katex-display')) return;
+      const tex = (el.textContent || '').trim();
+      if (!tex) return;
+      const display = el.tagName === 'DIV';
+      try {
+        katex.render(tex, el, {
+          displayMode: display,
+          throwOnError: false,
+          strict: false
+        });
+        el.classList.add(display ? 'pco-math-block' : 'pco-math-inline');
+      } catch (err) {
+        // 个别语法不被当前 KaTeX 支持时保留原文，不影响其余正文
+        el.textContent = tex;
+      }
+    });
+  }
+
   function renderTopic(topic) {
     if (!root || !contentEl || !topic) return;
     const author = topic.author || {};
@@ -1988,6 +2050,7 @@
     contentEl.innerHTML = '';
     while (holder.firstChild) contentEl.appendChild(holder.firstChild);
     restoreAudioSources(contentEl);
+    renderMath(contentEl);
 
     localizeMentions(contentEl, map);
     contentEl.querySelectorAll('iframe').forEach((frame) => {
@@ -2490,6 +2553,18 @@
     }
     const likeNum = root.querySelector('[data-role="like-count"]');
     if (likeNum) likeNum.textContent = '—';
+    const bottomWrap = root.querySelector('[data-role="like-bottom"]');
+    if (bottomWrap) {
+      bottomWrap.hidden = true;
+      const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
+      if (bottomBtn) {
+        bottomBtn.classList.remove('is-on');
+        bottomBtn.setAttribute('aria-pressed', 'false');
+        bottomBtn.style.setProperty('--charge', '0');
+      }
+      const bottomNum = bottomWrap.querySelector('[data-role="like-bottom-count"]');
+      if (bottomNum) bottomNum.textContent = '—';
+    }
     const commentNum = root.querySelector('[data-role="comment-count"]');
     if (commentNum) commentNum.textContent = '—';
   }
@@ -2634,6 +2709,19 @@
     const likeNum = root.querySelector('[data-role="like-count"]');
     if (likeNum) likeNum.textContent = fmtCount(view.likeCount);
 
+    // 正文底部的点赞按钮（长按蓄力）
+    const bottomWrap = root.querySelector('[data-role="like-bottom"]');
+    if (bottomWrap) {
+      bottomWrap.hidden = false;
+      const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
+      if (bottomBtn) {
+        bottomBtn.classList.toggle('is-on', view.liked);
+        bottomBtn.setAttribute('aria-pressed', view.liked ? 'true' : 'false');
+      }
+      const bottomNum = bottomWrap.querySelector('[data-role="like-bottom-count"]');
+      if (bottomNum) bottomNum.textContent = fmtCount(view.likeCount);
+    }
+
     const commentNum = root.querySelector('[data-role="comment-count"]');
     if (commentNum) commentNum.textContent = fmtCount(topic.replyCount);
 
@@ -2699,8 +2787,180 @@
     }
   }
 
-  /** 收藏 / 取消收藏（接口：POST /bookmarks，DELETE /bookmarks/{id}） */
-  async function toggleBookmark() {
+  // 正文底部长按点赞：按住蓄力，松手按力度喷出不同规模的彩带
+  const LIKE_CHARGE_MS = 900;
+  const LIKE_HOLD_MS = 260;
+
+  function bindLikeBottom() {
+    if (!root) return;
+    const wrap = root.querySelector('[data-role="like-bottom"]');
+    const btn = wrap && wrap.querySelector('[data-role="like-big"]');
+    if (!btn || btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+
+    let startedAt = 0;
+    let rafId = 0;
+
+    const setCharge = (v) => {
+      btn.style.setProperty('--charge', v.toFixed(3));
+    };
+    const resetCharge = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      btn.classList.remove('is-charging');
+      setCharge(0);
+    };
+    const tick = () => {
+      const p = Math.min(1, (performance.now() - startedAt) / LIKE_CHARGE_MS);
+      setCharge(p);
+      rafId = p < 1 ? requestAnimationFrame(tick) : 0;
+    };
+
+    btn.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (!view || !view.topic) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
+      startedAt = performance.now();
+      btn.classList.add('is-charging');
+      btn.classList.remove('is-burst');
+      tick();
+    });
+
+    const finish = (cancelled) => {
+      if (!startedAt) return;
+      const held = performance.now() - startedAt;
+      startedAt = 0;
+      resetCharge();
+      if (cancelled) return;
+      if (held < LIKE_HOLD_MS) {
+        toggleLike();
+        return;
+      }
+      const level = held >= LIKE_CHARGE_MS ? 3 : held >= 620 ? 2 : 1;
+      chargedLike(btn, level);
+    };
+
+    btn.addEventListener('pointerup', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
+    });
+    btn.addEventListener('pointercancel', (ev) => {
+      ev.stopPropagation();
+      finish(true);
+    });
+    btn.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      // 键盘触发（detail 为 0）没有指针事件，直接按普通点赞处理
+      if (ev.detail === 0) toggleLike();
+    });
+  }
+
+  /** 长按释放：确保点赞，并按蓄力等级播放彩带 */
+  async function chargedLike(btn, level) {
+    btn.style.setProperty('--pco-burst-scale', String(1.08 + level * 0.05));
+    btn.classList.remove('is-burst');
+    void btn.offsetWidth;
+    btn.classList.add('is-burst');
+    setTimeout(() => btn.classList.remove('is-burst'), 520);
+    if (view && !view.liked) await toggleLike();
+    if (!view || !view.liked) return;
+    spawnConfetti(btn, level);
+  }
+
+  /** 彩带粒子：等级越高，数量、速度和扩散范围越大 */
+  function spawnConfetti(anchor, level) {
+    if (reducedMotion()) return;
+    const rect = anchor.getBoundingClientRect();
+    const theme = getComputedStyle(root || document.documentElement);
+    const primary = (theme.getPropertyValue('--pco-primary') || '').trim() || '#e5484d';
+    const palette = level >= 3
+      ? [primary, '#ffd166', '#4cc9f0', '#80ed99', '#ff8fab', '#c77dff']
+      : [primary, '#ffd166', '#4cc9f0', '#80ed99'];
+    const count = [0, 18, 30, 46][level] || 18;
+    const force = [0, 0.9, 1.15, 1.45][level] || 1;
+    const ribbonRatio = level >= 2 ? 0.62 : 0.35;
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'pco-confetti';
+    document.body.appendChild(canvas);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const parts = [];
+    for (let i = 0; i < count; i++) {
+      const angle = (-150 + Math.random() * 120) * Math.PI / 180;
+      const speed = (6 + Math.random() * 9) * force;
+      const ribbon = Math.random() < ribbonRatio;
+      parts.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 2,
+        vy: Math.sin(angle) * speed,
+        g: 0.24 + Math.random() * 0.14,
+        w: ribbon ? 3 + Math.random() * 3 : 3 + Math.random() * 4,
+        h: ribbon ? 7 + Math.random() * 7 : 3 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.4,
+        color: palette[(Math.random() * palette.length) | 0],
+        shape: ribbon ? 'rect' : (Math.random() < 0.5 ? 'circle' : 'square'),
+        ttl: 58 + Math.floor(Math.random() * 34),
+        life: 0
+      });
+    }
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      let alive = false;
+      for (const p of parts) {
+        p.life += 1;
+        if (p.life > p.ttl) continue;
+        p.vy += p.g;
+        p.vx *= 0.992;
+        p.vy *= 0.994;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        const fade = p.life > p.ttl * 0.72
+          ? 1 - (p.life - p.ttl * 0.72) / (p.ttl * 0.28)
+          : 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'square') {
+          ctx.fillRect(-p.w / 2, -p.w / 2, p.w, p.w);
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        ctx.restore();
+        alive = true;
+      }
+      if (alive) requestAnimationFrame(draw);
+      else canvas.remove();
+    };
+    requestAnimationFrame(draw);
+  }
+
+  /** 收藏 / 取消收藏（接口：POST /bookmarks，DELETE /bookmarks/{id}） */  async function toggleBookmark() {
     if (!view || !view.topic || view.bookmarkBusy) return;
     const topic = view.topic;
     view.bookmarkBusy = true;
@@ -3735,6 +3995,7 @@
     inner.innerHTML = '';
     while (holder.firstChild) inner.appendChild(holder.firstChild);
     restoreAudioSources(inner);
+    renderMath(inner);
 
     localizeMentions(inner, mentionMap);
     deferHeavyMedia(inner);
@@ -6915,6 +7176,7 @@
     root.addEventListener('pointercancel', onPointerUp);
     // 滚动评论区时菜单会脱离锚点，直接收起
     root.addEventListener('scroll', () => { closeCommentMenu(); }, true);
+    bindLikeBottom();
   }
 
   /* ---------------- 信息流卡片 3D 倾斜 ----------------

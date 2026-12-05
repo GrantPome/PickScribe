@@ -9,7 +9,7 @@
 > 不改后台、不改提交逻辑，安心用。
 
 [![Chrome 扩展](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg)](https://developer.chrome.com/docs/extensions)
-[![版本](https://img.shields.io/badge/version-4.3.0.6-2ea44f.svg)](https://github.com/GrantPome/PickScribe/releases/latest)
+[![版本](https://img.shields.io/badge/version-4.4.0-2ea44f.svg)](https://github.com/GrantPome/PickScribe/releases/latest)
 
 > PickScribe 是一个 **Chrome 扩展（Manifest V3）**，不再需要 Tampermonkey。
 > 仓库的 `legacy/` 目录仍保留早期油猴脚本 `pickcat-rich-editor.user.js`，但推荐使用扩展版。
@@ -49,7 +49,6 @@
 | 🤖 AI 帖子总结 | 帖子详情页分隔线下方一键总结，流式输出、结果可复制、命中缓存秒出 |
 | 🪟 帖子浮层预览 | 信息流里点帖子不跳页，卡片原位放大成浮层（可带 3D 倾斜回正），正文与热门回复一屏看完，关闭后留在原位置；底部横条向上拖即可关闭；卡片悬停支持 3D 视角倾斜，均可在设置关闭 |
 | 🧱 信息流网格 | 首页 / 论坛 / 分类页可一键在列表与网格之间切换，一屏多卡、高度对齐，选择自动记忆 |
-| 🏠 起始页磁贴 | 每次整页打开首页时铺一屏 Windows 8 风格彩色磁贴：社区精选 + 快捷导航 + 搜索 / 时钟底栏，磁贴尺寸、标签页与各块显隐都能在设置页调整 |
 | 🪪 账号工牌 | 在设置页打开后，点右上角头像不再弹普通下拉，而是一张吊在头像下方、由弹性绳系着的 3D 工牌：拖动可沿绳子甩动、松手弹回；正面是头像、昵称、作品 / 粉丝 / 关注与等级信息，点击翻到背面是账号菜单、显示模式切换与退出登录；点页面空白处收起，关闭开关即可恢复原生菜单（默认关闭） |
 | 🔎 搜索页美化 | 收起站点顶栏与筛选栏，改成「居中 LOGO + 大搜索框 + 筛选胶囊」的窄栏布局；提交与筛选仍代理给站点原控件，结果与分页逻辑不变 |
 | 🔔 站内通知转发 | 站内通知可由后台转成系统通知推送；扩展弹窗内置通知中心，可合并查看两个站点的最近通知；设置页可按回复 / 提及 / 点赞 / 关注 / 系统分类开关，并支持关注关键词始终提醒 |
@@ -135,7 +134,7 @@
 
 **方式 A · 下载打包好的 `.zip`（推荐）**
 
-1. 到 [Releases](https://github.com/GrantPome/PickScribe/releases/latest) 下载最新的 `pickcat-rich-editor-extension-4.3.0-sp6.zip`（文件名带版本号）
+1. 到 [Releases](https://github.com/GrantPome/PickScribe/releases/latest) 下载最新的 `pickcat-rich-editor-extension-4.4.0.zip`（文件名带版本号）
 2. 解压到任意目录，得到一个包含 `manifest.json` 的文件夹
 3. 打开 `chrome://extensions/`（Edge 为 `edge://extensions/`），右上角开启「**开发者模式**」
 4. 点「**加载已解压的扩展程序**」，选择第 2 步解压出的文件夹
@@ -203,7 +202,7 @@
 ```
 pickscribe/
 ├── pickcat-rich-editor-extension/       # Chrome 扩展（安装这个）
-│   ├── manifest.json                    # Manifest V3 清单（当前 4.3.0.6）
+│   ├── manifest.json                    # Manifest V3 清单（当前 4.4.0）
 │   ├── content.js                       # 编辑器主体逻辑（命名空间 pcr）
 │   ├── api/                             # 开放接口、授权弹窗、头像菜单设置入口与 3D 账号工牌
 │   ├── guide/                           # 新手引导（一屏一个功能大类）
@@ -215,7 +214,6 @@ pickscribe/
 │   │   ├── editor.js                    # 浮层评论复用的富文本编辑器
 │   │   └── overlay.css                  # 浮层全部样式（pco- 前缀，复用站点 --ui-* 令牌）
 │   ├── feed/                            # 信息流列表 / 网格切换（命名空间 pcf）
-│   ├── home/                            # 起始页磁贴浮层（pch- 前缀）
 │   ├── search/                          # 搜索页美化（命名空间 pcs）
 │   ├── level/
 │   │   └── content.js                   # 等级成长弹窗三维度与社区熟悉度进度

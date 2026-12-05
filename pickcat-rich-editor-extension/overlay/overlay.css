@@ -617,6 +617,36 @@ html.pco-lock body {
   margin: 0;
 }
 
+/* LaTeX：站点 cookedHtml 里是 .math 原始 TeX，浮层用 KaTeX 渲染后在这里收口排版 */
+#pco-root .pco-md .math.pco-math-inline {
+  max-width: 100%;
+}
+
+#pco-root .pco-md .math.pco-math-block {
+  display: block;
+  max-width: 100%;
+  margin: 0.9em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 站点 KaTeX 默认给 display 公式上下各留 1em 外边距，浮层段落更紧，这里收掉 */
+#pco-root .pco-md .math .katex-display {
+  margin: 0;
+}
+
+/* 长公式横向滚动条做细，避免抢正文的视觉 */
+#pco-root .pco-md .math::-webkit-scrollbar {
+  height: 6px;
+}
+
+#pco-root .pco-md .math::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--pco-line, rgba(127, 127, 127, 0.35));
+}
+
 #pco-root .pco-md h1,
 #pco-root .pco-md h2,
 #pco-root .pco-md h3,
@@ -724,6 +754,31 @@ html.pco-lock body {
   font: inherit;
   cursor: pointer;
   animation: pco-media-in 0.22s ease both;
+}
+
+/* 网易云播放器：高度按嵌入地址声明，门面收成一条紧凑音乐卡 */
+#pco-root .pco-media-host.is-music {
+  aspect-ratio: auto;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+#pco-root .pco-media-host.is-music .pco-media-facade {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+#pco-root .pco-media-host.is-music .pco-media-play {
+  width: 34px;
+  height: 34px;
+  padding-left: 2px;
+}
+
+#pco-root .pco-media-host.is-music .pco-media-play svg {
+  width: 16px;
+  height: 16px;
 }
 
 #pco-root .pco-media-facade:focus-visible {
@@ -4041,5 +4096,161 @@ html.pco-lock body {
 
   #pco-root .pco-media-play {
     transition: none !important;
+  }
+}
+
+/* ============================ 正文底部长按点赞 ============================ */
+#pco-root .pco-like-bottom {
+  display: flex;
+  justify-content: center;
+  padding: 30px 0 8px;
+}
+
+#pco-root .pco-like-bottom[hidden] {
+  display: none;
+}
+
+#pco-root .pco-like-big {
+  --charge: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--pco-border);
+  border-radius: 999px;
+  background: var(--pco-soft);
+  color: var(--pco-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: color 0.2s ease, background-color 0.2s ease,
+              border-color 0.2s ease, transform 0.18s var(--pco-ease);
+}
+
+#pco-root .pco-like-big:hover {
+  color: var(--pco-primary);
+  border-color: color-mix(in oklab, var(--pco-primary) 28%, var(--pco-border));
+  background: color-mix(in oklab, var(--pco-primary) 7%, var(--pco-soft));
+}
+
+#pco-root .pco-like-big.is-on {
+  color: var(--pco-primary);
+  border-color: color-mix(in oklab, var(--pco-primary) 32%, var(--pco-border));
+  background: color-mix(in oklab, var(--pco-primary) 9%, var(--pco-soft));
+}
+
+#pco-root .pco-like-big.is-charging {
+  color: var(--pco-primary);
+  border-color: color-mix(in oklab, var(--pco-primary) 40%, var(--pco-border));
+}
+
+#pco-root .pco-like-heart {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  transform: scale(calc(1 + var(--charge) * 0.26));
+  transition: transform 0.08s linear;
+}
+
+#pco-root .pco-like-big.is-on .pco-like-heart svg {
+  fill: color-mix(in oklab, var(--pco-primary) 22%, transparent);
+}
+
+#pco-root .pco-like-label,
+#pco-root .pco-like-num {
+  position: relative;
+  z-index: 1;
+}
+
+#pco-root .pco-like-num {
+  color: var(--pco-dim);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 蓄力时从按钮中心扩散的波纹，裁切在胶囊内部 */
+#pco-root .pco-like-charge {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#pco-root .pco-like-charge::before,
+#pco-root .pco-like-charge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 1.5px solid color-mix(in oklab, var(--pco-primary) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--pco-primary) 9%, transparent);
+  opacity: 0;
+  transform: scale(0.25);
+  will-change: transform, opacity;
+}
+
+#pco-root .pco-like-big.is-charging .pco-like-charge::before {
+  animation: pco-like-ripple 1.05s var(--pco-ease) infinite;
+}
+
+#pco-root .pco-like-big.is-charging .pco-like-charge::after {
+  animation: pco-like-ripple 1.05s var(--pco-ease) 0.52s infinite;
+}
+
+@keyframes pco-like-ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.25);
+  }
+  65% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.1);
+  }
+}
+
+#pco-root .pco-like-big.is-burst {
+  animation: pco-like-burst 0.5s var(--pco-ease);
+}
+
+@keyframes pco-like-burst {
+  0% { transform: scale(1); }
+  35% { transform: scale(var(--pco-burst-scale, 1.12)); }
+  100% { transform: scale(1); }
+}
+
+.pco-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483602;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pco-root .pco-like-big,
+  #pco-root .pco-like-heart {
+    transition: none !important;
+  }
+  #pco-root .pco-like-big.is-burst {
+    animation: none !important;
   }
 }

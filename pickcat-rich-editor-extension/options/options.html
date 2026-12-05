@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="is-simple">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -55,6 +55,10 @@
         <div class="side-search-results" id="settingsSearchResults" role="listbox" aria-label="设置搜索结果" hidden></div>
       </div>
       <div class="side-card">
+        <label class="field switch-row side-simple">
+          <span>简易模式</span>
+          <input type="checkbox" id="settingsSimple" checked />
+        </label>
         <nav class="nav" aria-label="设置分区">
           <a class="nav-item is-active" href="#sec-overview">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
@@ -71,10 +75,6 @@
           <a class="nav-item" href="#sec-widgets">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><path d="M17 13v8"/><path d="M13 17h8"/></svg>
             右侧小组件
-          </a>
-          <a class="nav-item" href="#sec-home">
-            <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>
-            起始页浮层
           </a>
           <a class="nav-item" href="#sec-search">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
@@ -129,18 +129,6 @@
         <div class="ov-grid">
           <article class="ov-card">
             <div class="ov-card-head">
-              <span class="ov-card-title">站点外观</span>
-              <a class="ov-link" href="#sec-appearance">去设置</a>
-            </div>
-            <p class="ov-card-desc" data-ov-desc="appearance">—</p>
-            <label class="field switch-row ov-card-switch">
-              <span>墨染江湖皮肤</span>
-              <input type="checkbox" data-ov="appearance" />
-            </label>
-          </article>
-
-          <article class="ov-card">
-            <div class="ov-card-head">
               <span class="ov-card-title">刷帖体验</span>
               <a class="ov-link" href="#sec-overlay">去设置</a>
             </div>
@@ -160,18 +148,6 @@
             <label class="field switch-row ov-card-switch">
               <span>显示小组件</span>
               <input type="checkbox" data-ov="widgets" />
-            </label>
-          </article>
-
-          <article class="ov-card">
-            <div class="ov-card-head">
-              <span class="ov-card-title">起始页浮层</span>
-              <a class="ov-link" href="#sec-home">去设置</a>
-            </div>
-            <p class="ov-card-desc" data-ov-desc="home">—</p>
-            <label class="field switch-row ov-card-switch">
-              <span>显示起始页</span>
-              <input type="checkbox" data-ov="home" />
             </label>
           </article>
 
@@ -340,9 +316,16 @@
                 <button type="button" class="tbp-reset-btn" id="topbarShadeReset">恢复默认</button>
               </div>
               <div class="topbar-preview" id="topbarPreview" aria-label="顶栏实时预览"></div>
-              <p class="topbar-preview-note">首屏视图下 LOGO 隐藏，左侧组件会贴到最左；滚动后回到 LOGO 右侧。</p>
+              <p class="note detail">首屏视图下 LOGO 隐藏，左侧组件会贴到最左；滚动后回到 LOGO 右侧。</p>
             </div>
           </div>
+        </div>
+
+        <div class="checks">
+          <label class="field switch-row">
+            <span>帖子底部操作栏 <em class="desc">（顶栏同款毛玻璃分组）</em></span>
+            <input type="checkbox" id="topbarPostBottombar" />
+          </label>
         </div>
 
         <div class="divider"></div>
@@ -350,7 +333,7 @@
         <h3 class="sub-head">首屏</h3>
         <div class="checks">
           <label class="field switch-row">
-            <span>启用首屏大搜索（品牌 + 搜索框）</span>
+            <span>启用首屏大搜索 <em class="desc">（品牌 + 搜索框）</em></span>
             <input type="checkbox" id="appearanceHomeHero" />
           </label>
         </div>
@@ -365,12 +348,12 @@
             </select>
           </label>
           <label class="field" id="heroBrandTextRow" hidden>
-            <span>自定义文本 <em>留空时使用预设「善用搜索功能」</em></span>
+            <span>自定义文本 <em class="desc">留空时使用预设「善用搜索功能」</em></span>
             <input id="heroBrandText" type="text" maxlength="24" placeholder="输入搜索框上方的文字" autocomplete="off" spellcheck="false" />
           </label>
         </div>
 
-        <p class="note">文本使用衬线字体；选择文本时左上角 LOGO 常驻原位，不再随滚动缩放。关闭首屏大搜索后首页恢复站点原始布局，仅在社区首页 / 生效。</p>
+        <p class="note detail">文本使用衬线字体；选择文本时左上角 LOGO 常驻原位，不再随滚动缩放。关闭首屏大搜索后首页恢复站点原始布局，仅在社区首页生效。</p>
 
         <div class="divider"></div>
 
@@ -403,39 +386,10 @@
 
         <div class="divider"></div>
 
-        <h3 class="sub-head">圆角</h3>
-        <div class="checks">
-          <label class="field switch-row">
-            <span>全站使用 G2 连续圆角（曲率连续）</span>
-            <input type="checkbox" id="appearanceG2Radius" />
-          </label>
-        </div>
-        <p class="note">仅支持 corner-shape 的浏览器生效。</p>
-
-        <div class="divider"></div>
-
-        <h3 class="sub-head">外观风格</h3>
-        <div class="checks">
-          <label class="field switch-row">
-            <span>启用 墨染江湖 Beta 外观（社区站点与插件界面）</span>
-            <input type="checkbox" id="appearanceLuma" />
-          </label>
-          <label class="field switch-row">
-            <span>隐藏鼠标球（只保留指针中心的小点）</span>
-            <input type="checkbox" id="appearanceLumaCursor" />
-          </label>
-          <label class="field switch-row">
-            <span>吸附时控件随指针轻微跟随</span>
-            <input type="checkbox" id="appearanceLumaCursorFollow" />
-          </label>
-        </div>
-
-        <div class="divider"></div>
-
         <h3 class="sub-head">图片</h3>
         <div class="checks">
           <label class="field switch-row">
-            <span>点击图片可以像原站点那样查看大图</span>
+            <span>点击图片查看大图 <em class="desc">（与原站点行为一致）</em></span>
             <input type="checkbox" id="appearanceImageZoom" />
           </label>
         </div>
@@ -445,11 +399,11 @@
         <h3 class="sub-head">账号菜单</h3>
         <div class="checks">
           <label class="field switch-row">
-            <span>用可翻转的 3D 工牌替代右上角头像下拉</span>
+            <span>头像菜单使用 3D 工牌 <em class="desc">（替代右上角头像下拉，可翻转）</em></span>
             <input type="checkbox" id="appearanceBadgeMenu" />
           </label>
           <label class="field switch-row">
-            <span>甩动工牌时播放轻微的风声</span>
+            <span>工牌甩动声音 <em class="desc">（甩动工牌时播放轻微的风声）</em></span>
             <input type="checkbox" id="appearanceBadgeSound" />
           </label>
         </div>
@@ -463,7 +417,7 @@
 
         <div class="checks">
           <label class="field switch-row">
-            <span>启用帖子浮窗预览（首页 / 论坛 / 分类 / 搜索页点击帖子就地展开）</span>
+            <span>启用帖子浮窗预览 <em class="desc">（首页 / 论坛 / 分类 / 搜索页点击帖子就地展开）</em></span>
             <input type="checkbox" id="overlayEnabled" />
           </label>
         </div>
@@ -473,7 +427,7 @@
         <h3 class="sub-head">回复框工具条</h3>
         <div class="checks">
           <label class="field switch-row">
-            <span>启用回复框工具条（排版 / 表情 / 图片 / AI）</span>
+            <span>启用回复框工具条 <em class="desc">（排版 / 表情 / 图片 / AI）</em></span>
             <input type="checkbox" id="overlayComposerTools" />
           </label>
         </div>
@@ -483,7 +437,7 @@
         <h3 class="sub-head">视觉效果</h3>
         <div class="checks">
           <label class="field switch-row">
-            <span>遮罩使用背景模糊（毛玻璃）</span>
+            <span>遮罩使用背景模糊 <em class="desc">（毛玻璃）</em></span>
             <input type="checkbox" id="overlayBlur" />
           </label>
           <label class="field switch-row">
@@ -491,11 +445,11 @@
             <input type="checkbox" id="overlayPageScale" />
           </label>
           <label class="field switch-row">
-            <span>信息流卡片 3D 倾斜（悬停时卡片跟随鼠标视角轻微转动）</span>
+            <span>信息流卡片 3D 倾斜 <em class="desc">（悬停时卡片跟随鼠标视角轻微转动）</em></span>
             <input type="checkbox" id="overlayCardTilt" />
           </label>
           <label class="field switch-row">
-            <span>打开浮层时 3D 倾斜回正（面板带透视倾角展开后转正）</span>
+            <span>浮层 3D 倾斜回正 <em class="desc">（面板带透视倾角展开后转正）</em></span>
             <input type="checkbox" id="overlayOpenTilt" />
           </label>
         </div>
@@ -541,61 +495,6 @@
         </div>
       </section>
 
-      <!-- 起始页浮层 -->
-      <section class="card" id="sec-home">
-        <div class="card-head">
-          <h2>起始页浮层</h2>
-        </div>
-
-        <div class="checks">
-          <label class="field switch-row">
-            <span>每次打开站点首页时显示起始页浮层</span>
-            <input type="checkbox" id="homeEnabled" />
-          </label>
-        </div>
-
-        <div class="divider"></div>
-
-        <h3 class="sub-head">内容区</h3>
-        <div class="grid">
-          <label class="field">
-            <span>默认打开</span>
-            <select id="homeDefaultTab"></select>
-          </label>
-        </div>
-
-        <div class="checks">
-          <label class="field switch-row">
-            <span>显示搜索框</span>
-            <input type="checkbox" id="homeShowSearch" />
-          </label>
-          <label class="field switch-row">
-            <span>显示时钟</span>
-            <input type="checkbox" id="homeShowClock" />
-          </label>
-          <label class="field switch-row">
-            <span>显示底部说明</span>
-            <input type="checkbox" id="homeShowFooter" />
-          </label>
-        </div>
-
-        <div class="divider"></div>
-
-        <h3 class="sub-head">功能磁贴</h3>
-        <p class="note">也可直接在起始页拖动磁贴排序。</p>
-        <ul class="home-list" id="homeTileList"></ul>
-
-        <div class="divider"></div>
-
-        <h3 class="sub-head">内容标签页</h3>
-        <p class="note">至少保留一个标签页。</p>
-        <ul class="home-list" id="homeTabList"></ul>
-
-        <div class="row home-actions">
-          <button id="homeReset" class="btn danger" type="button">恢复默认布局</button>
-        </div>
-      </section>
-
       <!-- 搜索页 -->
       <section class="card" id="sec-search">
         <div class="card-head">
@@ -604,7 +503,7 @@
 
         <div class="checks">
           <label class="field switch-row">
-            <span>启用搜索页美化（居中搜索 / 结果排版）</span>
+            <span>启用搜索页美化 <em class="desc">（居中搜索 / 结果排版）</em></span>
             <input type="checkbox" id="searchEnabled" />
           </label>
           <label class="field switch-row">
@@ -645,7 +544,7 @@
 
         <div class="checks">
           <label class="field switch-row">
-            <span>开启系统通知推送（后台轮询）</span>
+            <span>开启系统通知推送 <em class="desc">（后台轮询）</em></span>
             <input type="checkbox" id="notifyEnabled" />
           </label>
         </div>
@@ -674,7 +573,7 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">通知类型</h3>
-        <p class="note">未勾选的类型仍计入站内未读，只是不弹系统通知。</p>
+        <p class="note detail">未勾选的类型仍计入站内未读，只是不弹系统通知。</p>
         <div class="checks">
           <label class="field switch-row">
             <span>回复与评论</span>
@@ -702,7 +601,7 @@
 
         <h3 class="sub-head">关注关键词</h3>
         <label class="field block">
-          <span>标题或作者命中关键词时始终提醒，不受类型筛选影响</span>
+          <span>命中关键词时始终提醒 <em class="desc">不受类型筛选影响</em></span>
           <textarea id="notifyKeywords" rows="3" placeholder="每行一个关键词，例如：开源&#10;招聘"></textarea>
         </label>
 
@@ -722,41 +621,41 @@
 
         <div class="checks">
           <label class="field switch-row">
-            <span>启用 AI 功能（关闭后隐藏所有 AI 入口）</span>
+            <span>启用 AI 功能 <em class="desc">（关闭后隐藏所有 AI 入口）</em></span>
             <input type="checkbox" id="aiEnabled" />
           </label>
         </div>
 
         <div class="checks" id="aiSubSwitches">
           <label class="field switch-row">
-            <span>帖子总结（详情页面板与浮层「总结本帖」）</span>
+            <span>帖子总结 <em class="desc">（详情页面板与浮层「总结本帖」）</em></span>
             <input type="checkbox" id="enabled" />
           </label>
           <label class="field switch-row">
-            <span>自动总结（按下方触发方式生成）</span>
+            <span>自动总结 <em class="desc">（按下方触发方式生成）</em></span>
             <input type="checkbox" id="aiAuto" />
           </label>
           <label class="field switch-row">
-            <span>面板内提问（AI 总结面板的「提问」标签）</span>
+            <span>面板内提问 <em class="desc">（AI 总结面板的「提问」标签）</em></span>
             <input type="checkbox" id="aiChat" />
           </label>
           <label class="field switch-row">
-            <span>AI 回帖助手（站内回复框、浮层「写一条回复 / 润色草稿」）</span>
+            <span>AI 回帖助手 <em class="desc">（站内回复框、浮层「写一条回复 / 润色草稿」）</em></span>
             <input type="checkbox" id="aiReply" />
           </label>
           <label class="field switch-row">
-            <span>AI 排版（编辑器里整理整篇正文）</span>
+            <span>AI 排版 <em class="desc">（编辑器里整理整篇正文）</em></span>
             <input type="checkbox" id="aiFormat" />
           </label>
           <label class="field switch-row">
-            <span>AI 写作助手（编辑器里的写作助手窗口）</span>
+            <span>AI 写作助手 <em class="desc">（编辑器里的写作助手窗口）</em></span>
             <input type="checkbox" id="aiWriter" />
           </label>
         </div>
 
         <div class="divider"></div>
 
-        <h3 class="sub-head">模型与连接</h3>
+        <h3 class="sub-head">模型与参数</h3>
 
         <div class="grid">
           <label class="field">
@@ -783,25 +682,20 @@
               <button type="button" id="toggleKey" class="mini">显示</button>
             </span>
           </label>
-        </div>
 
-        <div class="callout">
-          <p class="callout-title" id="provider-note"></p>
-          <p class="note" id="key-help"></p>
-        </div>
-
-        <div class="divider"></div>
-
-        <h3 class="sub-head">生成参数</h3>
-        <div class="grid">
           <label class="field">
-            <span>温度 <em>0–2，越低越稳定</em></span>
+            <span>温度 <em class="desc">0–2，越低越稳定</em></span>
             <input id="temperature" type="number" min="0" max="2" step="0.1" />
           </label>
           <label class="field">
             <span>最大输出 token</span>
             <input id="maxTokens" type="number" min="128" max="8192" step="128" />
           </label>
+        </div>
+
+        <div class="callout">
+          <p class="callout-title" id="provider-note"></p>
+          <p class="note" id="key-help"></p>
         </div>
 
         <div class="divider"></div>
@@ -844,14 +738,14 @@
             <select id="trigger"></select>
           </label>
           <label class="field">
-            <span>自动总结最小字数 <em>低于则跳过，0 不限制</em></span>
+            <span>自动总结最小字数 <em class="desc">低于则跳过，0 不限制</em></span>
             <input id="minChars" type="number" min="0" max="5000" step="10" />
           </label>
         </div>
 
         <div class="checks">
           <label class="field switch-row">
-            <span>流式输出（边生成边显示）</span>
+            <span>流式输出 <em class="desc">（边生成边显示）</em></span>
             <input type="checkbox" id="stream" />
           </label>
         </div>
@@ -882,11 +776,11 @@
       <section class="card" id="sec-plus">
         <div class="card-head">
           <h2>PICKCAT Plus 联动</h2>
-          <p>两个扩展独立运行，不读取对方的配置与数据。</p>
+          <p class="detail">两个扩展独立运行，不读取对方的配置与数据。</p>
         </div>
 
         <h3 class="sub-head">联动开关</h3>
-        <p class="note">关闭后仍会应答对方的心跳，但不再接受「打开写作助手」的指令。</p>
+        <p class="note detail">关闭后仍会应答对方的心跳，但不再接受「打开写作助手」的指令。</p>
 
         <div class="checks">
           <label class="field switch-row">
@@ -895,7 +789,7 @@
           </label>
         </div>
 
-        <div class="callout">
+        <div class="callout detail">
           <p class="callout-title">协议 v1</p>
           <p class="note">仅在编辑页生效。</p>
         </div>
@@ -954,13 +848,13 @@
         <div class="divider"></div>
 
         <h3 class="sub-head">已授权扩展</h3>
-        <p class="note">撤销后下次请求会重新弹窗；删除记录会清空全部授权。</p>
+        <p class="note detail">撤销后下次请求会重新弹窗；删除记录会清空全部授权。</p>
         <div class="api-grants" id="apiGrants" aria-live="polite"></div>
 
         <div class="divider"></div>
 
         <h3 class="sub-head">联动状态</h3>
-        <p class="note">需在 Pickcat 站点页面刷新后检测；扩展 ID 可提供给第三方扩展。</p>
+        <p class="note detail">需在 Pickcat 站点页面刷新后检测；扩展 ID 可提供给第三方扩展。</p>
 
         <div class="api-status">
           <div class="api-status-item"><span>内容脚本</span><strong id="apiStatusScript">未检测</strong></div>

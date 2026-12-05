@@ -199,8 +199,28 @@ header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) .pc
 :root {
   --pcn-glass-alpha: 0.42;
   --pcn-glass-blur: 10px;
+  --pcn-glass-bg: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
+  --pcn-glass-bg-hover: rgba(255, 255, 255, calc(var(--pcn-glass-alpha, 0.42) + 0.16));
+  --pcn-glass-border: rgba(15, 20, 30, 0.08);
+  --pcn-glass-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
+                      0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --pcn-glass-fg: var(--ui-text, #1c1c1e);
   --pcn-shade-opacity: 0.1;
   --pcn-shade-fade: 46%;
+  --pcn-shade-color: 0, 0, 0;
+  --pcn-shade-strength: 1;
+}
+
+/* 深色模式下内阴影改用白色，并压低强度，避免过亮 */
+html.dark {
+  --pcn-glass-bg: rgba(34, 34, 38, var(--pcn-glass-alpha, 0.38));
+  --pcn-glass-bg-hover: rgba(48, 48, 54, calc(var(--pcn-glass-alpha, 0.38) + 0.1));
+  --pcn-glass-border: rgba(255, 255, 255, 0.12);
+  --pcn-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3),
+                      0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --pcn-glass-fg: var(--ui-text, #f5f5f7);
+  --pcn-shade-color: 255, 255, 255;
+  --pcn-shade-strength: 0.6;
 }
 
 /* 顶栏底条：恢复一条白色渐变蒙层，顶部最实、向下渐隐到透明 */
@@ -247,6 +267,17 @@ html.dark header.pcn-header {
     rgba(14, 14, 16, 0)) !important;
 }
 
+/* 帖子详情页：封面的模糊背景层默认从顶栏下方开始，顶部会露出白色空带。
+   向上延伸 64px（顶栏高度），浅色模式下去掉顶栏自身的白色蒙层，让背景与顶栏连成一片。 */
+html.pcn-post-page [class*="pointer-events-none"][class*="top-0"][class*="-z-10"][class*="min-h-[260px]"] {
+  top: -64px !important;
+  height: calc(100% + 64px) !important;
+}
+
+html.pcn-post-page:not(.dark) header.pcn-header {
+  background-image: none !important;
+}
+
 /* 论坛 / 作品：拆分到不同位置时各自成独立胶囊（同组时由分段控制器承载） */
 header.pcn-header .pcn-slot > .pcn-forum,
 header.pcn-header .pcn-slot > .pcn-works {
@@ -280,6 +311,11 @@ header[role="banner"] form[role="search"] input {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
+}
+
+html.dark header.pcn-header .pcn-search input::placeholder,
+html.dark header[role="banner"] form[role="search"] input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
 }
 
 header.pcn-header .pcn-search-toggle {
@@ -316,8 +352,8 @@ html.dark header.pcn-header .pcn-slot > .pcn-works:hover {
   background-color: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
 }
 
-/* 顶栏组件上缘内阴影：从略高于中心的位置开始，向上逐渐加深，最深 10% 黑。
-   强度与模糊范围可在设置页调整，由 topbar/content.js 写入 --pcn-shade-* */
+/* 顶栏组件上缘内阴影：从略高于中心的位置开始，向上逐渐加深。
+   浅色模式最深 10% 黑，深色模式改用白色；强度与模糊范围可在设置页调整 */
 header.pcn-header .pcn-nav,
 header.pcn-header .pcn-slot > .pcn-forum,
 header.pcn-header .pcn-slot > .pcn-works,
@@ -327,9 +363,9 @@ header.pcn-header .pcn-right :where(a, button, [role="button"]),
 header.pcn-header .pcn-create,
 header.pcn-header .pcs-searchtab {
   background-image: linear-gradient(180deg,
-    rgba(0, 0, 0, var(--pcn-shade-opacity, 0.1)) 0%,
-    rgba(0, 0, 0, calc(var(--pcn-shade-opacity, 0.1) * 0.55)) calc(var(--pcn-shade-fade, 46%) * 0.48),
-    rgba(0, 0, 0, 0) var(--pcn-shade-fade, 46%)) !important;
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+    rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%)) !important;
 }
 
 /* 论坛 / 作品同组时：分段控制器（Segmented Control） */
@@ -491,5 +527,104 @@ html.dark body [data-slot="list"].bg-input [data-slot="trigger"][data-state="act
    避免改动内边距后指示块位置与文字对不齐 */
 html body [data-slot="list"].bg-input [data-slot="indicator"] {
   display: none !important;
+}
+
+/* ============================ 6. 帖子详情页底部操作栏：顶栏同款毛玻璃 ============================ */
+
+/* 底部作者行拆成两枚玻璃胶囊：左侧身份（头像 / 昵称 / 徽章 / 发布时间），
+   右侧帖子操作（点赞 / 评论 / 收藏 / 分享 / 更多）。 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] {
+  gap: 12px !important;
+}
+
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child,
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
+  border-radius: 999px;
+  background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  background-image: linear-gradient(180deg,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+    rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%));
+  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+}
+
+/* 身份组：按内容宽度收拢，右侧操作组自然贴右 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child {
+  flex: 0 1 auto !important;
+  gap: 10px !important;
+  padding: 2px 18px 2px 6px;
+}
+
+/* 两行文字压到 36px，与 36px 头像一起收进 40px 胶囊 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child strong {
+  line-height: 20px !important;
+}
+
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child time,
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child > div:last-child > :last-child {
+  line-height: 16px !important;
+}
+
+/* 操作组：2px 内边距 + 36px 按钮，与顶栏 40px 胶囊同高 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  gap: 2px !important;
+  padding: 2px 6px;
+}
+
+/* 组内按钮不再各自带底，悬停时用淡底 + 品牌红 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child :where(button, [role="button"]) {
+  height: 36px !important;
+  border-radius: 999px !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-text-muted, #5f6875) !important;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+/* 注入的「返回顶部」：与组内其它图标按钮同尺寸 */
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child > .pcn-bottombar-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  padding: 0 !important;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 底栏已有返回顶部，帖子页隐藏站点自带的悬浮按钮（不影响其它页面） */
+html.pcn-post-page.pcn-post-bottombar button[aria-label="返回顶部"]:not(.pcn-bottombar-top) {
+  display: none !important;
+}
+
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child :where(button, [role="button"]):hover {
+  background-color: rgba(15, 20, 30, 0.06) !important;
+  color: var(--ui-primary, #fa322d) !important;
+}
+
+html.dark.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child :where(button, [role="button"]):hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--ui-primary, #fa322d) !important;
+}
+
+/* 底栏壳层：沿用顶栏底条的白色渐变，方向上下镜像，贴底最实、向上渐隐 */
+html.pcn-post-bottombar [class*="sticky"][class*="bottom-0"][class*="z-30"] > div[class*="bg-(--ui-bg-shell)"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(0deg,
+    rgba(255, 255, 255, 0.7),
+    rgba(255, 255, 255, 0.34) 62%,
+    rgba(255, 255, 255, 0)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.dark.pcn-post-bottombar [class*="sticky"][class*="bottom-0"][class*="z-30"] > div[class*="bg-(--ui-bg-shell)"] {
+  background-image: linear-gradient(0deg,
+    rgba(14, 14, 16, 0.64),
+    rgba(14, 14, 16, 0.3) 62%,
+    rgba(14, 14, 16, 0)) !important;
 }
 

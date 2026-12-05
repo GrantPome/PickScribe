@@ -1208,6 +1208,7 @@
     widgetCards.clear();
     siteHandles.clear();
     siteRemoveHandles.clear();
+    hidingSiteKeys.clear();
     siteEntries = [];
     siteElByKey = new Map();
     siteContainerByKey = new Map();
@@ -1217,6 +1218,12 @@
     el.classList.remove('pcw-rail-item', 'pcw-rail-site', 'pcw-rail-widget',
       'pcw-gap-before', 'pcw-last', 'pcw-site-hidden');
     el.style.order = '';
+    // 消散动画进行中被打断时，别把模糊透明留在原生板块上
+    el.style.filter = '';
+    el.style.opacity = '';
+    el.style.transition = '';
+    el.style.willChange = '';
+    el.style.pointerEvents = '';
     delete el.dataset.pcwKey;
   }
 
@@ -1620,7 +1627,8 @@
       return;
     }
 
-    const visible = siteEntries.filter((entry) => !entry.hidden);
+    // 正在播消散动画的板块先不挂手柄，避免按钮浮在残影上
+    const visible = siteEntries.filter((entry) => !entry.hidden && !hidingSiteKeys.has(entry.key));
     const wanted = new Set(visible.map((entry) => entry.key));
     siteHandles.forEach((btn, key) => {
       if (wanted.has(key)) return;
@@ -1748,6 +1756,9 @@
 
   /** 正在播吹散动画的组件：这期间先不改数据，避免触发重排把动画打断 */
   const deletingIds = new Set();
+
+  /** 正在播吹散动画的站点板块：动画结束前先不隐藏，避免元素直接消失看不到动画 */
+  const hidingSiteKeys = new Set();
 
   function deleteWidget(id) {
     if (deletingIds.has(id)) return;
@@ -2254,11 +2265,39 @@
       e.stopPropagation();
       const key = btn.getAttribute('data-key');
       const el = key && siteElByKey.get(key);
-      if (!key || !el) return;
-      board.hidden[key] = siteLabelOf(el);
-      saveBoard();
-      applyRail();
-      layoutSiteHandles();
+      if (!key || !el || hidingSiteKeys.has(key)) return;
+
+      // 真正移除：写入隐藏记录并让整栏重排（动画结束后才调用）
+      const commit = () => {
+        hidingSiteKeys.delete(key);
+        board.hidden[key] = siteLabelOf(el);
+        saveBoard();
+        applyRail();
+        layoutSiteHandles();
+      };
+
+      if (!el.isConnected || reducedMotion()) {
+        commit();
+        return;
+      }
+
+      // 站点板块和小组件共用同一套吹散动画，保持移除体验一致
+      hidingSiteKeys.add(key);
+      // 先收掉浮在板块上的拖拽/移除手柄，免得悬在残影上
+      const dragHandle = siteHandles.get(key);
+      if (dragHandle) { dragHandle.remove(); siteHandles.delete(key); }
+      siteRemoveHandles.delete(key);
+      btn.remove();
+
+      blowAwayCard(el, () => {
+        commit();
+        // 清除动画留下的内联样式，之后从「添加」菜单恢复时不会还是模糊透明状态
+        el.style.filter = '';
+        el.style.opacity = '';
+        el.style.transition = '';
+        el.style.willChange = '';
+        el.style.pointerEvents = '';
+      });
       return;
     }
     if (act === 'unhide-site') {

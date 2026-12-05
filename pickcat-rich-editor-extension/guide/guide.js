@@ -3,7 +3,7 @@
  *
  * 三种形态：
  *   1. 欢迎流程：首装后在信息流页出现一次，居中模态 + 全屏黑色半透明遮罩。
- *      一屏一个功能大类（欢迎 + 5 类功能 + 隐私说明 + 准备就绪），只由按钮推进；
+ *      一屏一个功能大类（欢迎 + 6 类功能 + 隐私说明 + 准备就绪），只由按钮推进；
  *      遮罩点击、滚动、Esc 都不会关闭。
  *      在它结束（结束 / 跳过）之前，分步引导不会开始。
  *   2. 分步引导（Tour）：首次打开帖子浮层并落定后播放，卡片贴在目标元素旁边，
@@ -95,7 +95,7 @@
 
   /**
    * 欢迎流程：一屏一个类别，只讲本类别的能力。
-   * 顺序固定为 欢迎 → 刷帖与阅读 → 发帖与回复 → AI 能力 → 站内通知 → 外观与动效 → 隐私说明 → 准备就绪。
+   * 顺序固定为 欢迎 → 刷帖与阅读 → 发帖与回复 → AI 能力 → 站内通知 → 外观与动效 → 顶部导航与首屏 → 隐私说明 → 准备就绪。
    * 添加 / 删除类别时只改这个数组：屏数、进度点与「结束」判断都会跟着变。
    */
   const WELCOME_FLOW = [
@@ -169,16 +169,27 @@
       ]
     },
     {
+      kind: 'feature',
+      id: 'topbar',
+      icon: 'nav',
+      title: '顶部导航与首屏',
+      lead: '顶栏组件的位置与样式都能自己排，首页还能换成带品牌的大搜索首屏。',
+      points: [
+        { icon: 'nav', text: '<b>顶栏自己排</b>：论坛、作品、搜索、创作可分别靠左、居中或靠右，图标与文本也能各自取舍。' },
+        { icon: 'home', text: '<b>首屏大搜索</b>：首页第一屏放大品牌与搜索框，往下滚就是信息流。' },
+        { icon: 'sliders', text: '<b>质感可调</b>：顶栏组件的透明度、模糊与上缘内阴影都能单独调。' }
+      ]
+    },
+    {
       kind: 'privacy',
       icon: 'shield',
       title: '我们非常注重您的隐私',
-      lead: '这一页说明插件会动到哪些数据、存在哪里、发到哪里。勾选下方确认后才能进入下一步。',
       groups: [
         {
           title: '只保存在本机',
           items: [
-            '设置项、API Key、AI 结果缓存与 Token 用量统计都存在浏览器本地，不做云同步。',
-            '草稿、模板、搜索记录与引导进度存在站点本地存储，卸载插件或在设置页清空后即消失。'
+            '本拓展暂时不提供云服务功能，不会上传任何数据',
+            '设置项、API Key、AI 结果缓存与 Token 用量统计、草稿、模板、搜索记录与引导进度存在站点本地存储，卸载插件或在设置页清空后即消失。'
           ]
         },
         {
@@ -189,9 +200,9 @@
           ]
         },
         {
-          title: '不会上传的数据',
+          title: '不会上传、保存、读取的数据',
           items: [
-            '不读取、不保存、不上传账号密码、Cookie 与登录凭证；插件没有开发者服务器，也没有统计上报。',
+            '账号密码、Cookie 与登录凭证',
             '帖子正文只有在你主动使用 AI 功能时，才会发往你自己选择的模型服务商；不用 AI 就不会外发。'
           ]
         }
@@ -218,8 +229,9 @@
   const FONT_KEY = 'pcr_harmony_font';
   const FONT_MODE_KEY = 'pcr_font_mode';
   const FONT_CUSTOM_KEY = 'pcr_custom_font';
-  const RADIUS_KEY = 'pcr_g2_radius';
   const NOTIFY_KEY = 'pco_notify';
+  /** 键 pcr_hero_home：首页首屏大搜索，默认开启（与设置页、hero/content.js 共用） */
+  const HERO_KEY = 'pcr_hero_home';
 
   /** 服务商预设：只用于引导里的下拉与默认地址，真实配置仍写回 pcai_config */
   const AI_PROVIDERS = [
@@ -231,7 +243,7 @@
     { id: 'siliconflow', name: '硅基流动 SiliconFlow', baseUrl: 'https://api.siliconflow.cn/v1', models: ['Qwen/Qwen2.5-7B-Instruct'] },
     { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', models: ['deepseek/deepseek-chat-v3-0324:free'] },
     { id: 'ollama', name: '本地 Ollama', baseUrl: 'http://localhost:11434/v1', models: ['qwen2.5:7b'], keyless: true },
-    { id: 'custom', name: '自定义（OpenAI 兼容）', baseUrl: '', models: [], custom: true }
+    { id: 'custom', name: '自定义', baseUrl: '', models: [], custom: true }
   ];
 
   function aiProvider(id) {
@@ -300,7 +312,6 @@
     if (id === 'composing') {
       return '<div class="pcg-config">' +
         cfgSwitch('composerTools', '回复框显示排版工具条') +
-        '<p class="pcg-config-note">打开后可在回复框加粗、插表情、拖图上传，也能让 AI 帮写。</p>' +
       '</div>';
     }
     if (id === 'ai') {
@@ -345,7 +356,7 @@
       return '<div class="pcg-config" data-config="notify">' +
         cfgSwitch('notifyEnabled', '启用系统通知推送') +
         cfgSelect('notifyInterval', '检查间隔', [
-          ['1', '每 1 分钟（较耗电）'],
+          ['1', '每 1 分钟'],
           ['2', '每 2 分钟'],
           ['3', '每 3 分钟'],
           ['5', '每 5 分钟'],
@@ -353,8 +364,8 @@
           ['15', '每 15 分钟']
         ]) +
         '<div class="pcg-cfg-group" data-role="notify-hosts">' +
-          cfgSwitch('notifyPickcat', 'Pickcat 社区（pickcat.dao3.fun）') +
-          cfgSwitch('notifyCdsq', 'CDSQ 社区（cdsq.dao3.fun）') +
+          cfgSwitch('notifyPickcat', 'Pickcat 社区') +
+          cfgSwitch('notifyCdsq', 'CDSQ 社区') +
         '</div>' +
         '<p class="pcg-config-note" data-role="notify-note" hidden>总开关已关闭，后台不会检查未读。</p>' +
       '</div>';
@@ -364,20 +375,24 @@
       return '<div class="pcg-config">' +
         cfgSelect('fontMode', '字体', [
           ['site', '使用站点原字体'],
-          ['harmony', '鸿蒙字体（内置）'],
-          ['custom', '自定义字体（上传）']
+          ['harmony', '鸿蒙字体'],
+          ['custom', '自定义字体']
         ]) +
         '<p class="pcg-config-note" data-role="font-note" hidden></p>' +
-        cfgSwitch('g2Radius', 'G2 连续圆角（曲率连续）') +
-        cfgSwitch('blur', '遮罩使用背景模糊（毛玻璃）') +
+        cfgSwitch('blur', '遮罩使用背景模糊') +
         cfgSwitch('pageScale', '打开浮层时背景页面同步缩放') +
-        cfgSwitch('cardTilt', '信息流卡片 3D 倾斜（悬停时卡片跟随鼠标视角轻微转动）') +
-        cfgSwitch('openTilt', '打开浮层时 3D 倾斜回正（面板带透视倾角展开后转正）') +
+        cfgSwitch('cardTilt', '信息流卡片 3D 倾斜') +
+        cfgSwitch('openTilt', '打开浮层时 3D 倾斜回正') +
         cfgSelect('animSpeed', '动画速度', [
-          ['0.7', '慢速（0.7×）'],
-          ['1', '标准（1×）'],
-          ['1.4', '快速（1.4×）']
+          ['0.7', '慢速 0.7×'],
+          ['1', '标准 1×'],
+          ['1.4', '快速 1.4×']
         ]) +
+      '</div>';
+    }
+    if (id === 'topbar') {
+      return '<div class="pcg-config">' +
+        cfgSwitch('heroEnabled', '启用首屏大搜索') +
       '</div>';
     }
     return '';
@@ -461,8 +476,7 @@
   /**
    * 会「画」出来的线性图标（标题上方的大图标用）。
    * pathLength=1 把每条子路径的长度归一化，CSS 就能用 0→1 的 dashoffset 沿线描出来；
-   * 序号 --i 让各段前后错开一点、首尾略有重叠，观感上像一根线连着把整个图标勾完，
-   * --shapes 交给 CSS 算出「全部画完」的时刻，好接上后面那个回弹小动作。
+   * 序号 --i 让各段前后错开一点、首尾略有重叠，观感上像一根线连着把整个图标勾完。
    */
   function drawIcon(name, cls) {
     const host = document.createElement('div');
@@ -476,7 +490,6 @@
       shapes[i].setAttribute('data-draw', '');
       shapes[i].style.setProperty('--i', String(i));
     }
-    svg.style.setProperty('--shapes', String(shapes.length || 1));
     // sparkles 的图形包围盒不居画布（视觉偏右上），放大到大图标后看得出来；
     // 挪一下 viewBox 把它拉回正中，其余图标本身居中，不用动
     if (name === 'sparkles') svg.setAttribute('viewBox', '0.7 -0.6 24 24');
@@ -722,7 +735,6 @@
             '<span class="pcg-cat-ico">' + drawIcon(screen.icon) + '</span>' +
             '<div class="pcg-screen-main">' +
               '<h2 class="pcg-screen-title">' + screen.title + '</h2>' +
-              '<p class="pcg-screen-lead">' + screen.lead + '</p>' +
               '<div class="pcg-priv">' +
                 screen.groups.map((group) =>
                   '<section class="pcg-priv-sec">' +
@@ -782,7 +794,7 @@
 
   /** 回填各屏配置控件，并把改动即时写回设置页同一份存储 */
   async function bindWelcomeConfig(modal) {
-    const raw = await storageGet([KEY_CFG, AI_CONFIG_KEY, LAYOUT_KEY, IMAGE_ZOOM_KEY, FONT_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, RADIUS_KEY, NOTIFY_KEY]);
+    const raw = await storageGet([KEY_CFG, AI_CONFIG_KEY, LAYOUT_KEY, IMAGE_ZOOM_KEY, FONT_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, NOTIFY_KEY, HERO_KEY]);
     if (!modal.isConnected) return;
 
     const overlay = normalizeOverlayCfg(raw[KEY_CFG]);
@@ -807,8 +819,7 @@
     setValue('animSpeed', animSpeedOption(overlay.animSpeed));
     setValue('fontMode', fontMode);
     // 与设置页同一判断：未写入过该键时按开启显示
-    setChecked('g2Radius', raw[RADIUS_KEY] !== false && raw[RADIUS_KEY] !== '0');
-
+    setChecked('heroEnabled', raw[HERO_KEY] !== false && raw[HERO_KEY] !== '0');
     // AI 开关一律按 !== false 判断：从未写入过 pcai_config 时显示为开启
     setChecked('aiEnabled', aiCfg.aiEnabled !== false);
     setChecked('enabled', aiCfg.enabled !== false);
@@ -825,13 +836,13 @@
 
     on('layout', (e) => storageSet({ [LAYOUT_KEY]: e.target.value === 'list' ? 'list' : 'grid' }));
     on('imageZoom', (e) => storageSet({ [IMAGE_ZOOM_KEY]: e.target.checked }));
-    on('g2Radius', (e) => storageSet({ [RADIUS_KEY]: e.target.checked }));
     on('composerTools', (e) => patchOverlay({ composerTools: e.target.checked }));
     on('cardTilt', (e) => patchOverlay({ cardTilt: e.target.checked }));
     on('openTilt', (e) => patchOverlay({ openTilt: e.target.checked }));
     on('blur', (e) => patchOverlay({ blur: e.target.checked }));
     on('pageScale', (e) => patchOverlay({ pageScale: e.target.checked }));
     on('animSpeed', (e) => patchOverlay({ animSpeed: Number(e.target.value) || 1 }));
+    on('heroEnabled', (e) => storageSet({ [HERO_KEY]: e.target.checked }));
 
     const fontNote = modal.querySelector('[data-role="font-note"]');
     on('fontMode', (e) => {
@@ -1833,10 +1844,202 @@
     }, 240);
   }
 
+  /** 当前屏左侧的图标图形：欢迎屏只取 LOGO 本身，避开打字机与粒子画布 */
+  function activeIconGlyph(modal) {
+    const on = modal && modal.querySelector('.pcg-screen.is-on');
+    if (!on) return null;
+    return on.querySelector('.pcg-logo') || on.querySelector('.pcg-cat-ico') || on.querySelector('.pcg-finish-ico');
+  }
+
+  /** 承接入场动画的容器：欢迎屏用外层 stage，收尾勾自带弹入就不再叠一层 */
+  function activeIconStage(modal) {
+    const on = modal && modal.querySelector('.pcg-screen.is-on');
+    if (!on) return null;
+    return on.querySelector('.pcg-logo-stage') || on.querySelector('.pcg-cat-ico');
+  }
+
+  /**
+   * 取图标线稿的「落笔点」或「起笔点」（视口坐标）。
+   * 上一屏用最后一条子路径的末端，下一屏用第一条子路径的起点，
+   * 这样换屏时可以把上一屏的端点直接接到下一屏的绘制起点。
+   * 欢迎屏的实心 LOGO 没有线稿，退回包围盒的上/下边缘中点。
+   */
+  function iconAnchor(icon, atEnd) {
+    if (!icon) return null;
+    const shapes = icon.querySelectorAll('[data-draw], .pcg-check-path');
+    const el = shapes.length ? shapes[atEnd ? shapes.length - 1 : 0] : null;
+    if (el && typeof el.getTotalLength === 'function') {
+      try {
+        const len = el.getTotalLength();
+        const pt = el.getPointAtLength(atEnd ? len : 0);
+        const m = el.getScreenCTM();
+        if (m && el.ownerSVGElement) {
+          const sp = el.ownerSVGElement.createSVGPoint();
+          sp.x = pt.x;
+          sp.y = pt.y;
+          const vp = sp.matrixTransform(m);
+          return { x: vp.x, y: vp.y };
+        }
+      } catch (e) { /* 退回到包围盒 */ }
+    }
+    const r = icon.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { x: r.left + r.width / 2, y: atEnd ? r.bottom : r.top };
+  }
+
+  /**
+   * 换屏时让左侧图标「接力」而不是硬切：
+   * 换屏前把旧图标抽成一张固定定位的残影，并记下它线稿的落笔点；
+   * 换屏后由 finishIconHandoff 让残影缩回端点、淡出，同时由这个端点飞出一颗
+   * 接力点，落到新图标第一条线稿的起笔点，接上新图标自己的描线动画。
+   * reduced-motion 下不做，直接切换。
+   */
+  function beginIconHandoff(modal) {
+    if (!modal || !root) return null;
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (reduced) return null;
+    const oldIcon = activeIconGlyph(modal);
+    if (!oldIcon || !oldIcon.isConnected) return null;
+    const rect = oldIcon.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+
+    const ghost = oldIcon.cloneNode(true);
+    ghost.classList.add('pcg-icon-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.position = 'fixed';
+    ghost.style.left = rect.left + 'px';
+    ghost.style.top = rect.top + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.style.margin = '0';
+    ghost.style.zIndex = '4';
+    ghost.style.pointerEvents = 'none';
+    ghost.style.transformOrigin = '50% 50%';
+    ghost.style.willChange = 'transform, opacity';
+    // 停掉残影内部可能自带的动画（如收尾勾的描线），否则它会从头重播
+    ghost.style.animation = 'none';
+    const inner = ghost.querySelectorAll('*');
+    for (let i = 0; i < inner.length; i += 1) inner[i].style.animation = 'none';
+    root.appendChild(ghost);
+    return { ghost, rect, fromPoint: iconAnchor(oldIcon, true) };
+  }
+
+  /** 换屏后：旧线稿缩回端点、残影飞向新图标并淡出，接力点落到新图标起笔点，新图标从略小淡入 */
+  function finishIconHandoff(handoff, modal) {
+    if (!handoff || !handoff.ghost || !handoff.ghost.isConnected) return;
+    const ghost = handoff.ghost;
+    const from = handoff.rect;
+    const speed = Number(animSpeed) > 0 ? Number(animSpeed) : 1;
+    const nextIcon = activeIconGlyph(modal);
+
+    let dx = 0;
+    let dy = 0;
+    let scale = 1;
+    let toPoint = null;
+    if (nextIcon) {
+      const to = nextIcon.getBoundingClientRect();
+      if (to.width && to.height) {
+        dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+        dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+        scale = clamp(to.width / from.width, 0.7, 1.4);
+      }
+      toPoint = iconAnchor(nextIcon, false);
+    }
+
+    // 旧图标的线稿朝自己的落笔点缩回去，线的「头」收缩到端点，交给下面那颗接力点
+    const ghostShapes = ghost.querySelectorAll('[data-draw], .pcg-check-path');
+    for (let i = ghostShapes.length - 1, order = 0; i >= 0; i -= 1, order += 1) {
+      const shape = ghostShapes[i];
+      shape.style.strokeDasharray = '1';
+      shape.style.strokeDashoffset = '0';
+      shape.animate(
+        [{ strokeDashoffset: '0' }, { strokeDashoffset: '-1' }],
+        {
+          duration: Math.round(240 / speed),
+          delay: Math.round(order * 26 / speed),
+          easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+          fill: 'forwards'
+        }
+      );
+    }
+
+    // 接力点：从上一屏的端点出发，落到下一屏第一条线稿的起笔点
+    const fromPoint = handoff.fromPoint;
+    if (fromPoint && toPoint) {
+      const seed = document.createElement('i');
+      seed.className = 'pcg-icon-seed';
+      seed.setAttribute('aria-hidden', 'true');
+      seed.style.left = (fromPoint.x - 3) + 'px';
+      seed.style.top = (fromPoint.y - 3) + 'px';
+      root.appendChild(seed);
+      const sdx = toPoint.x - fromPoint.x;
+      const sdy = toPoint.y - fromPoint.y;
+      const seedAnim = seed.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0 },
+          { transform: 'translate(' + sdx + 'px, ' + sdy + 'px) scale(1)', opacity: 1, offset: 0.82 },
+          { transform: 'translate(' + sdx + 'px, ' + sdy + 'px) scale(0.55)', opacity: 0, offset: 1 }
+        ],
+        {
+          duration: Math.round(210 / speed),
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards'
+        }
+      );
+      const dropSeed = () => { if (seed.isConnected) seed.remove(); };
+      seedAnim.onfinish = dropSeed;
+      setTimeout(dropSeed, Math.round(210 / speed) + 200);
+    }
+
+    const drop = () => { if (ghost.isConnected) ghost.remove(); };
+    // 前半程保持可见，让线稿缩回端点的过程看得见，后半程再随位移淡出
+    const hold = 0.55;
+    const anim = ghost.animate(
+      [
+        { opacity: 1, transform: 'translate(0px, 0px) scale(1)', offset: 0 },
+        {
+          opacity: 1,
+          transform: 'translate(' + (dx * hold) + 'px, ' + (dy * hold) + 'px) scale(' + (1 + (scale - 1) * hold) + ')',
+          offset: hold
+        },
+        { opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')', offset: 1 }
+      ],
+      {
+        duration: Math.round(440 / speed),
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards'
+      }
+    );
+    anim.onfinish = drop;
+    // 兜底：动画被跳过或事件丢失时也要清掉残影
+    setTimeout(drop, Math.round(440 / speed) + 240);
+
+    const stage = activeIconStage(modal);
+    if (stage) {
+      const entry = stage.animate(
+        [
+          { opacity: 0, transform: 'scale(0.92)' },
+          { opacity: 1, transform: 'scale(1)' }
+        ],
+        {
+          duration: Math.round(420 / speed),
+          delay: Math.round(60 / speed),
+          easing: 'cubic-bezier(0.16, 1.02, 0.32, 1)',
+          fill: 'both'
+        }
+      );
+      // 结束后撤掉脚本动画：否则 fill:both 会一直压着 CSS transform，
+      // 让首屏「重播动画」里滑回卡片中央的位移失效
+      entry.onfinish = () => { try { entry.cancel(); } catch (e) { /* noop */ } };
+    }
+  }
+
   /** 只由按钮调用：换屏不换模态，也不重置已看状态 */
   function setWelcomeScreen(index) {
     if (!welcomeEl) return;
     const modal = welcomeEl.querySelector('.pcg-modal');
+    // 换屏前抽走旧图标残影：放在最前，入场动画没播完时也能从图标当前所在的位置接走
+    const iconHandoff = beginIconHandoff(modal);
     // 入场编排还没走完就被键盘推进：直接结束编排，避免新屏文案一直是透明的
     if (modal) modal.classList.remove('is-intro', 'is-reveal', 'is-typing');
     // 先记下当前可见高度，作为高度过渡的起点
@@ -1870,6 +2073,9 @@
       wrap.scrollTop = 0;
       syncScreensOverflow();
     }
+
+    // 新屏已经就位：旧图标残影缩放到它的位置并淡出，新图标从略小淡入
+    finishIconHandoff(iconHandoff, modal);
 
     const last = welcomeFlow.length - 1;
     const next = welcomeEl.querySelector('[data-role="next"]');

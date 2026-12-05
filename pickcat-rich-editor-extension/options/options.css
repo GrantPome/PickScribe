@@ -17,8 +17,7 @@
 
 /* 鸿蒙字体：与站点及其它扩展界面统一，字体文件随扩展分发（见 shared/fonts.css） */
 @import url("../shared/fonts.css");
-/* Luma·Gran 流光：开关打开时覆写 --ui-* 与材质，关闭后无任何影响 */
-@import url("../shared/luma-ui.css");
+
  
 
 :root {
@@ -340,6 +339,19 @@ body {
   background: var(--ui-bg);
 }
 
+/* 侧栏简易模式开关：与其它开关共用样式，仅收在导航上方 */
+.field.switch-row.side-simple {
+  margin: 0 0 4px;
+  padding: 9px 12px 10px;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm) var(--ui-radius-sm) 0 0;
+}
+.field.switch-row.side-simple > span { font-size: 13px; font-weight: 600; }
+
+/* 简易模式：仅保留设置名称与操作，隐藏次要说明 */
+:root.is-simple .desc,
+:root.is-simple .detail { display: none; }
+
 .nav { display: flex; flex-direction: column; gap: 4px; }
 
 .nav-item {
@@ -408,7 +420,7 @@ body {
 
 .divider {
   height: 1px;
-  margin: var(--sp-5) 0;
+  margin: var(--sp-4) 0;
   background: var(--ui-border);
 }
 
@@ -872,9 +884,13 @@ code {
   --tbp-glass-fill: 255, 255, 255;
   --tbp-shade-opacity: 0.1;
   --tbp-shade-fade: 46%;
+  --tbp-shade-color: 0, 0, 0;
+  --tbp-shade-strength: 1;
 }
 :root[data-theme="dark"] .topbar-preview {
   --tbp-glass-fill: 34, 34, 38;
+  --tbp-shade-color: 255, 255, 255;
+  --tbp-shade-strength: 0.6;
 }
 .tbp-bar {
   display: flex;
@@ -1006,9 +1022,9 @@ code {
 .tbp-create.is-text,
 .tbp-create.is-icon {
   background-image: linear-gradient(180deg,
-    rgba(0, 0, 0, var(--tbp-shade-opacity, 0.1)) 0%,
-    rgba(0, 0, 0, calc(var(--tbp-shade-opacity, 0.1) * 0.55)) calc(var(--tbp-shade-fade, 46%) * 0.48),
-    rgba(0, 0, 0, 0) var(--tbp-shade-fade, 46%));
+    rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * var(--tbp-shade-strength, 1))) 0%,
+    rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * 0.55 * var(--tbp-shade-strength, 1))) calc(var(--tbp-shade-fade, 46%) * 0.48),
+    rgba(var(--tbp-shade-color, 0, 0, 0), 0) var(--tbp-shade-fade, 46%));
 }
 
 /* 预览组件的玻璃底色与背景模糊跟随设置变化 */
@@ -1028,12 +1044,6 @@ code {
 /* 首屏预览：LOGO 隐藏，左侧组贴到最左，与线上行为一致 */
 .topbar-preview.is-hero .tbp-logo { visibility: hidden; }
 .topbar-preview.is-hero .tbp-zone-left { position: relative; left: -92px; }
-
-.topbar-preview-note {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--ui-text-muted);
-}
 
 .font-faces {
   display: flex;
@@ -1292,104 +1302,6 @@ a.btn svg { width: 15px; height: 15px; flex: none; }
   line-height: 1.6;
   color: var(--ui-text-muted);
 }
-
-/* ============================ 起始页自定义列表 ============================ */
-
-.home-list {
-  list-style: none;
-  margin: var(--sp-4) 0;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-bg-muted);
-}
-
-.home-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 4px;
-  transition: background-color .15s, opacity .15s;
-}
-
-.home-item:hover { background: var(--ui-bg-elevated); }
-
-.home-item.is-off .home-item-name { color: var(--ui-text-dimmed); }
-
-.home-item-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.home-item-main input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  margin: 0;
-  accent-color: var(--ui-primary);
-  cursor: pointer;
-}
-
-.home-item-main input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
-}
-
-.home-item-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.home-item-name { color: var(--ui-text); font-size: 13.5px; }
-
-.home-item-desc {
-  overflow: hidden;
-  color: var(--ui-text-dimmed);
-  font-size: 11.5px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* 磁贴尺寸下拉：行内小尺寸，避免撑高列表 */
-.home-item-size {
-  flex: none;
-  width: 72px;
-  min-height: 0;
-  height: 28px;
-  padding: 0 22px 0 8px;
-  border-radius: 4px;
-  background-position: calc(100% - 12px) calc(50% - 2px), calc(100% - 7px) calc(50% - 2px);
-  font-size: 12.5px;
-}
-
-.home-item-size:disabled { cursor: default; opacity: .5; }
-
-.home-item.is-off .home-item-size { opacity: .5; }
-
-.home-item-move { flex: none; display: flex; gap: 2px; }
-
-.home-item-move .mini {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 4px;
-  font-size: 13px;
-}
-
-.home-item.is-off .home-item-move { opacity: .35; pointer-events: none; }
-
-.home-actions { margin: var(--sp-4) 0; }
 
 /* 卡片首尾元素不收额外外边距：卡片内边距始终是完整的 24px */
 .card > :first-child { margin-top: 0; }

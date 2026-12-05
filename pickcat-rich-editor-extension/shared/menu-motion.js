@@ -1,8 +1,8 @@
 /**
  * 站点弹出菜单的基础缩放动画
  *
- * 目标：所有站点的 role=menu / listbox / menubar 弹出菜单
- * 打开时做一个最简单的「由小放大到正常大小」，不位移、不过冲、不形变。
+ * 所有站点的 role=menu / listbox / menubar 弹出菜单打开时
+ * 从 0.1 放大到 1，不位移、不过冲、不形变。
  * 插件自己的浮层（pco- / pcr-）保持原有动画。
  */
 (() => {
@@ -11,7 +11,7 @@
   const MENU_SELECTOR = '[role="menu"], [role="listbox"], [role="menubar"]';
   const OWN_SURFACE = '#pco-root, [class*="pco-"], [class*="pcr-"]';
   const DURATION = 160;
-  const FROM_SCALE = 0.9;
+  const FROM_SCALE = 0.1;
 
   const seen = new WeakSet();      // 已经播放过动画的菜单
   const pending = new WeakSet();   // 等待布局完成的菜单
@@ -44,7 +44,7 @@
       rect.top < window.innerHeight && rect.left < window.innerWidth;
   }
 
-  /** 基础缩放：0.92 → 1 */
+  /** 基础缩放：0.1 → 1 */
   function play(el) {
     if (prefersReduced()) return;
 

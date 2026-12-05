@@ -41,6 +41,20 @@ section[aria-label$="帖子"].pcf-grid > :not(article[data-slot="root"]):not(:ha
 
 /* ---------- 2. 列表 / 网格切换按钮 ---------- */
 
+/* 排序标签（关注 / 推荐 / 最新）本来被站点的 ml-auto 推到右端；
+ * 改为靠左与帖子网格对齐，切换按钮再用 margin-left:auto 留在最右。 */
+[aria-label="首页列表控制"] {
+  justify-content: flex-start !important;
+}
+
+[aria-label="首页列表控制"] [aria-label="首页排序"] {
+  margin-left: 0 !important;
+}
+
+[aria-label="首页列表控制"] #pcf-toggle {
+  margin-left: auto !important;
+}
+
 #pcf-toggle {
   display: inline-flex;
   flex: none;

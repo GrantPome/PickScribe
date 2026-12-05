@@ -37,6 +37,13 @@
 
   // 滚动进度到达 0.94 时完全交给顶栏原生控件
   const FADE_END = 0.94;
+  // 飞行搜索框在此进度已精确落到顶栏终点，之后用「模糊 + 淡入淡出」完成交接
+  const HANDOFF_START = 0.82;
+
+  /** 搜索框交接进度：0 完全使用飞行框，1 完全使用顶栏原生搜索 */
+  function handoffProgress(raw) {
+    return smoothstep(clamp((raw - HANDOFF_START) / (FADE_END - HANDOFF_START), 0, 1));
+  }
 
   /** 开关是否开启；ready 之前不做任何注入，避免关闭状态下首屏闪一下 Hero */
   let enabled = true;
@@ -60,6 +67,8 @@
   let nativeSearchWidth = 0;
   let headerGap = 10;
   let wasScrolled = false;
+  /** 交接前顶栏搜索宽度已展开完成，需要重新对齐一次中间组，避免淡入时位置偏移 */
+  let handoffAligned = false;
   let heroHint = null;
   /** 顶栏搜索框完整展开时的位置（位置配置 / 显示方式变化后重测） */
   let searchTarget = null;
@@ -258,7 +267,7 @@
 
   const COLLAPSE_PROPS = [
     'width', 'min-width', 'flex', 'margin-left', 'margin-right',
-    'overflow', 'padding', 'visibility'
+    'overflow', 'padding', 'visibility', 'opacity', 'filter', 'pointer-events'
   ];
 
   function clearSearchCollapse() {
@@ -347,7 +356,9 @@
       return;
     }
 
-    const t = smoothstep(clamp((raw - 0.5) / (FADE_END - 0.5), 0, 1));
+    // 顶栏搜索在飞行框落到终点前先完成宽度展开，避免交接时布局还在移动
+    const t = smoothstep(clamp((raw - 0.45) / (HANDOFF_START - 0.45), 0, 1));
+    const handoff = handoffProgress(raw);
     const width = Math.round((nativeSearchWidth || 0) * t);
     const margin = -Math.round((headerGap / 2) * (1 - t));
 
@@ -357,9 +368,24 @@
     searchForm.style.setProperty('flex', '0 0 auto', 'important');
     searchForm.style.setProperty('margin-left', margin + 'px', 'important');
     searchForm.style.setProperty('margin-right', margin + 'px', 'important');
-    searchForm.style.setProperty('overflow', 'hidden', 'important');
-    searchForm.style.setProperty('padding', '0', 'important');
-    searchForm.style.setProperty('visibility', 'hidden', 'important');
+
+    if (handoff > 0) {
+      // 交接阶段恢复内容显示，靠透明度和模糊逐渐显现
+      searchForm.style.removeProperty('padding');
+      searchForm.style.removeProperty('overflow');
+    } else {
+      searchForm.style.setProperty('overflow', 'hidden', 'important');
+      searchForm.style.setProperty('padding', '0', 'important');
+    }
+
+    searchForm.style.setProperty('visibility', handoff > 0 ? 'visible' : 'hidden', 'important');
+    searchForm.style.setProperty('opacity', handoff.toFixed(3), 'important');
+    searchForm.style.setProperty('pointer-events', handoff > 0.5 ? 'auto' : 'none', 'important');
+    if (handoff > 0 && handoff < 1) {
+      searchForm.style.setProperty('filter', 'blur(' + ((1 - handoff) * 8).toFixed(2) + 'px)', 'important');
+    } else {
+      searchForm.style.removeProperty('filter');
+    }
   }
 
   /** 提示文字紧跟搜索框下方 */
@@ -482,7 +508,7 @@
     [heroLogo, heroSearch].forEach((el) => {
       if (!el) return;
       el.classList.remove(FLY_CLASS);
-      ['left', 'top', 'width', 'height', 'border-radius', 'opacity'].forEach((prop) => {
+      ['left', 'top', 'width', 'height', 'border-radius', 'opacity', 'filter', 'pointer-events'].forEach((prop) => {
         el.style.removeProperty(prop);
       });
     });
@@ -551,6 +577,13 @@
     root.classList.toggle(SETTLED_CLASS, settled);
     collapseSearch(raw, settled);
 
+    if (!handoffAligned && raw >= HANDOFF_START) {
+      handoffAligned = true;
+      window.dispatchEvent(new Event('pcn:topbar-align'));
+    } else if (raw < HANDOFF_START - 0.02) {
+      handoffAligned = false;
+    }
+
     if (heroHint) {
       // 点击后主动淡出；否则随滚动快速淡出，避免与飞行中的搜索框重叠
       if (hintDismissed) {
@@ -598,16 +631,19 @@
 
     startFly();
 
-    const progress = smoothstep(raw);
-    // 落地前保持完全不透明；到达终点时原生控件已在同一位置接替，直接隐藏不会有跳变
-    const opacity = settled ? 0 : 1;
+    const progress = smoothstep(clamp(raw / HANDOFF_START, 0, 1));
+    const handoff = handoffProgress(raw);
+    // 交接阶段飞行框逐渐模糊淡出，顶栏原生搜索同步模糊淡入，避免瞬间切换
+    const opacity = settled ? 0 : 1 - handoff;
 
     if (brand.mode === 'logo' && heroLogo && starts.logo && targets.logo) {
       setBox(heroLogo, starts.logo, targets.logo, progress);
-      heroLogo.style.opacity = String(opacity);
+      heroLogo.style.opacity = String(settled ? 0 : 1);
     }
     setBox(heroSearch, starts.search, targets.search, progress);
     heroSearch.style.opacity = String(opacity);
+    heroSearch.style.filter = handoff > 0 ? 'blur(' + (handoff * 6).toFixed(2) + 'px)' : '';
+    heroSearch.style.pointerEvents = (settled || handoff > 0.5) ? 'none' : 'auto';
     heroSearch.style.borderRadius = lerp(999, targets.search.radius, progress) + 'px';
   }
 

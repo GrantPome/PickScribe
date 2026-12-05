@@ -1,0 +1,277 @@
+/* ============================================================
+ * 创作小工具栏 —— 自定义链接
+ * 只给「创作」区块追加 + 按钮、自定义链接行与新建表单；
+ * 颜色、圆角、字体全部复用站点 --ui-* 设计令牌，深浅色自动跟随。
+ * ============================================================ */
+
+/* 让标题右上角的 + 按钮可以绝对定位；对站点原有布局无副作用 */
+section[aria-label="创作"].pcc-ready {
+  position: relative;
+}
+
+/* ---------- 1. 标题右侧的新建按钮 ---------- */
+
+.pcc-add {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: 6px;
+  background: var(--ui-bg-elevated, #ffffff);
+  color: var(--ui-text-muted, #767676);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease,
+    border-color 0.18s ease, transform 0.12s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pcc-add:hover {
+  border-color: var(--ui-primary, #fa322d);
+  background: var(--ui-bg-muted, #f2f2f4);
+  color: var(--ui-primary, #fa322d);
+}
+
+.pcc-add:active {
+  transform: scale(0.94);
+}
+
+.pcc-add:focus-visible {
+  outline: 2px solid var(--ui-primary, #fa322d);
+  outline-offset: 1px;
+}
+
+/* 「小组件」编辑模式下让出右上角，避免和站点板块的拖拽 / 移除手柄重叠 */
+html[data-pcw-editing="1"] .pcc-add {
+  display: none;
+}
+
+/* ---------- 2. 自定义链接行 ---------- */
+
+/* 直接作为站点原生列表网格的子项，间距由网格 gap 控制；
+   拖拽 / 移除交给「小组件」编辑模式统一处理，这里不做任何悬浮删除控件 */
+.pcc-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--ui-radius, 8px);
+  background: var(--ui-card-translucent, var(--ui-bg-muted, #f5f5f7));
+  color: var(--ui-text, #222222);
+  text-decoration: none;
+  transition: background-color 0.18s ease;
+}
+
+.pcc-link:hover {
+  background: var(--ui-card-interactive, var(--ui-bg-muted, #f0f0f2));
+}
+
+.pcc-link:focus-visible {
+  outline: 2px solid var(--ui-primary, #fa322d);
+  outline-offset: 2px;
+}
+
+.pcc-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--ui-bg-muted, #f2f2f4);
+}
+
+.pcc-ico img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 取不到图标时用首字母色块兜底，颜色由 JS 按名称散列 */
+.pcc-ico.is-letter {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.pcc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-text, #222222);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcc-caret {
+  display: inline-flex;
+  flex: none;
+  color: var(--ui-text-muted, #767676);
+}
+
+/* ---------- 3. 新建链接表单 ---------- */
+
+.pcc-pop {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: 12px;
+  background: var(--ui-bg-elevated, #ffffff);
+  color: var(--ui-text, #222222);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  animation: pcc-pop-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pcc-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pcc-pop-head {
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pcc-field {
+  display: block;
+  margin-top: 10px;
+}
+
+.pcc-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--ui-text-muted, #767676);
+  font-size: 12.5px;
+}
+
+.pcc-label em {
+  font-style: normal;
+  color: var(--ui-text-dimmed, #999999);
+  font-size: 11.5px;
+}
+
+.pcc-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: 8px;
+  background: var(--ui-bg-input, var(--ui-bg-muted, #f7f7f8));
+  color: var(--ui-text, #222222);
+  font: inherit;
+  font-size: 13px;
+}
+
+.pcc-input:focus {
+  outline: none;
+  border-color: var(--ui-primary, #fa322d);
+}
+
+.pcc-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pcc-icon-row .pcc-ico {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  background: var(--ui-bg-muted, #f2f2f4);
+}
+
+.pcc-err {
+  margin-top: 8px;
+  color: var(--ui-danger, #e5484d);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pcc-err[hidden] {
+  display: none;
+}
+
+.pcc-pop-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pcc-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: 7px;
+  background: var(--ui-bg-elevated, #ffffff);
+  color: var(--ui-text, #222222);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pcc-btn:hover {
+  border-color: var(--ui-primary, #fa322d);
+  color: var(--ui-primary, #fa322d);
+}
+
+.pcc-btn:focus-visible {
+  outline: 2px solid var(--ui-primary, #fa322d);
+  outline-offset: 1px;
+}
+
+.pcc-submit {
+  border-color: var(--ui-primary, #fa322d);
+  background: var(--ui-primary, #fa322d);
+  color: #ffffff;
+}
+
+.pcc-submit:hover {
+  background: var(--ui-primary, #fa322d);
+  color: #ffffff;
+  filter: brightness(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcc-add,
+  .pcc-link,
+  .pcc-btn {
+    transition: none;
+  }
+
+  .pcc-pop {
+    animation: none;
+  }
+}

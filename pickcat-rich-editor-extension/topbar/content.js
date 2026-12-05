@@ -42,16 +42,21 @@
   const DEFAULT_SHADE = { opacity: 10, blur: 46 };
   const SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 
+  /** 帖子详情页底部操作栏：顶栏同款毛玻璃分组，默认开启 */
+  const BOTTOMBAR_KEY = 'pcr_topbar_bottombar';
+
   const HEADER_SEL = 'header[role="banner"]';
   const NAV_SEL = 'nav[aria-label="内容导航"]';
   const SEARCH_SEL = 'form[role="search"]';
   const CREATE_SEL = 'button[aria-label="创作"]';
+  const BOTTOMBAR_SEL = 'div[aria-label="帖子底部操作"]';
 
   const ICONS = {
     forum: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/>',
     works: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>'
       + '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    top: '<path d="M12 19V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>'
   };
 
   let legacyMode = DEFAULT_MODE;
@@ -60,6 +65,7 @@
   let layout = { ...DEFAULT_LAYOUT };
   let glass = { ...DEFAULT_GLASS };
   let shade = { ...DEFAULT_SHADE };
+  let postBottombar = true;
   let appliedItemModes = '';
   let header = null;
   let rightGroup = null;
@@ -72,6 +78,10 @@
   /** 三个位置容器：left / center / right */
   const slots = { left: null, center: null, right: null };
   let tries = 0;
+  /** 顶栏标记看护：站点会整体重写顶栏 class，需要立刻补回 pcn-* 标记 */
+  let headerObserver = null;
+  let watchedHeader = null;
+  let repairing = false;
 
   function normalizeMode(value) {
     return MODES.indexOf(value) === -1 ? DEFAULT_MODE : value;
@@ -157,12 +167,13 @@
       layout = { ...DEFAULT_LAYOUT };
       glass = { ...DEFAULT_GLASS };
       shade = { ...DEFAULT_SHADE };
+      postBottombar = true;
       applyAll();
     };
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         chrome.storage.local.get(
-          [MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY, GLASS_KEY, SHADE_KEY],
+          [MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY, GLASS_KEY, SHADE_KEY, BOTTOMBAR_KEY],
           (raw) => {
           if (done) return;
           if (chrome.runtime && chrome.runtime.lastError) { fallback(); return; }
@@ -179,6 +190,7 @@
           layout = migrated || normalizeLayout(raw && raw[LAYOUT_KEY]);
           glass = normalizeGlass(raw && raw[GLASS_KEY]);
           shade = normalizeShade(raw && raw[SHADE_KEY]);
+          postBottombar = !(raw && raw[BOTTOMBAR_KEY] === false);
 
           // 写回一次性迁移结果与标记，避免下次再按旧默认处理
           const patch = {};
@@ -225,6 +237,10 @@
         }
         if (changes[SHADE_KEY]) {
           shade = normalizeShade(changes[SHADE_KEY].newValue);
+          changed = true;
+        }
+        if (changes[BOTTOMBAR_KEY]) {
+          postBottombar = changes[BOTTOMBAR_KEY].newValue !== false;
           changed = true;
         }
         if (changed) applyAll();
@@ -528,12 +544,62 @@
   }
 
   function applyAll() {
+    applyBottombar();
     applyGlass();
     applyShade();
     if (!header) return;
     applyItemModes();
     applyLayout();
     alignCenter();
+  }
+
+  /** 帖子底部操作栏开关：关闭后恢复站点原生样式 */
+  function applyBottombar() {
+    document.documentElement.classList.toggle('pcn-post-bottombar', postBottombar);
+    ensureBottombarTop();
+  }
+
+  /** 把「返回顶部」按钮挂进底部操作组，站点重渲染后自动补回并保持在末尾 */
+  function ensureBottombarTop() {
+    if (!postBottombar) {
+      document.querySelectorAll('.pcn-bottombar-top').forEach((el) => el.remove());
+      return;
+    }
+    const bar = document.querySelector(BOTTOMBAR_SEL);
+    const group = bar && bar.lastElementChild;
+    if (!group) return;
+
+    let btn = group.querySelector('.pcn-bottombar-top');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pcn-bottombar-top';
+      btn.title = '返回顶部';
+      btn.setAttribute('aria-label', '返回顶部');
+      btn.innerHTML = icon('top');
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        scrollPostToTop(bar);
+      });
+    }
+    if (group.lastElementChild !== btn) group.appendChild(btn);
+  }
+
+  /** 帖子页可能滚在 window，也可能滚在内层容器，逐级向上找可滚动祖先 */
+  function scrollPostToTop(bar) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior = reduce ? 'auto' : 'smooth';
+    let el = bar.parentElement;
+    while (el && el !== document.body && el !== document.documentElement) {
+      const style = getComputedStyle(el);
+      if (/(auto|scroll|overlay)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        el.scrollTo({ top: 0, behavior: behavior });
+        return;
+      }
+      el = el.parentElement;
+    }
+    (document.scrollingElement || document.documentElement).scrollTo({ top: 0, behavior: behavior });
   }
 
   /** 把毛玻璃配置写成 CSS 变量，设置页拖动滑杆后即时生效。
@@ -559,6 +625,65 @@
     header.style.setProperty('--pcn-shade-fade', fade);
   }
 
+  /**
+   * 站点在路由切换 / 滚动状态变化时会改写顶栏节点的 class，
+   * 把扩展加上的 pcn-* 标记一起覆盖掉。这里做一次轻量体检，
+   * 只判断标记和节点是否还在位，避免无谓重排。
+   */
+  function needsRepair() {
+    if (!header || !header.isConnected) return true;
+    if (!header.classList.contains('pcn-header')) return true;
+
+    const inHeader = (el) => el && el.isConnected && header.contains(el);
+    if (rightGroup && (!inHeader(rightGroup) || !rightGroup.classList.contains('pcn-right'))) return true;
+    if (navEl && !inHeader(navEl)) return true;
+    if (searchForm && !inHeader(searchForm)) return true;
+    if (createBtn && !inHeader(createBtn)) return true;
+    if (forumLink && !inHeader(forumLink)) return true;
+    if (worksLink && !inHeader(worksLink)) return true;
+
+    if (navEl && !navEl.classList.contains('pcn-nav')) return true;
+    if (searchForm && !searchForm.classList.contains('pcn-search')) return true;
+    if (createBtn && !createBtn.classList.contains('pcn-create')) return true;
+    if (forumLink && (!forumLink.classList.contains('pcn-forum') || !forumLink.querySelector('.pcn-ico'))) return true;
+    if (worksLink && (!worksLink.classList.contains('pcn-works') || !worksLink.querySelector('.pcn-ico'))) return true;
+    if (searchForm && !searchForm.querySelector('.pcn-search-toggle')) return true;
+
+    return ZONES.some((zone) => !slots[zone] || !slots[zone].isConnected);
+  }
+
+  /** 标记被站点清掉后立即补装。
+      必须在 MutationObserver 的微任务里同步完成：站点在渲染帧内改写 class，
+      若推迟到 requestAnimationFrame 会晚一帧，用户仍能看到一帧错乱。 */
+  function scheduleRepair() {
+    if (repairing) return;
+    repairing = true;
+    try {
+      if (needsRepair()) ensure();
+    } finally {
+      repairing = false;
+    }
+  }
+
+  /** 监听顶栏自身的 class 变化；顶栏被整体替换时由低频看护兜底 */
+  function watchHeader() {
+    if (!header) return;
+    if (!headerObserver) {
+      headerObserver = new MutationObserver(() => {
+        if (needsRepair()) scheduleRepair();
+      });
+    }
+    if (watchedHeader === header) return;
+    headerObserver.disconnect();
+    headerObserver.observe(header, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class']
+    });
+    watchedHeader = header;
+  }
+
   function ensure() {
     if (!document.body) return false;
 
@@ -570,11 +695,17 @@
     const create = found.querySelector(CREATE_SEL);
     if (!nav || !form || !create) return false;
 
-    // 右侧操作组只标记一次；之后搜索框 / 创作可能已被搬到位置容器里
+    // 右侧操作组只标记一次；之后搜索框 / 创作可能已被搬到位置容器里。
+    // 站点改写 class 会清掉 pcn-right，此时优先沿用仍在顶栏内的缓存引用，
+    // 避免把位置容器误认成右侧操作组。
     let right = found.querySelector('.pcn-right');
     if (!right) {
-      right = form.parentElement;
-      if (!right || !right.contains(create)) return false;
+      if (rightGroup && rightGroup.isConnected && found.contains(rightGroup) && rightGroup !== found) {
+        right = rightGroup;
+      } else {
+        right = form.parentElement;
+        if (!right || !right.contains(create) || right.classList.contains('pcn-slot')) return false;
+      }
     }
 
     header = found;
@@ -593,6 +724,7 @@
 
     ensureSlots();
     applyAll();
+    watchHeader();
     return true;
   }
 
@@ -602,6 +734,13 @@
     setTimeout(boot, 250);
   }
 
+  /** 帖子详情页需要把封面模糊背景延伸到顶栏后方，避免顶部露出白色空带 */
+  const POST_PATH_RE = /^\/forum\/post\//;
+  function syncPageKind() {
+    document.documentElement.classList.toggle('pcn-post-page', POST_PATH_RE.test(location.pathname));
+  }
+
+  syncPageKind();
   readSettings();
   bindStorage();
   boot();
@@ -611,5 +750,9 @@
   window.addEventListener('pcn:topbar-align', () => requestAnimationFrame(alignCenter));
 
   // 站点是 SPA，登录状态或路由变化可能替换顶栏节点；低频看护即可，成本极低。
-  setInterval(ensure, 1200);
+  setInterval(() => {
+    syncPageKind();
+    ensureBottombarTop();
+    ensure();
+  }, 1200);
 })();

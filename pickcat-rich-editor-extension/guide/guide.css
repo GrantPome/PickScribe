@@ -562,25 +562,19 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
 }
 
 /* ------------------------------------------------------------
-   标题上方大图标的入场：一根线勾完 → 轻弹摇晃 → 归于平静
+   标题上方大图标的入场：一根线勾完即止，不做回弹与摇晃。
    只挂在 is-on 屏上，所以换屏回来时会重新描一遍，不会首次播完就永久静止。
    ------------------------------------------------------------ */
 
 /* 各段线条依次描出：时长 0.32s、相邻错开 0.1s，首尾略有重叠，连起来像一笔画成；
-   起手留 0.16s 让卡片先落位，动画不会被入场位移吃掉 */
+   起手留 0.16s 让卡片先落位，动画不会被入场位移吃掉。
+   延迟期间整笔透明：圆头线帽在零长度下会在路径起点留下一个「原点」，提前藏起来。 */
 #pcg-root .pcg-screen.is-on .pcg-draw [data-draw],
 #pcg-root .pcg-screen.is-on .pcg-logo-line [data-draw] {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: pcg-line-draw calc(0.32s * var(--pcg-dur)) var(--pcg-ease)
     calc(0.16s * var(--pcg-dur) + var(--i, 0) * 0.1s * var(--pcg-dur)) both;
-}
-
-/* 描完接一个回弹：--shapes 由脚本写入子路径条数，用来算「全部画完」的时刻 */
-#pcg-root .pcg-screen.is-on .pcg-draw {
-  transform-origin: 50% 50%;
-  animation: pcg-icon-live calc(0.58s * var(--pcg-dur)) var(--pcg-move)
-    calc(0.42s * var(--pcg-dur) + var(--shapes, 1) * 0.1s * var(--pcg-dur)) both;
 }
 
 /* 欢迎屏 LOGO 不再走线稿：粒子汇聚成形后在 .is-formed 上接回弹与光波，
@@ -734,6 +728,33 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: pcg-check-draw calc(0.52s * var(--pcg-dur)) var(--pcg-ease) calc(0.08s * var(--pcg-dur)) both;
+}
+
+/* 换屏接力残影：LOGO 固定显示实心图，收尾勾停在完整状态
+   （残影内部的动画已由脚本停掉，这里只补被动画初始值藏起来的部分） */
+.pcg-icon-ghost .pcg-logo-img {
+  opacity: 1;
+  filter: none;
+  transition: none;
+}
+
+.pcg-icon-ghost .pcg-check-path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+/* 换屏接力点：上一屏图标的端点从这里出发，飞向下一屏图标的起笔点 */
+.pcg-icon-seed {
+  position: fixed;
+  z-index: 5;
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--pcg-primary);
+  box-shadow: 0 0 10px var(--pcg-primary);
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 /* 引导内的快捷配置：不套灰框，与页面同一底色；条目之间不画分隔线，只用间距区分 */
@@ -1439,7 +1460,10 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   100% { transform: scale(1); }
 }
 
+/* 起手先透明一帧再描，避免圆头线帽在路径起点留下「原点」 */
 @keyframes pcg-check-draw {
+  from { opacity: 0; stroke-dashoffset: 1; }
+  1% { opacity: 1; }
   to { stroke-dashoffset: 0; }
 }
 
@@ -1454,20 +1478,12 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   }
 }
 
-/* 一笔描出：pathLength 归一化到 1 后，dashoffset 从 1 收到 0 就是沿路径画完 */
+/* 一笔描出：pathLength 归一化到 1 后，dashoffset 从 1 收到 0 就是沿路径画完。
+   起手一帧透明，避免零长度线条在起点先露出一个圆点。 */
 @keyframes pcg-line-draw {
-  from { stroke-dashoffset: 1; }
+  from { opacity: 0; stroke-dashoffset: 1; }
+  1% { opacity: 1; }
   to { stroke-dashoffset: 0; }
-}
-
-/* 画完后的「活一下」：轻弹、左右各晃一次，幅度递减，最后落回原位归于平静 */
-@keyframes pcg-icon-live {
-  0% { transform: scale(1) rotate(0deg); }
-  26% { transform: scale(1.1) rotate(-3.5deg); }
-  50% { transform: scale(0.965) rotate(2.6deg); }
-  72% { transform: scale(1.035) rotate(-1.3deg); }
-  88% { transform: scale(0.99) rotate(0.5deg); }
-  100% { transform: scale(1) rotate(0deg); }
 }
 
 @keyframes pcg-step-in {
