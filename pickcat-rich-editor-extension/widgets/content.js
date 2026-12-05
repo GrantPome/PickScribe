@@ -1060,7 +1060,6 @@
   let boundHost = null;        // 已绑定事件的容器
   let headerEl = null;
   let layerEl = null;          // 站点拖拽手柄层
-  let emptyEl = null;
   let widgetCards = new Map(); // widget id -> card
   let siteEntries = [];        // [{ key, el, container }]
   let siteElByKey = new Map();
@@ -1187,7 +1186,6 @@
     if (headerEl) headerEl.remove();
     if (layerEl) layerEl.remove();
     widgetCards.forEach((card) => card.remove());
-    if (emptyEl) emptyEl.remove();
 
     if (currentHost) {
       currentHost.classList.remove('pcw-host', 'is-editing');
@@ -1205,7 +1203,6 @@
 
     headerEl = null;
     layerEl = null;
-    emptyEl = null;
     currentHost = null;
     boundHost = null;
     widgetCards.clear();
@@ -1338,16 +1335,6 @@
     return card;
   }
 
-  function buildEmpty() {
-    const el = document.createElement('div');
-    el.className = 'pcw-rail-empty';
-    el.setAttribute('data-pcw-own', '');
-    el.innerHTML =
-      '<span>还没有小组件</span>' +
-      '<button type="button" class="pcw-btn" data-pcw-act="add">添加小组件</button>';
-    return el;
-  }
-
   function ensureOwnElements(host) {
     if (!headerEl) headerEl = buildHeader();
     if (headerEl.parentElement !== host) host.prepend(headerEl);
@@ -1378,14 +1365,6 @@
       if (card) card.remove();
       widgetCards.delete(id);
     });
-
-    if (!board.items.length) {
-      if (!emptyEl) emptyEl = buildEmpty();
-      if (emptyEl.parentElement !== host) host.appendChild(emptyEl);
-    } else if (emptyEl) {
-      emptyEl.remove();
-      emptyEl = null;
-    }
   }
 
   /** 卡片首次进入 DOM 时触发一次数据拉取（天气 / 信息流 / 帐号 / 通知） */

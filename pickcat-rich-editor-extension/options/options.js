@@ -1074,6 +1074,14 @@ const TOPBAR_MODES = ['both', 'text', 'icon'];
 const TOPBAR_ITEM_MODE_DEFAULTS = { forum: 'icon', works: 'icon', search: 'both', create: 'both' };
 /** 键 pcr_topbar_layout：与 topbar/content.js 保持一致，控制论坛 / 作品 / 搜索 / 创作的左右中位置 */
 const TOPBAR_LAYOUT_KEY = 'pcr_topbar_layout';
+/** 键 pcr_topbar_glass：组件毛玻璃，opacity 为背景不透明度（%），blur 为背景模糊（px） */
+const TOPBAR_GLASS_KEY = 'pcr_topbar_glass';
+const TOPBAR_GLASS_DEFAULTS = { opacity: 42, blur: 10 };
+const TOPBAR_GLASS_LIMITS = { opacity: [0, 100], blur: [0, 40] };
+/** 键 pcr_topbar_shade：组件上缘内阴影，opacity 为最深不透明度（%），blur 为渐变结束位置（%） */
+const TOPBAR_SHADE_KEY = 'pcr_topbar_shade';
+const TOPBAR_SHADE_DEFAULTS = { opacity: 10, blur: 46 };
+const TOPBAR_SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 const TOPBAR_DEFAULTS_MARKER_KEY = 'pcr_topbar_defaults_v2';
 const TOPBAR_ZONES = ['left', 'center', 'right'];
 const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'center' };
@@ -1305,8 +1313,74 @@ function syncTopbarLayout(value) {
   });
 }
 
+function clampTopbarShadeNumber(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeTopbarShade(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    opacity: clampTopbarShadeNumber(
+      src.opacity, TOPBAR_SHADE_LIMITS.opacity[0], TOPBAR_SHADE_LIMITS.opacity[1], TOPBAR_SHADE_DEFAULTS.opacity
+    ),
+    blur: clampTopbarShadeNumber(
+      src.blur, TOPBAR_SHADE_LIMITS.blur[0], TOPBAR_SHADE_LIMITS.blur[1], TOPBAR_SHADE_DEFAULTS.blur
+    )
+  };
+}
+
+function normalizeTopbarGlass(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    opacity: clampTopbarShadeNumber(
+      src.opacity, TOPBAR_GLASS_LIMITS.opacity[0], TOPBAR_GLASS_LIMITS.opacity[1], TOPBAR_GLASS_DEFAULTS.opacity
+    ),
+    blur: clampTopbarShadeNumber(
+      src.blur, TOPBAR_GLASS_LIMITS.blur[0], TOPBAR_GLASS_LIMITS.blur[1], TOPBAR_GLASS_DEFAULTS.blur
+    )
+  };
+}
+
+/** 同步毛玻璃滑杆与预览变量，拖动时即时反映 */
+function applyTopbarGlass() {
+  const box = $('topbarPreview');
+  if (box) {
+    box.style.setProperty('--tbp-glass-alpha', String(topbarGlass.opacity / 100));
+    box.style.setProperty('--tbp-glass-blur', topbarGlass.blur + 'px');
+  }
+  const opacityInput = $('topbarGlassOpacity');
+  const blurInput = $('topbarGlassBlur');
+  if (opacityInput) opacityInput.value = String(topbarGlass.opacity);
+  if (blurInput) blurInput.value = String(topbarGlass.blur);
+  const opacityValue = $('topbarGlassOpacityValue');
+  const blurValue = $('topbarGlassBlurValue');
+  if (opacityValue) opacityValue.textContent = topbarGlass.opacity + '%';
+  if (blurValue) blurValue.textContent = topbarGlass.blur + 'px';
+}
+
+/** 同步滑杆数值、标签与预览用的 CSS 变量，拖动时即时反映 */
+function applyTopbarShade() {
+  const box = $('topbarPreview');
+  if (box) {
+    box.style.setProperty('--tbp-shade-opacity', String(topbarShade.opacity / 100));
+    box.style.setProperty('--tbp-shade-fade', topbarShade.blur + '%');
+  }
+  const opacityInput = $('topbarShadeOpacity');
+  const blurInput = $('topbarShadeBlur');
+  if (opacityInput) opacityInput.value = String(topbarShade.opacity);
+  if (blurInput) blurInput.value = String(topbarShade.blur);
+  const opacityValue = $('topbarShadeOpacityValue');
+  const blurValue = $('topbarShadeBlurValue');
+  if (opacityValue) opacityValue.textContent = topbarShade.opacity + '%';
+  if (blurValue) blurValue.textContent = topbarShade.blur + '%';
+}
+
 /** 当前手动修改的顶栏配置，避免每次 change 都重新读 storage */
 let topbarLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
+let topbarGlass = { ...TOPBAR_GLASS_DEFAULTS };
+let topbarShade = { ...TOPBAR_SHADE_DEFAULTS };
 let topbarItemModes = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 let topbarItemModesFallback = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 /** 预览状态：normal = 滚动后（LOGO 显示），hero = 首屏（LOGO 隐藏，左侧组件贴最左） */
@@ -1371,7 +1445,7 @@ async function loadAppearance() {
     HARMONY_FONT_KEY, IMAGE_ZOOM_KEY, FONT_MODE_KEY, FONT_CUSTOM_KEY, G2_RADIUS_KEY, HOME_HERO_KEY,
     HOME_HERO_BRAND_KEY, BADGE_MENU_KEY,
     BADGE_SOUND_KEY, LUMA_KEY, LUMA_CURSOR_KEY, LUMA_CURSOR_FOLLOW_KEY, TOPBAR_MODE_KEY,
-    TOPBAR_ITEM_MODE_KEY, TOPBAR_LAYOUT_KEY, TOPBAR_DEFAULTS_MARKER_KEY
+    TOPBAR_ITEM_MODE_KEY, TOPBAR_LAYOUT_KEY, TOPBAR_GLASS_KEY, TOPBAR_SHADE_KEY, TOPBAR_DEFAULTS_MARKER_KEY
   ]);
 
   // 旧版全局状态显式存在时才作为缺省值，否则使用新版每项默认
@@ -1391,6 +1465,10 @@ async function loadAppearance() {
   }
   topbarLayout = migratedLayout || normalizeTopbarLayout(savedLayout);
   syncTopbarLayout(topbarLayout);
+  topbarGlass = normalizeTopbarGlass(raw[TOPBAR_GLASS_KEY]);
+  applyTopbarGlass();
+  topbarShade = normalizeTopbarShade(raw[TOPBAR_SHADE_KEY]);
+  applyTopbarShade();
 
   if (migratedLayout || !raw[TOPBAR_DEFAULTS_MARKER_KEY]) {
     const patch = { [TOPBAR_DEFAULTS_MARKER_KEY]: true };
@@ -1496,6 +1574,77 @@ TOPBAR_ITEMS.forEach(({ key, posId, modeId }) => {
   });
 });
 
+// 顶栏组件毛玻璃：拖动即时预览，短暂防抖后写入存储
+let topbarGlassSaveTimer = 0;
+function saveTopbarGlassSoon() {
+  clearTimeout(topbarGlassSaveTimer);
+  topbarGlassSaveTimer = setTimeout(async () => {
+    try {
+      await chrome.storage.local.set({ [TOPBAR_GLASS_KEY]: topbarGlass });
+      setStatus('顶栏组件透明度与模糊度已更新', 'ok');
+    } catch (e) {
+      setStatus('顶栏组件效果保存失败', 'err');
+    }
+  }, 120);
+}
+
+$('topbarGlassOpacity').addEventListener('input', (e) => {
+  topbarGlass = { ...topbarGlass, opacity: normalizeTopbarGlass({ ...topbarGlass, opacity: e.target.value }).opacity };
+  applyTopbarGlass();
+  saveTopbarGlassSoon();
+});
+
+$('topbarGlassBlur').addEventListener('input', (e) => {
+  topbarGlass = { ...topbarGlass, blur: normalizeTopbarGlass({ ...topbarGlass, blur: e.target.value }).blur };
+  applyTopbarGlass();
+  saveTopbarGlassSoon();
+});
+
+// 顶栏组件上缘内阴影：拖动即时预览，短暂防抖后写入存储，站点页同步生效
+let topbarShadeSaveTimer = 0;
+function saveTopbarShadeSoon() {
+  clearTimeout(topbarShadeSaveTimer);
+  topbarShadeSaveTimer = setTimeout(async () => {
+    try {
+      await chrome.storage.local.set({ [TOPBAR_SHADE_KEY]: topbarShade });
+      setStatus('顶栏内阴影已更新', 'ok');
+    } catch (e) {
+      setStatus('顶栏内阴影保存失败', 'err');
+    }
+  }, 120);
+}
+
+$('topbarShadeOpacity').addEventListener('input', (e) => {
+  topbarShade = { ...topbarShade, opacity: normalizeTopbarShade({ ...topbarShade, opacity: e.target.value }).opacity };
+  applyTopbarShade();
+  saveTopbarShadeSoon();
+});
+
+$('topbarShadeBlur').addEventListener('input', (e) => {
+  topbarShade = { ...topbarShade, blur: normalizeTopbarShade({ ...topbarShade, blur: e.target.value }).blur };
+  applyTopbarShade();
+  saveTopbarShadeSoon();
+});
+
+// 恢复默认：只重置透明度 / 模糊度 / 内阴影，不改布局与显示方式
+$('topbarShadeReset').addEventListener('click', async () => {
+  clearTimeout(topbarGlassSaveTimer);
+  clearTimeout(topbarShadeSaveTimer);
+  topbarGlass = { ...TOPBAR_GLASS_DEFAULTS };
+  topbarShade = { ...TOPBAR_SHADE_DEFAULTS };
+  applyTopbarGlass();
+  applyTopbarShade();
+  try {
+    await chrome.storage.local.set({
+      [TOPBAR_GLASS_KEY]: topbarGlass,
+      [TOPBAR_SHADE_KEY]: topbarShade
+    });
+    setStatus('顶栏组件效果已恢复默认', 'ok');
+  } catch (e) {
+    setStatus('恢复默认失败', 'err');
+  }
+});
+
 // 预览切换：滚动后 / 首屏
 document.querySelectorAll('#topbarPreviewTabs button').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1545,6 +1694,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
     topbarLayout = normalizeTopbarLayout(changes[TOPBAR_LAYOUT_KEY].newValue);
     syncTopbarLayout(topbarLayout);
     renderTopbarPreview();
+  }
+  if (changes[TOPBAR_GLASS_KEY]) {
+    topbarGlass = normalizeTopbarGlass(changes[TOPBAR_GLASS_KEY].newValue);
+    applyTopbarGlass();
+  }
+  if (changes[TOPBAR_SHADE_KEY]) {
+    topbarShade = normalizeTopbarShade(changes[TOPBAR_SHADE_KEY].newValue);
+    applyTopbarShade();
   }
 });
 

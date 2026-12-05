@@ -10,7 +10,9 @@
  *     保留站点 Vue 事件与弹层锚点；
  *   - 中间组用左右自动外边距落在可用区域中心，再用 --pcn-shift 补偿两侧宽度差；
  *   - 不改站点业务逻辑，新增节点与样式均使用 pcn- 前缀；
- *   - 存储键 pcr_topbar_mode（旧全局状态，用于迁移）/ pcr_topbar_item_modes（每项状态）/ pcr_topbar_layout。
+ *   - 存储键 pcr_topbar_mode（旧全局状态，用于迁移）/ pcr_topbar_item_modes（每项状态）/
+ *     pcr_topbar_layout（位置）/ pcr_topbar_glass（组件透明度与模糊度）/
+ *     pcr_topbar_shade（组件上缘内阴影强度与模糊范围）。
  */
 
 (() => {
@@ -30,6 +32,16 @@
   /** 上一版出厂默认：创作靠右。只用于一次性迁移，不覆盖用户自定义 */
   const LEGACY_DEFAULT_LAYOUT = { forum: 'center', works: 'center', search: 'center', create: 'right' };
 
+  /** 组件毛玻璃：opacity 为背景不透明度（%），blur 为背景模糊半径（px） */
+  const GLASS_KEY = 'pcr_topbar_glass';
+  const DEFAULT_GLASS = { opacity: 42, blur: 10 };
+  const GLASS_LIMITS = { opacity: [0, 100], blur: [0, 40] };
+
+  /** 组件上缘内阴影：opacity 为最深不透明度百分比，blur 为渐变结束位置（占组件高度百分比） */
+  const SHADE_KEY = 'pcr_topbar_shade';
+  const DEFAULT_SHADE = { opacity: 10, blur: 46 };
+  const SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
+
   const HEADER_SEL = 'header[role="banner"]';
   const NAV_SEL = 'nav[aria-label="内容导航"]';
   const SEARCH_SEL = 'form[role="search"]';
@@ -46,6 +58,8 @@
   let legacyExplicit = false;
   let itemModes = { ...DEFAULT_ITEM_MODES };
   let layout = { ...DEFAULT_LAYOUT };
+  let glass = { ...DEFAULT_GLASS };
+  let shade = { ...DEFAULT_SHADE };
   let appliedItemModes = '';
   let header = null;
   let rightGroup = null;
@@ -104,6 +118,28 @@
     return next;
   }
 
+  function clampNumber(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function normalizeShade(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      opacity: clampNumber(src.opacity, SHADE_LIMITS.opacity[0], SHADE_LIMITS.opacity[1], DEFAULT_SHADE.opacity),
+      blur: clampNumber(src.blur, SHADE_LIMITS.blur[0], SHADE_LIMITS.blur[1], DEFAULT_SHADE.blur)
+    };
+  }
+
+  function normalizeGlass(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      opacity: clampNumber(src.opacity, GLASS_LIMITS.opacity[0], GLASS_LIMITS.opacity[1], DEFAULT_GLASS.opacity),
+      blur: clampNumber(src.blur, GLASS_LIMITS.blur[0], GLASS_LIMITS.blur[1], DEFAULT_GLASS.blur)
+    };
+  }
+
   function icon(name) {
     return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
       + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -119,11 +155,15 @@
       legacyExplicit = false;
       itemModes = { ...DEFAULT_ITEM_MODES };
       layout = { ...DEFAULT_LAYOUT };
+      glass = { ...DEFAULT_GLASS };
+      shade = { ...DEFAULT_SHADE };
       applyAll();
     };
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-        chrome.storage.local.get([MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY], (raw) => {
+        chrome.storage.local.get(
+          [MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY, GLASS_KEY, SHADE_KEY],
+          (raw) => {
           if (done) return;
           if (chrome.runtime && chrome.runtime.lastError) { fallback(); return; }
           done = true;
@@ -137,6 +177,8 @@
 
           const migrated = migrateLegacyLayout(raw);
           layout = migrated || normalizeLayout(raw && raw[LAYOUT_KEY]);
+          glass = normalizeGlass(raw && raw[GLASS_KEY]);
+          shade = normalizeShade(raw && raw[SHADE_KEY]);
 
           // 写回一次性迁移结果与标记，避免下次再按旧默认处理
           const patch = {};
@@ -177,6 +219,14 @@
           layout = normalizeLayout(changes[LAYOUT_KEY].newValue);
           changed = true;
         }
+        if (changes[GLASS_KEY]) {
+          glass = normalizeGlass(changes[GLASS_KEY].newValue);
+          changed = true;
+        }
+        if (changes[SHADE_KEY]) {
+          shade = normalizeShade(changes[SHADE_KEY].newValue);
+          changed = true;
+        }
         if (changed) applyAll();
       });
     } catch (e) { /* noop */ }
@@ -198,8 +248,10 @@
     createBtn.style.setProperty('border',
       '1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08))', 'important');
     createBtn.style.setProperty('border-radius', '999px', 'important');
-    createBtn.style.setProperty('backdrop-filter', 'blur(10px) saturate(1.2)', 'important');
-    createBtn.style.setProperty('-webkit-backdrop-filter', 'blur(10px) saturate(1.2)', 'important');
+    createBtn.style.setProperty('backdrop-filter',
+      'blur(var(--pcn-glass-blur, 10px)) saturate(1.2)', 'important');
+    createBtn.style.setProperty('-webkit-backdrop-filter',
+      'blur(var(--pcn-glass-blur, 10px)) saturate(1.2)', 'important');
   }
 
   function bindCreate(btn) {
@@ -476,10 +528,35 @@
   }
 
   function applyAll() {
+    applyGlass();
+    applyShade();
     if (!header) return;
     applyItemModes();
     applyLayout();
     alignCenter();
+  }
+
+  /** 把毛玻璃配置写成 CSS 变量，设置页拖动滑杆后即时生效。
+      同时写到根元素，让首页 Hero、搜索页的大搜索框等页外组件也能同步。 */
+  function applyGlass() {
+    const alpha = String(glass.opacity / 100);
+    const blur = glass.blur + 'px';
+    document.documentElement.style.setProperty('--pcn-glass-alpha', alpha);
+    document.documentElement.style.setProperty('--pcn-glass-blur', blur);
+    if (!header) return;
+    header.style.setProperty('--pcn-glass-alpha', alpha);
+    header.style.setProperty('--pcn-glass-blur', blur);
+  }
+
+  /** 把内阴影配置写成 CSS 变量，设置页拖动滑杆后即时生效 */
+  function applyShade() {
+    const opacity = String(shade.opacity / 100);
+    const fade = shade.blur + '%';
+    document.documentElement.style.setProperty('--pcn-shade-opacity', opacity);
+    document.documentElement.style.setProperty('--pcn-shade-fade', fade);
+    if (!header) return;
+    header.style.setProperty('--pcn-shade-opacity', opacity);
+    header.style.setProperty('--pcn-shade-fade', fade);
   }
 
   function ensure() {

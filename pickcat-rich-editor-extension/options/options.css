@@ -782,13 +782,99 @@ code {
   outline-offset: 1px;
 }
 
+/* 内阴影实时调节 */
+.tbp-shade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+.tbp-shade-field {
+  display: flex;
+  flex: 1;
+  min-width: 170px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ui-text-muted);
+}
+.tbp-shade-field input[type="range"] {
+  flex: 1;
+  min-width: 60px;
+  width: auto;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  /* 覆盖全局输入框的内边距与边框，否则 0% 时圆点会被垫进 16px，贴不到最左 */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+.tbp-shade-field input[type="range"]:hover,
+.tbp-shade-field input[type="range"]:focus {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.tbp-shade-field input[type="range"]:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.tbp-shade-field b {
+  min-width: 34px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+}
+.tbp-reset-btn {
+  align-self: center;
+  margin-left: auto;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background-color .15s;
+}
+.tbp-reset-btn:hover {
+  border-color: var(--ui-border-accented);
+  background-color: var(--ui-bg-accented);
+  color: var(--ui-text);
+}
+.tbp-reset-btn:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+
 .topbar-preview {
   position: relative;
   height: 54px;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  background: var(--ui-bg);
+  background-color: var(--ui-bg);
+  /* 底部装饰色块用来让毛玻璃的模糊度变化可见 */
+  background-image:
+    radial-gradient(120px 52px at 18% 50%, color-mix(in srgb, var(--ui-primary) 26%, transparent), transparent 72%),
+    radial-gradient(150px 60px at 80% 50%, color-mix(in srgb, #4f8cff 24%, transparent), transparent 72%);
+  background-repeat: no-repeat;
   overflow: hidden;
+  --tbp-glass-alpha: 0.42;
+  --tbp-glass-blur: 10px;
+  --tbp-glass-fill: 255, 255, 255;
+  --tbp-shade-opacity: 0.1;
+  --tbp-shade-fade: 46%;
+}
+:root[data-theme="dark"] .topbar-preview {
+  --tbp-glass-fill: 34, 34, 38;
 }
 .tbp-bar {
   display: flex;
@@ -908,6 +994,35 @@ code {
   background: var(--ui-primary);
   color: #fff;
   font-weight: 600;
+}
+
+/* 预览里给有底色的组件叠加同款上缘内阴影，滑块拖动即时变化 */
+.tbp-forum.is-icon,
+.tbp-works.is-icon,
+.tbp-search.is-icon,
+.tbp-search.is-text,
+.tbp-search-box,
+.tbp-create,
+.tbp-create.is-text,
+.tbp-create.is-icon {
+  background-image: linear-gradient(180deg,
+    rgba(0, 0, 0, var(--tbp-shade-opacity, 0.1)) 0%,
+    rgba(0, 0, 0, calc(var(--tbp-shade-opacity, 0.1) * 0.55)) calc(var(--tbp-shade-fade, 46%) * 0.48),
+    rgba(0, 0, 0, 0) var(--tbp-shade-fade, 46%));
+}
+
+/* 预览组件的玻璃底色与背景模糊跟随设置变化 */
+.topbar-preview .tbp-forum.is-icon,
+.topbar-preview .tbp-works.is-icon,
+.topbar-preview .tbp-search.is-icon,
+.topbar-preview .tbp-search.is-text,
+.topbar-preview .tbp-search-box,
+.topbar-preview .tbp-create {
+  background-color: rgba(var(--tbp-glass-fill), var(--tbp-glass-alpha, 0.42));
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  -webkit-backdrop-filter: blur(var(--tbp-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--tbp-glass-blur, 10px)) saturate(1.2);
 }
 
 /* 首屏预览：LOGO 隐藏，左侧组贴到最左，与线上行为一致 */

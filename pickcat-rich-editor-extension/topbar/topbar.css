@@ -195,10 +195,20 @@ header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) .pc
 
 /* ============================ 4. 透明顶栏与毛玻璃组件 ============================ */
 
+/* 全站默认值：首页 Hero、搜索页大搜索框等页外组件也会读取这些变量 */
+:root {
+  --pcn-glass-alpha: 0.42;
+  --pcn-glass-blur: 10px;
+  --pcn-shade-opacity: 0.1;
+  --pcn-shade-fade: 46%;
+}
+
 /* 顶栏底条：恢复一条白色渐变蒙层，顶部最实、向下渐隐到透明 */
 header.pcn-header {
-  --pcn-glass-bg: rgba(255, 255, 255, 0.42);
-  --pcn-glass-bg-hover: rgba(255, 255, 255, 0.58);
+  --pcn-glass-alpha: 0.42;
+  --pcn-glass-blur: 10px;
+  --pcn-glass-bg: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
+  --pcn-glass-bg-hover: rgba(255, 255, 255, calc(var(--pcn-glass-alpha, 0.42) + 0.16));
   --pcn-glass-border: rgba(15, 20, 30, 0.08);
   --pcn-glass-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
                       0 1px 0 rgba(255, 255, 255, 0.7) inset;
@@ -220,8 +230,8 @@ header.pcn-header {
 }
 
 html.dark header.pcn-header {
-  --pcn-glass-bg: rgba(34, 34, 38, 0.38);
-  --pcn-glass-bg-hover: rgba(48, 48, 54, 0.48);
+  --pcn-glass-bg: rgba(34, 34, 38, var(--pcn-glass-alpha, 0.38));
+  --pcn-glass-bg-hover: rgba(48, 48, 54, calc(var(--pcn-glass-alpha, 0.38) + 0.1));
   --pcn-glass-border: rgba(255, 255, 255, 0.12);
   --pcn-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3),
                       0 1px 0 rgba(255, 255, 255, 0.05) inset;
@@ -244,8 +254,8 @@ header.pcn-header .pcn-slot > .pcn-works {
   border-radius: 999px;
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14)) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
   transition: background-color .16s ease, color .16s ease;
 }
 
@@ -261,8 +271,8 @@ header[role="banner"] form[role="search"] {
   border-radius: 999px;
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
 }
 
 header.pcn-header .pcn-search input,
@@ -277,8 +287,8 @@ header.pcn-header .pcn-search-toggle {
   border-radius: 999px;
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
 }
 
 html.dark header.pcn-header .pcn-slot > .pcn-forum,
@@ -306,6 +316,22 @@ html.dark header.pcn-header .pcn-slot > .pcn-works:hover {
   background-color: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
 }
 
+/* 顶栏组件上缘内阴影：从略高于中心的位置开始，向上逐渐加深，最深 10% 黑。
+   强度与模糊范围可在设置页调整，由 topbar/content.js 写入 --pcn-shade-* */
+header.pcn-header .pcn-nav,
+header.pcn-header .pcn-slot > .pcn-forum,
+header.pcn-header .pcn-slot > .pcn-works,
+header.pcn-header .pcn-search,
+header.pcn-header .pcn-search-toggle,
+header.pcn-header .pcn-right :where(a, button, [role="button"]),
+header.pcn-header .pcn-create,
+header.pcn-header .pcs-searchtab {
+  background-image: linear-gradient(180deg,
+    rgba(0, 0, 0, var(--pcn-shade-opacity, 0.1)) 0%,
+    rgba(0, 0, 0, calc(var(--pcn-shade-opacity, 0.1) * 0.55)) calc(var(--pcn-shade-fade, 46%) * 0.48),
+    rgba(0, 0, 0, 0) var(--pcn-shade-fade, 46%)) !important;
+}
+
 /* 论坛 / 作品同组时：分段控制器（Segmented Control） */
 header.pcn-header .pcn-nav {
   display: inline-flex;
@@ -316,8 +342,8 @@ header.pcn-header .pcn-nav {
   border-radius: 999px;
   background-color: var(--pcn-glass-bg);
   box-shadow: var(--pcn-glass-shadow);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
 }
 
 /* 拆分到不同位置时导航清空，隐藏容器，链接各自成胶囊 */
@@ -356,8 +382,8 @@ header.pcn-header .pcn-right :where(a, button, [role="button"]) {
   border-radius: 999px !important;
   background-color: var(--pcn-glass-bg) !important;
   box-shadow: var(--pcn-glass-shadow) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
   color: var(--pcn-glass-fg);
 }
 
@@ -366,10 +392,21 @@ header.pcn-header .pcn-right :where(a, button, [role="button"]):hover {
 }
 
 /* 搜索入口胶囊跟随「纯文本 / 纯图标」设置收放 */
+header.pcn-header .pcs-searchtab {
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25) !important;
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25) !important;
+}
+
 header.pcn-header[data-pcn-search-mode="icon"] .pcs-searchtab {
   width: 40px;
   padding: 0;
   justify-content: center;
+}
+
+/* 搜索入口沿用顶栏同一组毛玻璃参数，设置页调模糊度时同步生效 */
+header.pcn-header .pcs-searchtab {
+  -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25) !important;
+  backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25) !important;
 }
 
 header.pcn-header[data-pcn-search-mode="icon"] .pcs-searchtab-text {
@@ -378,5 +415,81 @@ header.pcn-header[data-pcn-search-mode="icon"] .pcs-searchtab-text {
 
 header.pcn-header[data-pcn-search-mode="text"] .pcs-searchtab-ico {
   display: none;
+}
+
+/* ============================ 5. 站点切换器：顶栏分段样式 ============================ */
+
+/* 站点的 pill 型 Tabs（个人主页「帖子 / 回复」、关系筛选、收藏分类等）统一成顶栏分段控制器：
+   玻璃胶囊容器 + 淡红选中底 + 红色文字，与 .pcn-nav 保持一致。 */
+html body [data-slot="list"].bg-input {
+  gap: 2px !important;
+  padding: 2px !important;
+  min-height: 40px;
+  border: 1px solid rgba(15, 20, 30, 0.08) !important;
+  border-radius: 999px !important;
+  background-color: rgba(255, 255, 255, 0.42) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+html.dark body [data-slot="list"].bg-input {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background-color: rgba(34, 34, 38, 0.38) !important;
+  box-shadow: none !important;
+}
+
+/* 每一段：34px 高的胶囊，选中项用站点红色强调 */
+html body [data-slot="list"].bg-input [data-slot="trigger"] {
+  min-height: 34px;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  color: var(--ui-text-muted, #5f6875) !important;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+html body [data-slot="list"].bg-input [data-slot="trigger"]:hover {
+  background-color: rgba(15, 20, 30, 0.06) !important;
+  color: var(--ui-text, #1c1c1e) !important;
+}
+
+html body [data-slot="list"].bg-input [data-slot="trigger"][data-state="active"] {
+  background-color: color-mix(in srgb, var(--ui-primary, #fa322d) 12%, transparent) !important;
+  box-shadow: none !important;
+  color: var(--ui-primary, #fa322d) !important;
+}
+
+html.dark body [data-slot="list"].bg-input [data-slot="trigger"] {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+html.dark body [data-slot="list"].bg-input [data-slot="trigger"]:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--ui-text, #f5f5f7) !important;
+}
+
+html.dark body [data-slot="list"].bg-input [data-slot="trigger"][data-state="active"] {
+  background-color: color-mix(in srgb, var(--ui-primary, #fa322d) 18%, transparent) !important;
+  color: color-mix(in srgb, var(--ui-primary, #fa322d) 82%, #fff) !important;
+  box-shadow: none !important;
+}
+
+/* 部分 Tabs 实现把选中底画在触发按钮的 ::before 上 */
+html body [data-slot="list"].bg-input [data-slot="trigger"][data-state="active"]::before {
+  border-radius: 999px !important;
+  background-color: color-mix(in srgb, var(--ui-primary, #fa322d) 12%, transparent) !important;
+  box-shadow: none !important;
+}
+
+html.dark body [data-slot="list"].bg-input [data-slot="trigger"][data-state="active"]::before {
+  background-color: color-mix(in srgb, var(--ui-primary, #fa322d) 18%, transparent) !important;
+  box-shadow: none !important;
+}
+
+/* 滑动指示块（Reka UI Tabs）隐藏，选中态统一由触发按钮自己的淡红底承担，
+   避免改动内边距后指示块位置与文字对不齐 */
+html body [data-slot="list"].bg-input [data-slot="indicator"] {
+  display: none !important;
 }
 

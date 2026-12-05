@@ -316,6 +316,29 @@
                   <button type="button" data-view="hero">首屏</button>
                 </div>
               </div>
+              <div class="tbp-shade">
+                <label class="tbp-shade-field">
+                  <span>不透明度</span>
+                  <input type="range" id="topbarGlassOpacity" min="0" max="100" step="1" value="42" />
+                  <b id="topbarGlassOpacityValue">42%</b>
+                </label>
+                <label class="tbp-shade-field">
+                  <span>模糊度</span>
+                  <input type="range" id="topbarGlassBlur" min="0" max="40" step="1" value="10" />
+                  <b id="topbarGlassBlurValue">10px</b>
+                </label>
+                <label class="tbp-shade-field">
+                  <span>内阴影</span>
+                  <input type="range" id="topbarShadeOpacity" min="0" max="10" step="0.5" value="10" />
+                  <b id="topbarShadeOpacityValue">10%</b>
+                </label>
+                <label class="tbp-shade-field">
+                  <span>阴影模糊</span>
+                  <input type="range" id="topbarShadeBlur" min="10" max="80" step="1" value="46" />
+                  <b id="topbarShadeBlurValue">46%</b>
+                </label>
+                <button type="button" class="tbp-reset-btn" id="topbarShadeReset">恢复默认</button>
+              </div>
               <div class="topbar-preview" id="topbarPreview" aria-label="顶栏实时预览"></div>
               <p class="topbar-preview-note">首屏视图下 LOGO 隐藏，左侧组件会贴到最左；滚动后回到 LOGO 右侧。</p>
             </div>

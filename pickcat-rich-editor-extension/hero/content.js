@@ -48,6 +48,8 @@
   let hero = null;
   let heroLogo = null;
   let heroSearch = null;
+  /** 文本品牌模式下搜索框飞走后留在文档流里的同尺寸占位 */
+  let searchSpacer = null;
   let scrollBox = null;
   let headerH = 0;
   let starts = null;
@@ -128,6 +130,15 @@
   function resolveSearchEntry(header) {
     if (!header) return null;
     return header.querySelector('.pcs-searchtab') || header.querySelector('form[role="search"]');
+  }
+
+  /**
+   * 帖子浮层打开 / 关闭期间，站点页面会被整体缩放（overlay 会给 html 加 pco-lock）。
+   * 此时 getBoundingClientRect 得到的是缩放后的矩形，不能用来重算首屏高度与落点，
+   * 否则关闭浮层后高度回退，信息流会整体跳动、浮层落点也会偏移。
+   */
+  function pageScaled() {
+    return document.documentElement.classList.contains('pco-lock');
   }
 
   /**
@@ -216,7 +227,7 @@
 
   /** 记录 Hero 内容在页面顶部的自然位置，作为缩放动画的起点 */
   function measureStarts(offsetY) {
-    if (!heroSearch) return;
+    if (!heroSearch || pageScaled()) return;
     const searchRect = heroSearch.getBoundingClientRect();
     if (!searchRect.width) return;
 
@@ -281,6 +292,8 @@
     const header = visibleHeader();
     // 移动端顶栏由 hero.css 整体淡出 / 恢复，不做宽度压缩，也不需要桌面搜索框终点
     if (!header || header.classList.contains('pcn-mobile-header')) return;
+    // 页面整体缩放时量到的位置不是真实落点，保留上一次的测量结果
+    if (pageScaled()) return;
 
     // 搜索页美化开启时原生表单被 .pcs-searchtab 顶替，入口可能变化，这里重新识别
     const entry = resolveSearchEntry(header);
@@ -326,7 +339,7 @@
     }
   }
 
-  /** 首屏把原生搜索压到 0 宽（内容隐藏），随滚动展开到完整宽度 */
+  /** 首屏把顶栏搜索入口压到 0 宽（内容隐藏），随滚动展开到完整宽度 */
   function collapseSearch(raw, settled) {
     if (!searchForm) return;
     if (settled) {
@@ -431,10 +444,35 @@
     el.style.height = lerp(from.height, to.height, t) + 'px';
   }
 
+  /**
+   * 搜索框进入飞行后会脱离文档流。LOGO 模式下 LOGO 一起飞走，首屏内容整体为空；
+   * 文本品牌模式下文字仍留在文档流里，若不占位会被重新垂直居中，滚动开始时上下抽搐。
+   */
+  function reserveSearchSpace() {
+    if (searchSpacer || !heroSearch) return;
+    const inner = heroSearch.parentElement;
+    if (!inner) return;
+    const rect = heroSearch.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    searchSpacer = document.createElement('div');
+    searchSpacer.className = 'pcn-hero-search-spacer';
+    searchSpacer.setAttribute('aria-hidden', 'true');
+    searchSpacer.style.width = rect.width + 'px';
+    searchSpacer.style.height = rect.height + 'px';
+    inner.insertBefore(searchSpacer, heroSearch);
+  }
+
+  function releaseSearchSpace() {
+    if (!searchSpacer) return;
+    if (searchSpacer.parentNode) searchSpacer.parentNode.removeChild(searchSpacer);
+    searchSpacer = null;
+  }
+
   function startFly() {
     if (flying || !heroSearch) return;
     // 文本品牌随页面自然滚走，只有 LOGO 模式飞入顶栏
     if (brand.mode === 'logo' && heroLogo) heroLogo.classList.add(FLY_CLASS);
+    else reserveSearchSpace();
     heroSearch.classList.add(FLY_CLASS);
     flying = true;
   }
@@ -448,6 +486,7 @@
         el.style.removeProperty(prop);
       });
     });
+    releaseSearchSpace();
     flying = false;
   }
 
@@ -466,7 +505,7 @@
    * 这样首屏底部刚好完整露出一行帖子，第二行落在折叠线以下。
    */
   function computeHeroHeight() {
-    if (!hero) return;
+    if (!hero || pageScaled()) return;
     const firstArticle = document.querySelector('main article');
     if (!firstArticle) return;
 
@@ -490,6 +529,8 @@
   function updateScrollState() {
     rafPending = false;
     if (!document.documentElement.classList.contains(ROOT_CLASS) || !hero) return;
+    // 浮层打开 / 关闭动画期间页面处于缩放状态：暂停驱动，避免按缩放后的矩形写入落点
+    if (pageScaled()) return;
 
     const y = scrollTop();
     const heroH = hero.offsetHeight || lastHeroH || 0;
