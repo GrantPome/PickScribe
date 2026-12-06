@@ -15,6 +15,11 @@
 
   root.dataset.theme = resolve('system');
 
+  /* 单页路由关闭时提前移除 is-paged，避免所有分区先收拢再展开的闪动 */
+  try {
+    if (window.localStorage.getItem('pco_settings_paged') === '0') root.classList.remove('is-paged');
+  } catch (e) { /* 忽略无 localStorage 的环境 */ }
+
   try {
     chrome.storage.local.get([KEY, SIMPLE_KEY], function (raw) {
       root.dataset.theme = resolve(raw && raw[KEY]);

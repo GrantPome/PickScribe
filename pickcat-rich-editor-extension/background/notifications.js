@@ -15,6 +15,9 @@ import {
 } from '../shared/constants.js';
 
 const ALARM_NAME = 'pco-notify-poll';
+// 「发现新版本」通知前缀：必须与「已升级」通知的 pco-update- 区分，
+// 否则会被 onClicked 里的前缀判断误当成版本号。
+const UPDATE_AVAILABLE_PREFIX = 'pco-udtavail-';
 const SEEN_LIMIT = 300;      // 已提醒/已见通知 id 环形上限
 const PENDING_LIMIT = 60;    // 点击跳转映射上限
 const MAX_POP = 4;           // 单轮最多逐条弹出，超出并入汇总
@@ -302,6 +305,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.notifications.onClicked.addListener(async (notifId) => {
   if (!notifId || notifId.indexOf('pco-') !== 0) return;
   try { await chrome.notifications.clear(notifId); } catch (_) { /* 已自动关闭 */ }
+  // 发现新版本：点击正文打开设置页更新中心
+  if (notifId.indexOf(UPDATE_AVAILABLE_PREFIX) === 0) {
+    openUpdateCenter();
+    return;
+  }
   // 版本更新提示：点击通知正文等同于「查看更新内容」
   if (notifId.indexOf(UPDATE_NOTIF_PREFIX) === 0) {
     openReleaseNotes(notifId.slice(UPDATE_NOTIF_PREFIX.length));
@@ -332,6 +340,13 @@ function openReleaseNotes(version) {
   } catch (_) { /* 无 tabs 权限等异常忽略 */ }
 }
 
+/** 打开设置页并定位到「更新与备份」分区 */
+function openUpdateCenter() {
+  try {
+    chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html') + '#sec-update' });
+  } catch (_) { /* 无 tabs 权限等异常忽略 */ }
+}
+
 /** 升级后询问是否查看更新内容；同一版本只弹一次 */
 export async function showUpdateNotice(version) {
   const ver = String(version || '').trim();
@@ -354,7 +369,32 @@ export async function showUpdateNotice(version) {
   });
 }
 
-// 更新通知的按钮：0 = 查看更新内容，1 = 以后再说（仅关闭）
+/**
+ * 「发现新版本」通知：由 background/updater.js 在检测到新版本时调用。
+ * 同一版本的节流由 updater 记录，这里只负责弹出。
+ */
+export async function showUpdateAvailable(version, current) {
+  const ver = String(version || '').trim();
+  if (!ver) return;
+  const cur = String(current || '').trim();
+  await notify(UPDATE_AVAILABLE_PREFIX + ver, {
+    type: 'basic',
+    iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+    title: 'PickScribe 有新版本 v' + ver,
+    message: cur ? '当前 v' + cur + '，点击查看更新内容' : '点击查看更新内容',
+    buttons: [{ title: '查看更新' }, { title: '稍后' }],
+    priority: 1
+  });
+}
+
+// 新版本可用通知的按钮：0 = 查看更新，1 = 稍后（仅关闭）
+chrome.notifications.onButtonClicked.addListener(async (notifId, index) => {
+  if (!notifId || notifId.indexOf(UPDATE_AVAILABLE_PREFIX) !== 0) return;
+  try { await chrome.notifications.clear(notifId); } catch (_) { /* 已自动关闭 */ }
+  if (index === 0) openUpdateCenter();
+});
+
+// 已升级通知的按钮：0 = 查看更新内容，1 = 以后再说（仅关闭）
 chrome.notifications.onButtonClicked.addListener(async (notifId, index) => {
   if (!notifId || notifId.indexOf(UPDATE_NOTIF_PREFIX) !== 0) return;
   const version = notifId.slice(UPDATE_NOTIF_PREFIX.length);

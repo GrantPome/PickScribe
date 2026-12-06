@@ -6,10 +6,12 @@ import {
   PROVIDERS, getProvider, LENGTHS, LANGS, TRIGGERS,
   DEFAULT_CONFIG, DEFAULT_USER_PROMPT, DEFAULT_SYSTEM_PROMPT,
   NOTIFY_CONFIG_KEY, NOTIFY_DEFAULTS, NOTIFY_INTERVALS, NOTIFY_TYPE_GROUPS,
-  GUIDE_VERSION, GUIDE_KEYS, STORAGE_KEYS
+  GUIDE_VERSION, GUIDE_KEYS, STORAGE_KEYS, UPDATE_CONFIG_KEY
 } from '../shared/constants.js';
 import { getConfig, setConfig, clearCache, exportAll, importAll, getUsageStats, clearUsageStats } from '../shared/storage.js';
+import { buildSettingsBackup, parseSettingsBackup, applySettingsBackup } from '../shared/backup.js';
 import { chat, estimateTokens, estimateMessagesTokens } from '../background/llm-client.js';
+import { isNewer } from '../shared/version.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -158,16 +160,22 @@ function sampleMessages(c) {
 
 // ============================ 事件绑定 ============================
 
-/** AI 配置一改动就把顶栏保存按钮点亮，保存成功后回到「已保存」 */
-const saveBtn = $('saveBtn');
-function markAiDirty() {
-  if (saveBtn.disabled) {
-    saveBtn.disabled = false;
-    saveBtn.textContent = '保存';
-  }
+/** AI 配置改动后自动保存（顶栏保存按钮已移除） */
+const aiSection = $('sec-ai');
+let aiSaveTimer = null;
+function scheduleAiSave() {
+  clearTimeout(aiSaveTimer);
+  aiSaveTimer = setTimeout(async () => {
+    try {
+      await setConfig(readForm());
+      setStatus('已保存', 'ok');
+    } catch (e) {
+      setStatus('保存失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  }, 400);
 }
-$('sec-ai').addEventListener('input', markAiDirty);
-$('sec-ai').addEventListener('change', markAiDirty);
+aiSection.addEventListener('input', scheduleAiSave);
+aiSection.addEventListener('change', scheduleAiSave);
 
 $('provider').addEventListener('change', (e) => {
   applyProvider(e.target.value, false);
@@ -182,37 +190,14 @@ $('toggleKey').addEventListener('click', () => {
   $('toggleKey').textContent = show ? '隐藏' : '显示';
 });
 
-saveBtn.addEventListener('click', async () => {
-  const values = readForm();               // 同步读取，保住用户手势
-  const granted = await ensureOrigin(values.baseUrl);
-  if (!granted) {
-    setStatus('未获得该接口域名的访问权限，保存已取消', 'err');
-    return;
-  }
-  // 先真正写入 storage，成功后再提示，避免写入失败却显示「已保存」
-  try {
-    await setConfig(values);
-  } catch (e) {
-    setStatus('保存失败：' + (e && e.message ? e.message : e), 'err');
-    return;
-  }
-  saveBtn.disabled = true;
-  saveBtn.textContent = '已保存';
-  if (values.apiKey === '' && values.provider !== 'ollama') {
-    setStatus('已保存，但还没填 API Key，总结会失败', 'err');
-  } else {
-    setStatus('已保存', 'ok');
-  }
-});
-
-$('testBtn').addEventListener('click', async () => {
+async function testConnection(btn) {
   const values = readForm();
   const granted = await ensureOrigin(values.baseUrl);
   if (!granted) {
     setStatus('未获得该接口域名的访问权限', 'err');
     return;
   }
-  $('testBtn').disabled = true;
+  if (btn) btn.disabled = true;
   setStatus('正在测试连接…');
   try {
     let usage = null;
@@ -234,9 +219,9 @@ $('testBtn').addEventListener('click', async () => {
   } catch (e) {
     setStatus('连接失败：' + (e && e.message ? e.message : e), 'err');
   } finally {
-    $('testBtn').disabled = false;
+    if (btn) btn.disabled = false;
   }
-});
+}
 
 $('clearUsage').addEventListener('click', async () => {
   await clearUsageStats();
@@ -729,11 +714,11 @@ const TOPBAR_ITEM_MODE_DEFAULTS = { forum: 'icon', works: 'icon', search: 'both'
 const TOPBAR_LAYOUT_KEY = 'pcr_topbar_layout';
 /** 键 pcr_topbar_glass：组件毛玻璃，opacity 为背景不透明度（%），blur 为背景模糊（px） */
 const TOPBAR_GLASS_KEY = 'pcr_topbar_glass';
-const TOPBAR_GLASS_DEFAULTS = { opacity: 42, blur: 10 };
+const TOPBAR_GLASS_DEFAULTS = { opacity: 35, blur: 5 };
 const TOPBAR_GLASS_LIMITS = { opacity: [0, 100], blur: [0, 40] };
 /** 键 pcr_topbar_shade：组件上缘内阴影，opacity 为最深不透明度（%），blur 为渐变结束位置（%） */
 const TOPBAR_SHADE_KEY = 'pcr_topbar_shade';
-const TOPBAR_SHADE_DEFAULTS = { opacity: 10, blur: 46 };
+const TOPBAR_SHADE_DEFAULTS = { opacity: 6, blur: 46 };
 const TOPBAR_SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 /** 键 pcr_topbar_bottombar：帖子详情页底部操作栏使用顶栏同款毛玻璃分组，默认开启 */
 const TOPBAR_BOTTOMBAR_KEY = 'pcr_topbar_bottombar';
@@ -988,6 +973,10 @@ function normalizeTopbarGlass(raw) {
 
 /** 同步毛玻璃滑杆与预览变量，拖动时即时反映 */
 function applyTopbarGlass() {
+  // 写到根节点：设置页顶栏的搜索框与主题按钮跟随「顶栏组件」设置
+  const root = document.documentElement;
+  root.style.setProperty('--pcn-glass-alpha', String(topbarGlass.opacity / 100));
+  root.style.setProperty('--pcn-glass-blur', topbarGlass.blur + 'px');
   const box = $('topbarPreview');
   if (box) {
     box.style.setProperty('--tbp-glass-alpha', String(topbarGlass.opacity / 100));
@@ -1005,6 +994,10 @@ function applyTopbarGlass() {
 
 /** 同步滑杆数值、标签与预览用的 CSS 变量，拖动时即时反映 */
 function applyTopbarShade() {
+  // 上缘内阴影同样落到根节点，搜索框与主题按钮共用
+  const root = document.documentElement;
+  root.style.setProperty('--pcn-shade-opacity', String(topbarShade.opacity / 100));
+  root.style.setProperty('--pcn-shade-fade', topbarShade.blur + '%');
   const box = $('topbarPreview');
   if (box) {
     box.style.setProperty('--tbp-shade-opacity', String(topbarShade.opacity / 100));
@@ -1397,6 +1390,570 @@ loadAppearance().catch((e) => setStatus('读取站点外观设置失败：' + e.
 
 $('aboutVersion').textContent = 'v' + chrome.runtime.getManifest().version;
 
+// ============================ 更新中心 ============================
+// 版本号由后台从社区版本帖检测；更新内容与安装包来自 GitHub Release。
+// 下载时才会申请 GitHub 域名权限（manifest 中 https://*/* 已声明为可选权限）。
+
+const UPDATE_MSG_CHECK = 'pco-update:check';
+const UPDATE_MSG_STATE = 'pco-update:state';
+const UPDATE_REPO = 'GrantPome/PickScribe';
+const UPDATE_RELEASE_TAG = 'https://github.com/' + UPDATE_REPO + '/releases/tag/v';
+const UPDATE_PERM_SCOPE = {
+  origins: ['https://api.github.com/*', 'https://github.com/*', 'https://*.githubusercontent.com/*']
+};
+
+const UPDATE_ERROR_TEXT = {
+  network: '无法连接版本服务器',
+  not_found: '版本帖不存在或已被删除',
+  title_mismatch: '版本帖标题校验失败，已拒绝使用',
+  empty_body: '版本帖正文为空',
+  bad_format: '版本帖里没有找到合法版本号',
+  no_background: '后台未响应，请重新加载扩展'
+};
+
+let updateLatestVersion = '';
+let updateReleaseCache = { version: '', info: null };
+let updateDownloading = false;
+let updateNotesLoading = false;
+let updateNotesVersion = '';
+
+function updateErrorText(code) {
+  if (!code) return '检查失败';
+  if (UPDATE_ERROR_TEXT[code]) return UPDATE_ERROR_TEXT[code];
+  const http = /^http_(\d+)$/.exec(code);
+  return http ? '版本接口返回 HTTP ' + http[1] : '检查失败（' + code + '）';
+}
+
+function fmtUpdateTime(ts) {
+  if (!ts) return '—';
+  try {
+    return new Date(ts).toLocaleString('zh-CN', {
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+    });
+  } catch (_) { return '—'; }
+}
+
+function fmtBytes(n) {
+  const v = Number(n) || 0;
+  if (v >= 1024 * 1024) return (v / 1024 / 1024).toFixed(1) + ' MB';
+  if (v >= 1024) return (v / 1024).toFixed(0) + ' KB';
+  return v + ' B';
+}
+
+function setUpdateStatus(text, kind) {
+  const el = $('updateStatus');
+  el.textContent = text || '';
+  el.className = 'note update-status' + (kind ? ' ' + kind : '');
+}
+
+/** 给后台发消息；带超时与 lastError 处理，避免按钮卡死或未捕获异常 */
+function sendUpdateMessage(msg, timeoutMs = 12000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (res) => {
+      if (done) return;
+      done = true;
+      resolve(res);
+    };
+    const timer = setTimeout(() => finish({ ok: false, error: 'no_background', message: '后台响应超时' }), timeoutMs);
+    try {
+      chrome.runtime.sendMessage(msg, (res) => {
+        clearTimeout(timer);
+        if (chrome.runtime.lastError) {
+          finish({ ok: false, error: 'no_background', message: chrome.runtime.lastError.message });
+          return;
+        }
+        finish(res || { ok: false });
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      finish({ ok: false, error: 'no_background', message: String((err && err.message) || err) });
+    }
+  });
+}
+
+async function readUpdateConfig() {
+  try {
+    const raw = await chrome.storage.local.get(UPDATE_CONFIG_KEY);
+    return raw[UPDATE_CONFIG_KEY] || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+/** 根据后台状态渲染面板；只有严格高于当前版本才展示下载入口 */
+function renderUpdatePanel(payload) {
+  const current = payload.current || chrome.runtime.getManifest().version;
+  const state = payload.state || {};
+  const config = payload.config || {};
+
+  $('updateCurrent').textContent = 'v' + current;
+  $('updateAutoCheck').checked = config.autoCheck !== false;
+  $('updateLatest').textContent = state.latestVersion ? 'v' + state.latestVersion : '—';
+  $('updateLastCheck').textContent = fmtUpdateTime(state.lastCheck);
+
+  const hasUpdate = !!state.latestVersion && isNewer(state.latestVersion, current);
+  updateLatestVersion = hasUpdate ? state.latestVersion : '';
+  $('updateDownload').hidden = !hasUpdate;
+  $('updateNotesBtn').hidden = !hasUpdate;
+  if (hasUpdate) {
+    $('updateReleaseLink').href = UPDATE_RELEASE_TAG + encodeURIComponent(state.latestVersion);
+  } else {
+    // 没有新版本时收起旧的更新内容，避免残留上一次的信息
+    $('updateNotesWrap').hidden = true;
+    $('updateNotes').innerHTML = '';
+    updateNotesVersion = '';
+  }
+
+  if (hasUpdate) {
+    setUpdateStatus('发现新版本 v' + state.latestVersion + '，正在尝试加载更新内容…');
+    maybeAutoLoadNotes();
+  } else if (state.lastError) {
+    const retry = state.nextRetryAt ? '，将于 ' + fmtUpdateTime(state.nextRetryAt) + ' 自动重试' : '';
+    setUpdateStatus(updateErrorText(state.lastError) + retry, 'err');
+  } else if (state.lastCheck) {
+    setUpdateStatus('已是最新版本');
+  } else {
+    setUpdateStatus('尚未检查，点击「检查更新」');
+  }
+}
+
+async function refreshUpdatePanel() {
+  const res = await sendUpdateMessage({ type: UPDATE_MSG_STATE });
+  if (!res.ok) {
+    setUpdateStatus(updateErrorText(res.error || 'no_background'), 'err');
+    return;
+  }
+  renderUpdatePanel(res);
+}
+
+async function checkUpdateManually() {
+  const btn = $('updateCheck');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  setUpdateStatus('正在检查…');
+  try {
+    const res = await sendUpdateMessage({ type: UPDATE_MSG_CHECK, notify: true });
+    if (!res.ok && res.error) {
+      setUpdateStatus(updateErrorText(res.error), 'err');
+      return;
+    }
+    await refreshUpdatePanel();
+    if (res.ok && !res.hasUpdate) setUpdateStatus('已是最新版本');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/** 申请 GitHub 访问权限（必须在点击事件里直接调用，保证用户手势有效） */
+function ensureUpdatePermission() {
+  try {
+    return chrome.permissions.request(UPDATE_PERM_SCOPE);
+  } catch (_) {
+    return Promise.resolve(false);
+  }
+}
+
+/** 只查询是否已授权；自动加载更新内容时用，不会触发权限弹窗 */
+async function hasUpdatePermission() {
+  try {
+    return await chrome.permissions.contains(UPDATE_PERM_SCOPE);
+  } catch (_) {
+    return false;
+  }
+}
+
+function releasePageUrl(version) {
+  return UPDATE_RELEASE_TAG + encodeURIComponent(version);
+}
+
+/** 读取 Release 信息（更新说明 + 资产列表），单个版本内缓存 */
+async function fetchReleaseInfo(version) {
+  if (updateReleaseCache.version === version && updateReleaseCache.info) return updateReleaseCache.info;
+
+  const tags = ['v' + version, version];
+  let notFound = false;
+  for (const tag of tags) {
+    const url = 'https://api.github.com/repos/' + UPDATE_REPO + '/releases/tags/' + encodeURIComponent(tag);
+    const res = await fetch(url, {
+      headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store'
+    });
+    if (res.status === 404) { notFound = true; continue; }
+    if (!res.ok) throw new Error('GitHub 接口返回 HTTP ' + res.status);
+    const info = await res.json();
+    updateReleaseCache = { version, info };
+    return info;
+  }
+  throw new Error(notFound ? 'GitHub 上还没有该版本的 Release' : '读取 Release 失败');
+}
+
+function pickZipAsset(info) {
+  const list = Array.isArray(info && info.assets) ? info.assets : [];
+  return list.find((a) => /\.zip$/i.test(String((a && a.name) || ''))) || null;
+}
+
+function pickChecksumAsset(info) {
+  const list = Array.isArray(info && info.assets) ? info.assets : [];
+  return list.find((a) => /sha256/i.test(String((a && a.name) || ''))) || null;
+}
+
+function setUpdateProgress(ratio, text, kind) {
+  $('updateProgressWrap').hidden = false;
+  const pct = Math.max(0, Math.min(100, Math.round((Number(ratio) || 0) * 100)));
+  $('updateProgressBar').style.width = pct + '%';
+  $('updateProgressText').textContent = text || '';
+  $('updateProgressText').className = 'note update-progress-text' + (kind ? ' ' + kind : '');
+}
+
+/** 用 Blob 链接触发保存，避免新增 downloads 权限 */
+function saveZipBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'PickScribe.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/**
+ * 极简 Markdown 渲染，仅用于 GitHub Release 说明。
+ * 安全策略：先整体做 HTML 转义，再解析有限的 Markdown 语法；
+ * 链接只允许 http(s) / mailto，远程内容不会被当作 HTML 执行。
+ * 支持：标题、加粗、斜体、删除线、行内代码、代码块、无序/有序列表、引用、分割线、链接。
+ */
+function renderReleaseNotes(markdown) {
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
+
+  function inline(raw) {
+    const codes = [];
+    // 行内代码先摘出，避免内部的星号 / 下划线被当成格式
+    let s = esc(raw).replace(/`([^`]+)`/g, (_, code) => {
+      codes.push(code);
+      return '\u0000C' + (codes.length - 1) + '\u0000';
+    });
+
+    s = s.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/gi,
+      (_, text, url) => '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
+    );
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    s = s.replace(/\u0000C(\d+)\u0000/g, (_, i) => '<code>' + codes[Number(i)] + '</code>');
+    return s;
+  }
+
+  const lines = String(markdown || '').split(/\r?\n/);
+  const out = [];
+  let list = '';        // 'ul' | 'ol'
+  let para = [];
+  let codeBuf = null;   // 正在收集的代码块
+
+  const flushPara = () => {
+    if (!para.length) return;
+    out.push('<p>' + para.map(inline).join('<br>') + '</p>');
+    para = [];
+  };
+  const closeList = () => {
+    if (!list) return;
+    out.push('</' + list + '>');
+    list = '';
+  };
+
+  for (const line of lines) {
+    // 代码块内原样保留，只做转义
+    if (codeBuf) {
+      if (/^```/.test(line)) {
+        out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>');
+        codeBuf = null;
+      } else {
+        codeBuf.push(line);
+      }
+      continue;
+    }
+
+    if (/^```/.test(line)) {
+      flushPara();
+      closeList();
+      codeBuf = [];
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushPara();
+      closeList();
+      continue;
+    }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      flushPara();
+      closeList();
+      const level = Math.min(6, heading[1].length + 1);   // ## → h3，### → h4
+      out.push('<h' + level + '>' + inline(heading[2]) + '</h' + level + '>');
+      continue;
+    }
+
+    if (/^(\*{3,}|-{3,}|_{3,})$/.test(line.trim())) {
+      flushPara();
+      closeList();
+      out.push('<hr>');
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      flushPara();
+      closeList();
+      out.push('<blockquote>' + inline(line.replace(/^>\s?/, '')) + '</blockquote>');
+      continue;
+    }
+
+    const ul = /^\s*[-*+]\s+(.*)$/.exec(line);
+    const ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (ul || ol) {
+      flushPara();
+      const want = ul ? 'ul' : 'ol';
+      if (list !== want) {
+        closeList();
+        out.push('<' + want + '>');
+        list = want;
+      }
+      out.push('<li>' + inline((ul || ol)[1]) + '</li>');
+      continue;
+    }
+
+    closeList();
+    para.push(line);
+  }
+
+  if (codeBuf) out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>');
+  flushPara();
+  closeList();
+  return out.join('\n');
+}
+
+/**
+ * 加载 Release 更新内容。
+ * @param {boolean} interactive 用户点击时为 true：允许弹权限请求；
+ *                              自动加载为 false：只在已授权时静默读取。
+ */
+async function loadUpdateNotes(interactive) {
+  const version = updateLatestVersion;
+  if (!version || updateNotesLoading) return;
+  // 自动加载不重复请求；手动点击允许重新渲染并刷新状态
+  if (!interactive && updateNotesVersion === version && !$('updateNotesWrap').hidden) return;
+
+  if (interactive) {
+    if (!(await ensureUpdatePermission())) {
+      setUpdateStatus('未授权访问 GitHub，已在浏览器中打开 Release 页面', 'err');
+      window.open(releasePageUrl(version), '_blank', 'noopener');
+      return;
+    }
+  } else if (!(await hasUpdatePermission())) {
+    // 未授权时保持静默，等用户点「查看更新内容」再申请
+    setUpdateStatus('发现新版本 v' + version + '，可查看更新内容或直接下载');
+    return;
+  }
+
+  updateNotesLoading = true;
+  const btn = $('updateNotesBtn');
+  if (interactive) {
+    btn.disabled = true;
+    setUpdateStatus('正在读取更新内容…');
+  }
+
+  try {
+    const info = await fetchReleaseInfo(version);
+    if (version !== updateLatestVersion) return;   // 期间发现了别的版本，丢弃本次结果
+    const body = String(info.body || '').trim() || '该版本未填写更新说明。';
+    const cut = body.length > 12000 ? body.slice(0, 12000) + '\n\n…' : body;
+    $('updateNotes').innerHTML = renderReleaseNotes(cut);
+    $('updateReleaseLink').href = info.html_url || releasePageUrl(version);
+    $('updateNotesWrap').hidden = false;
+    updateNotesVersion = version;
+    setUpdateStatus('发现新版本 v' + version + '，更新内容已加载');
+  } catch (err) {
+    // 自动加载失败不刷错误，用户仍可点按钮重试；手动加载才提示
+    if (interactive) {
+      setUpdateStatus('读取更新内容失败：' + String((err && err.message) || err), 'err');
+    } else {
+      setUpdateStatus('发现新版本 v' + version + '，可查看更新内容或直接下载');
+    }
+  } finally {
+    updateNotesLoading = false;
+    if (interactive) btn.disabled = false;
+  }
+}
+
+/** 发现新版本时自动尝试加载更新内容（已授权才发请求） */
+function maybeAutoLoadNotes() {
+  if (!updateLatestVersion || updateNotesLoading) return;
+  if (updateNotesVersion === updateLatestVersion && !$('updateNotesWrap').hidden) return;
+  loadUpdateNotes(false).catch(() => {});
+}
+
+async function downloadUpdate() {
+  if (!updateLatestVersion || updateDownloading) return;
+  const version = updateLatestVersion;
+  const btn = $('updateDownload');
+  updateDownloading = true;
+  btn.disabled = true;
+  setUpdateStatus('正在准备下载 v' + version + '…');
+  try {
+    if (!(await ensureUpdatePermission())) {
+      throw new Error('未授权访问 GitHub，无法下载');
+    }
+
+    const info = await fetchReleaseInfo(version);
+    const asset = pickZipAsset(info);
+    if (!asset) throw new Error('该 Release 没有 zip 安装包，请到 GitHub 手动下载');
+
+    // 若 Release 附带 sha256 文件则下载后比对（发布流水线会生成）
+    let expectedHash = '';
+    const checksumAsset = pickChecksumAsset(info);
+    if (checksumAsset && checksumAsset.browser_download_url) {
+      try {
+        const text = await (await fetch(checksumAsset.browser_download_url, { cache: 'no-store' })).text();
+        const m = /[a-f0-9]{64}/i.exec(text);
+        expectedHash = m ? m[0].toLowerCase() : '';
+      } catch (_) { /* 校验文件读取失败时不阻断下载 */ }
+    }
+
+    setUpdateProgress(0, '开始下载…');
+    const res = await fetch(asset.browser_download_url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('下载失败（HTTP ' + res.status + '）');
+
+    const total = Number(res.headers.get('content-length')) || Number(asset.size) || 0;
+    const chunks = [];
+    let received = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      setUpdateProgress(
+        total ? received / total : 0,
+        total ? fmtBytes(received) + ' / ' + fmtBytes(total) : fmtBytes(received)
+      );
+    }
+    const blob = new Blob(chunks, { type: 'application/zip' });
+
+    // 基础校验：zip 本地文件头固定为 PK\x03\x04
+    const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    if (!isZip) throw new Error('下载内容不是有效的 zip 文件');
+
+    if (expectedHash) {
+      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      const hash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      if (hash !== expectedHash) throw new Error('安装包校验失败（SHA-256 不一致）');
+      setUpdateProgress(1, '校验通过，正在保存…', 'ok');
+    } else {
+      setUpdateProgress(1, '已完成基础校验，正在保存…（该版本未提供 SHA-256）', 'ok');
+    }
+
+    saveZipBlob(blob, asset.name || ('PickScribe-' + version + '.zip'));
+    $('updateGuide').hidden = false;
+    $('updateReleaseLink').href = info.html_url || releasePageUrl(version);
+    setUpdateStatus('v' + version + ' 已下载，请按下方步骤覆盖安装后重载', 'ok');
+  } catch (err) {
+    const msg = String((err && err.message) || err);
+    setUpdateProgress(0, msg, 'err');
+    setUpdateStatus('下载失败：' + msg, 'err');
+  } finally {
+    updateDownloading = false;
+    btn.disabled = false;
+  }
+}
+
+$('updateCheck').addEventListener('click', checkUpdateManually);
+$('updateNotesBtn').addEventListener('click', () => loadUpdateNotes(true));
+$('updateDownload').addEventListener('click', downloadUpdate);
+
+$('updateAutoCheck').addEventListener('change', async (e) => {
+  const enabled = e.target.checked;
+  const cfg = await readUpdateConfig();
+  await chrome.storage.local.set({
+    [UPDATE_CONFIG_KEY]: Object.assign({}, cfg, { autoCheck: enabled })
+  });
+  setStatus(enabled ? '已开启自动检查更新' : '已关闭自动检查更新', 'ok');
+});
+
+$('updateOpenExtensions').addEventListener('click', () => {
+  try {
+    chrome.tabs.create({ url: 'chrome://extensions/' }, () => {
+      if (chrome.runtime.lastError) {
+        setUpdateStatus('无法自动打开，请手动在地址栏访问 chrome://extensions', 'err');
+      }
+    });
+  } catch (_) {
+    setUpdateStatus('无法自动打开，请手动在地址栏访问 chrome://extensions', 'err');
+  }
+});
+
+$('updateReload').addEventListener('click', () => {
+  setUpdateStatus('正在重载扩展…');
+  setTimeout(() => {
+    try { chrome.runtime.reload(); } catch (_) { /* 重载失败时保持页面 */ }
+  }, 200);
+});
+
+// 首次渲染（后台状态可能在 SW 冷启动时稍有延迟，失败会在面板上提示）
+refreshUpdatePanel().catch(() => {});
+
+// ============================ 设置备份（全部设置项） ============================
+
+/** 备份文件名：本地时间，方便区分多次导出 */
+function backupFileName() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return 'pickscribe-settings-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate())
+    + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+}
+
+$('backupExport').addEventListener('click', async () => {
+  try {
+    const data = await buildSettingsBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus('已导出全部设置', 'ok');
+  } catch (e) {
+    setStatus('导出备份失败：' + (e && e.message ? e.message : e), 'err');
+  }
+});
+
+$('backupImport').addEventListener('click', () => $('backupFile').click());
+
+$('backupFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    // 先校验文件再确认，避免用户对着坏文件点「确定」后才发现恢复不了
+    const settings = parseSettingsBackup(await file.text());
+    if (!confirm('恢复将覆盖当前所有设置，确定继续吗？')) return;
+    const n = await applySettingsBackup(settings);
+    setStatus('已恢复 ' + n + ' 项设置，正在刷新界面…', 'ok');
+    setTimeout(() => location.reload(), 600);
+  } catch (err) {
+    setStatus('恢复失败：' + (err && err.message ? err.message : err), 'err');
+  }
+});
+
 // ============================ PICKCAT Plus 联动 ============================
 
 /** 默认开启：读不到设置时按允许处理，与 content.js 的判定保持一致 */
@@ -1778,44 +2335,192 @@ $('apiCopyTest').addEventListener('click', () => copyApiText(API_SELFTEST_COMMAN
 // 打开设置页时自动探测一次；站点标签页可能在另一个窗口，按最近访问排序兜底
 refreshApiStatus();
 
-// ============================ 侧栏导航：滚动时高亮当前分区 ============================
+// ============================ 分区路由：单页模式与「单页路由」开关 ============================
+// 开启时一次只显示一个设置分区，入口收敛到左侧导航；
+// 关闭时恢复旧版布局：所有分区纵向铺开，导航按滚动位置高亮。
 
-(function navSpy() {
+(function sectionRouter() {
+  const cards = Array.from(document.querySelectorAll('.main .card'));
+  if (!cards.length) return;
+
   const links = Array.from(document.querySelectorAll('.nav-item'));
-  const items = links
-    .map((a) => ({ a, sec: document.querySelector(a.getAttribute('href')) }))
-    .filter((it) => it.sec);
-  if (!items.length) return;
+  const DEFAULT_ID = 'sec-overview';
+  const ALIAS = { update: 'sec-update' };   // 兼容旧通知里的 #update
+  const PAGED_KEY = 'pco_settings_paged';
+  const SPY_LINE = 90;                      // 分区标题越过这条线即视为当前分区
+  const pagedToggle = $('settingsPaged');
 
-  const LINE = 90;   // 分区标题越过这条线即视为当前分区（header 高度 + 余量）
+  let pagedOn = true;   // 先按开启渲染，读到存储后再校正
+  let activeId = '';
+  const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let enterTimer = 0;
+  let leaveTimer = 0;
 
-  function setActive(a) {
-    links.forEach((el) => el.classList.toggle('is-active', el === a));
+  function clearCardAnim(card) {
+    card.classList.remove('is-entering', 'is-leaving');
   }
 
-  function update() {
-    let cur = items[0];
-    items.forEach((it) => { if (it.sec.getBoundingClientRect().top <= LINE) cur = it; });
+  function idOf(hash) {
+    const raw = String(hash || '').replace(/^#/, '');
+    const id = ALIAS[raw] || raw;
+    return cards.some((c) => c.id === id) ? id : DEFAULT_ID;
+  }
 
-    // 末尾分区较短时，页面滚到底也越不过 LINE，此时直接高亮最后一项；
-    // 否则「AI 功能 / 关于」永远选不中（会一直停在前一个分区）。
+  function setActiveNav(id) {
+    links.forEach((a) => {
+      const on = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
+  /**
+   * 切换分区。
+   * scroll：切换后回到顶部；hash：同步地址栏（搜索跳转时也复用）；
+   * animate：旧页缩小淡出，新页自下而上滑入。
+   */
+  function show(id, opts) {
+    const options = Object.assign({ scroll: true, hash: true, animate: true }, opts || {});
+    const target = cards.find((c) => c.id === id);
+    if (!target) return;
+
+    const prev = cards.find((c) => c.classList.contains('is-active'));
+    activeId = id;
+
+    if (options.animate && pagedOn && !reduceMotion && prev && prev !== target) {
+      // 旧页脱离文档流缩小淡出，新页留在正常流里从下方滑入，两者同时进行
+      clearTimeout(enterTimer);
+      clearTimeout(leaveTimer);
+      cards.forEach(clearCardAnim);
+      prev.classList.add('is-leaving');
+      prev.classList.remove('is-active');
+      target.classList.add('is-active', 'is-entering');
+      leaveTimer = setTimeout(() => prev.classList.remove('is-leaving'), 240);
+      enterTimer = setTimeout(() => target.classList.remove('is-entering'), 480);
+    } else {
+      cards.forEach((c) => {
+        c.classList.toggle('is-active', c === target);
+        clearCardAnim(c);
+      });
+    }
+
+    setActiveNav(id);
+
+    if (options.hash && location.hash !== '#' + id) {
+      history.pushState(null, '', '#' + id);
+    }
+    // 分区切换时直接回到顶部，避免被 CSS 的 smooth 滚动拖成长动画
+    if (options.scroll) window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  /** 关闭单页后的旧版高亮：按滚动位置判断当前分区 */
+  function updateSpy() {
+    if (pagedOn) return;
+    const items = links
+      .map((a) => ({ a, sec: document.querySelector(a.getAttribute('href')) }))
+      .filter((it) => it.sec);
+    if (!items.length) return;
+
+    let cur = items[0];
+    items.forEach((it) => { if (it.sec.getBoundingClientRect().top <= SPY_LINE) cur = it; });
+
+    // 末尾分区较短时滚到底也越不过判定线，直接高亮最后一项
     const doc = document.documentElement;
     const scrollable = doc.scrollHeight - window.innerHeight > 120;
     const atBottom = window.innerHeight + window.scrollY >= doc.scrollHeight - 2;
     if (scrollable && atBottom) cur = items[items.length - 1];
 
-    setActive(cur.a);
+    setActiveNav(cur.sec.id);
   }
 
-  // 点击即刻切换高亮：已滚到底时再点末尾项不会再触发 scroll 事件
-  links.forEach((a) => a.addEventListener('click', () => setActive(a)));
+  /** 应用「单页路由」开关：开启只显示当前分区，关闭恢复滚动布局 */
+  function applyMode(on) {
+    pagedOn = !!on;
+    if (pagedToggle) pagedToggle.checked = pagedOn;
+    document.documentElement.classList.toggle('is-paged', pagedOn);
+    // 供 theme-init.js 下次打开时同步首屏，避免布局闪一下
+    try { window.localStorage.setItem(PAGED_KEY, pagedOn ? '1' : '0'); } catch (_) { /* 忽略 */ }
 
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
-  update();
+    if (pagedOn) {
+      show(idOf(location.hash), { hash: false });
+      if (location.hash && idOf(location.hash) === 'sec-update') {
+        requestAnimationFrame(() => {
+          const el = $('update');
+          if (el) el.scrollIntoView({ block: 'start' });
+        });
+      }
+      return;
+    }
+
+    // 旧版布局：移除单页状态，让所有分区重新铺开
+    clearTimeout(enterTimer);
+    clearTimeout(leaveTimer);
+    cards.forEach((c) => {
+      c.classList.remove('is-active');
+      clearCardAnim(c);
+    });
+    requestAnimationFrame(() => {
+      const target = location.hash ? document.querySelector(location.hash) : null;
+      if (target) target.scrollIntoView({ block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'instant' });
+      updateSpy();
+    });
+  }
+
+  // 供设置搜索等其它脚本跳转使用；关闭单页时保持普通滚动定位
+  window.pcNavigateSection = (id, opts) => {
+    if (pagedOn) show(id, opts);
+  };
+
+  // 侧栏导航与正文内的 #sec-* 链接：单页模式走路由，关闭时保留原生锚点跳转
+  document.addEventListener('click', (e) => {
+    if (!pagedOn) return;
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const raw = a.getAttribute('href').replace(/^#/, '');
+    const id = ALIAS[raw] || raw;
+    if (!cards.some((c) => c.id === id)) return;
+    e.preventDefault();
+    if (id === activeId) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    show(id, { hash: true });
+  });
+
+  // 浏览器前进 / 后退、直接改 hash
+  const syncFromHash = () => {
+    if (!pagedOn) { updateSpy(); return; }
+    show(idOf(location.hash), { hash: false });
+  };
+  window.addEventListener('popstate', syncFromHash);
+  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('scroll', updateSpy, { passive: true });
+  window.addEventListener('resize', updateSpy);
+
+  // 首次进入：按 hash 打开对应分区，没有 hash 时打开总览
+  show(idOf(location.hash), { hash: false, scroll: false });
+  updateSpy();
+
+  // 读取开关状态（默认开启）
+  try {
+    chrome.storage.local.get(PAGED_KEY).then((raw) => {
+      applyMode(raw && raw[PAGED_KEY] !== false);
+    }).catch(() => applyMode(true));
+  } catch (_) {
+    applyMode(true);
+  }
+
+  if (pagedToggle) {
+    pagedToggle.addEventListener('change', () => {
+      applyMode(pagedToggle.checked);
+      try { chrome.storage.local.set({ [PAGED_KEY]: pagedToggle.checked }); } catch (_) { /* 忽略 */ }
+    });
+  }
 })();
 
-// ============================ 侧栏设置搜索 ============================
+// ============================ 顶栏设置搜索 ============================
 
 (function settingsSearch() {
   const input = $('settingsSearch');
@@ -1862,11 +2567,18 @@ refreshApiStatus();
 
   function jump(entry) {
     closePanel();
-    entry.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    entry.el.classList.remove('search-hit');
-    void entry.el.offsetWidth;  // 强制重排，重复定位时也能重放高亮
-    entry.el.classList.add('search-hit');
-    setTimeout(() => entry.el.classList.remove('search-hit'), 1900);
+    // 结果可能位于未显示的分区：先切到该分区，再定位到设置项
+    const card = entry.el.closest('.card');
+    if (card && card.id && window.pcNavigateSection) {
+      window.pcNavigateSection(card.id, { scroll: false });
+    }
+    requestAnimationFrame(() => {
+      entry.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      entry.el.classList.remove('search-hit');
+      void entry.el.offsetWidth;  // 强制重排，重复定位时也能重放高亮
+      entry.el.classList.add('search-hit');
+      setTimeout(() => entry.el.classList.remove('search-hit'), 1900);
+    });
   }
 
   function clear() {
@@ -1887,24 +2599,24 @@ refreshApiStatus();
 
     if (!results.length) {
       const empty = document.createElement('p');
-      empty.className = 'side-search-empty';
+      empty.className = 'topbar-search-empty';
       empty.textContent = '没有找到相关设置';
       panel.appendChild(empty);
     } else {
       results.forEach((entry) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'side-search-result';
+        btn.className = 'topbar-search-result';
         btn.setAttribute('role', 'option');
 
         const title = document.createElement('span');
-        title.className = 'side-search-result-title';
+        title.className = 'topbar-search-result-title';
         title.textContent = entry.label;
         btn.appendChild(title);
 
         if (entry.meta) {
           const meta = document.createElement('span');
-          meta.className = 'side-search-result-meta';
+          meta.className = 'topbar-search-result-meta';
           meta.textContent = entry.meta;
           btn.appendChild(meta);
         }
@@ -1922,13 +2634,13 @@ refreshApiStatus();
     if (e.key === 'Escape') { e.preventDefault(); clear(); }
     else if (e.key === 'Enter' && results.length) { e.preventDefault(); jump(results[0]); }
     else if (e.key === 'ArrowDown' && results.length) {
-      const first = panel.querySelector('.side-search-result');
+      const first = panel.querySelector('.topbar-search-result');
       if (first) { e.preventDefault(); first.focus(); }
     }
   });
 
   panel.addEventListener('keydown', (e) => {
-    const items = Array.from(panel.querySelectorAll('.side-search-result'));
+    const items = Array.from(panel.querySelectorAll('.topbar-search-result'));
     const i = items.indexOf(document.activeElement);
     if (!items.length) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
@@ -2217,7 +2929,7 @@ async function renderOverview() {
   $('ovOpenSite').addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://pickcat.dao3.fun/' });
   });
-  $('ovTest').addEventListener('click', () => $('testBtn').click());
+  $('ovTest').addEventListener('click', () => testConnection($('ovTest')));
   $('ovReplayGuide').addEventListener('click', () => $('replayGuide').click());
   $('ovClearCache').addEventListener('click', () => $('clearCache').click());
   $('ovClearUsage').addEventListener('click', () => $('clearUsage').click());

@@ -197,15 +197,15 @@ header.pcn-header[data-pcn-search-mode="icon"] .pcn-search:not(.is-expanded) .pc
 
 /* 全站默认值：首页 Hero、搜索页大搜索框等页外组件也会读取这些变量 */
 :root {
-  --pcn-glass-alpha: 0.42;
-  --pcn-glass-blur: 10px;
+  --pcn-glass-alpha: 0.35;
+  --pcn-glass-blur: 5px;
   --pcn-glass-bg: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
   --pcn-glass-bg-hover: rgba(255, 255, 255, calc(var(--pcn-glass-alpha, 0.42) + 0.16));
   --pcn-glass-border: rgba(15, 20, 30, 0.08);
   --pcn-glass-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
                       0 1px 0 rgba(255, 255, 255, 0.7) inset;
   --pcn-glass-fg: var(--ui-text, #1c1c1e);
-  --pcn-shade-opacity: 0.1;
+  --pcn-shade-opacity: 0.06;
   --pcn-shade-fade: 46%;
   --pcn-shade-color: 0, 0, 0;
   --pcn-shade-strength: 1;
@@ -225,8 +225,8 @@ html.dark {
 
 /* 顶栏底条：恢复一条白色渐变蒙层，顶部最实、向下渐隐到透明 */
 header.pcn-header {
-  --pcn-glass-alpha: 0.42;
-  --pcn-glass-blur: 10px;
+  --pcn-glass-alpha: 0.35;
+  --pcn-glass-blur: 5px;
   --pcn-glass-bg: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
   --pcn-glass-bg-hover: rgba(255, 255, 255, calc(var(--pcn-glass-alpha, 0.42) + 0.16));
   --pcn-glass-border: rgba(15, 20, 30, 0.08);

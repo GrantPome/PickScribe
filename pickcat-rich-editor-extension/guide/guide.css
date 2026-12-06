@@ -522,6 +522,39 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   color: var(--pcg-muted);
 }
 
+/* 首屏的「从备份恢复」：细体文字按钮，跟在说明下方，不抢标题与主按钮 */
+.pcg-welcome-restore {
+  margin-top: var(--pcg-s4);
+}
+
+.pcg-restore {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pcg-muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--pcg-muted) 45%, transparent);
+  transition: color calc(0.2s * var(--pcg-dur)),
+              text-decoration-color calc(0.2s * var(--pcg-dur));
+}
+
+.pcg-restore:hover {
+  color: var(--pcg-primary);
+  text-decoration-color: currentColor;
+}
+
+.pcg-restore:focus-visible {
+  outline: 2px solid var(--pcg-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 /* 首屏的「重播动画」：只留图标，方形按钮排在「下一步」左侧。
    双类名是为了压过上面 .pcg-ghost 的胶囊内边距 */
 .pcg-ghost.pcg-replay {

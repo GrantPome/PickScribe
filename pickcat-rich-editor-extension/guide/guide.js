@@ -233,6 +233,41 @@
   /** 键 pcr_hero_home：首页首屏大搜索，默认开启（与设置页、hero/content.js 共用） */
   const HERO_KEY = 'pcr_hero_home';
 
+  /**
+   * 可恢复的设置键：与 shared/backup.js 的 BACKUP_KEYS 保持同步。
+   * 引导脚本为经典脚本，无法 import，恢复时用它过滤备份文件里的键。
+   */
+  const RESTORE_TYPE = 'pickscribe-settings';
+  const RESTORE_VERSION = 1;
+  const RESTORE_KEYS = [
+    'pcai_config',
+    'pco_config',
+    'pcr_feed_layout',
+    'pcw_board',
+    'pcs_settings',
+    'pco_notify',
+    'pco_update_config',
+    'pco_theme',
+    'pco_settings_simple',
+    'pcr_harmony_font',
+    'pcr_font_mode',
+    'pcr_custom_font',
+    'pcr_image_zoom',
+    'pcr_hero_home',
+    'pcr_hero_brand',
+    'pcr_topbar_item_modes',
+    'pcr_topbar_layout',
+    'pcr_topbar_glass',
+    'pcr_topbar_shade',
+    'pcr_topbar_bottombar',
+    'pcr_plus_link',
+    'pcr_badge_menu',
+    'pcr_badge_swing_sound',
+    'pcr_api_perms',
+    'pcr_toolbar_style',
+    'pcr_creation_links'
+  ];
+
   /** 服务商预设：只用于引导里的下拉与默认地址，真实配置仍写回 pcai_config */
   const AI_PROVIDERS = [
     { id: 'deepseek', name: 'DeepSeek 深度求索', baseUrl: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
@@ -521,6 +556,31 @@
     });
   }
 
+  /**
+   * 解析设置备份文件（与 shared/backup.js 的格式一致），
+   * 只取出认识的设置键；格式不对时抛出可直接展示的中文错误。
+   */
+  function parseRestoreSettings(text) {
+    let data;
+    try {
+      data = JSON.parse(String(text || ''));
+    } catch (e) {
+      throw new Error('备份文件不是有效的 JSON');
+    }
+    if (!data || data.type !== RESTORE_TYPE || !data.settings || typeof data.settings !== 'object') {
+      throw new Error('不是 PickScribe 设置备份文件');
+    }
+    if (Number(data.version) > RESTORE_VERSION) {
+      throw new Error('备份来自更高版本的插件，请先升级后再恢复');
+    }
+    const out = {};
+    RESTORE_KEYS.forEach((key) => {
+      if (Object.prototype.hasOwnProperty.call(data.settings, key)) out[key] = data.settings[key];
+    });
+    if (!Object.keys(out).length) throw new Error('备份里没有可恢复的设置项');
+    return out;
+  }
+
   function isFeedPage() {
     const path = (location.pathname || '/').replace(/\/+$/, '') || '/';
     return FEED_PATH.test(path);
@@ -707,6 +767,11 @@
             '<div class="pcg-screen-main">' +
               '<h2 class="pcg-welcome-title">' + screen.title + '</h2>' +
               '<p class="pcg-welcome-sub">' + screen.sub + '</p>' +
+              // 首屏专属：新设备或重装后可直接从备份文件带回全部设置
+              '<div class="pcg-welcome-restore">' +
+                '<button type="button" class="pcg-restore" data-role="restore">已有设置备份？从备份恢复</button>' +
+                '<input type="file" data-role="restore-file" accept=".json,application/json" hidden />' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</section>';
@@ -1684,6 +1749,25 @@
       replayBtn.addEventListener('click', () => {
         replayBtn.blur();
         replayWelcomeIntro(modal);
+      });
+    }
+    // 首屏的「从备份恢复」：选文件后整值覆盖设置，并回填引导里的快捷配置
+    const restoreBtn = modal.querySelector('[data-role="restore"]');
+    const restoreFile = modal.querySelector('[data-role="restore-file"]');
+    if (restoreBtn && restoreFile) {
+      restoreBtn.addEventListener('click', () => restoreFile.click());
+      restoreFile.addEventListener('change', async () => {
+        const file = restoreFile.files && restoreFile.files[0];
+        restoreFile.value = '';
+        if (!file) return;
+        try {
+          const settings = parseRestoreSettings(await file.text());
+          await storageSet(settings);
+          await bindWelcomeConfig(modal);
+          showGateToast('设置已恢复，可继续下一步');
+        } catch (err) {
+          showGateToast(err && err.message ? err.message : '恢复失败：文件格式不正确');
+        }
       });
     }
 

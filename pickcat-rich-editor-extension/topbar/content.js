@@ -34,12 +34,12 @@
 
   /** 组件毛玻璃：opacity 为背景不透明度（%），blur 为背景模糊半径（px） */
   const GLASS_KEY = 'pcr_topbar_glass';
-  const DEFAULT_GLASS = { opacity: 42, blur: 10 };
+  const DEFAULT_GLASS = { opacity: 35, blur: 5 };
   const GLASS_LIMITS = { opacity: [0, 100], blur: [0, 40] };
 
   /** 组件上缘内阴影：opacity 为最深不透明度百分比，blur 为渐变结束位置（占组件高度百分比） */
   const SHADE_KEY = 'pcr_topbar_shade';
-  const DEFAULT_SHADE = { opacity: 10, blur: 46 };
+  const DEFAULT_SHADE = { opacity: 6, blur: 46 };
   const SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 
   /** 帖子详情页底部操作栏：顶栏同款毛玻璃分组，默认开启 */

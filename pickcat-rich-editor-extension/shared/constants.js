@@ -242,3 +242,28 @@ export const GUIDE_KEYS = {
 
 /** 缓存上限（条），超出按最早写入淘汰 */
 export const CACHE_LIMIT = 60;
+
+// ============================ 8. 自动更新（版本检测） ============================
+// 版本号唯一来源：社区固定帖子的正文（只写版本号，例如 v4.4.0）。
+// 该接口公开可读，且两个站点域名已在 manifest host_permissions 中，检测无需额外授权。
+// 更新日志与安装包仍由 GitHub Releases 提供，这里只负责「发现新版本」。
+
+export const UPDATE_TOPIC_ID = '01a24909-5150-7632-8cec-bdb4672129f5';
+
+/** 主站优先，失败自动回退旧域名（两个站点共享同一帖子） */
+export const UPDATE_HOSTS = [
+  'https://pickcat.dao3.fun',
+  'https://cdsq.dao3.fun'
+];
+
+/** 帖子标题必须包含该字符串，防止帖子被替换成无关内容后误判版本 */
+export const UPDATE_TITLE_HINT = 'PickScribe';
+
+export const UPDATE_STATE_KEY = 'pco_update_state';
+export const UPDATE_CONFIG_KEY = 'pco_update_config';
+export const UPDATE_ALARM = 'pco-update-check';
+
+export const UPDATE_DEFAULTS = {
+  autoCheck: true,
+  intervalHours: 6
+};

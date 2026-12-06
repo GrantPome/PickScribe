@@ -1,0 +1,71 @@
+name: Release
+
+# 推送 v* 标签即发布；也可在 Actions 里手动指定版本号（需与 manifest.json 一致）
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（与 manifest.json 一致，例如 4.4.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 解析发布标签
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "value=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 校验版本并生成发行说明
+        id: meta
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
+        run: node scripts/release-meta.mjs
+
+      - name: 打包扩展
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p dist
+          # 进入扩展目录后打包，保证 zip 顶层直接是 manifest.json，解压即可覆盖原目录
+          (cd pickcat-rich-editor-extension && zip -r "../dist/pickcat-rich-editor-extension-${VERSION}.zip" $(ls -A))
+          (cd dist && sha256sum "pickcat-rich-editor-extension-${VERSION}.zip" > sha256.txt && cat sha256.txt)
+          unzip -l "dist/pickcat-rich-editor-extension-${VERSION}.zip" | head -n 15
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.value }}
+          name: v${{ steps.meta.outputs.version }}
+          body_path: dist/release-notes.md
+          files: |
+            dist/pickcat-rich-editor-extension-${{ steps.meta.outputs.version }}.zip
+            dist/sha256.txt
+          fail_on_unmatched_files: true
+
+      - name: 发布后提醒
+        run: |
+          echo "::notice::Release 已创建。请把社区版本检测帖正文改为 v${{ steps.meta.outputs.version }}，客户端才会收到更新提示。"
