@@ -21,7 +21,6 @@
         <button id="settingsSearchClear" class="topbar-search-clear" type="button" aria-label="清空搜索" hidden>&times;</button>
         <div class="topbar-search-results" id="settingsSearchResults" role="listbox" aria-label="设置搜索结果" hidden></div>
       </div>
-      <span id="status" class="status" role="status" aria-live="polite"></span>
       <div class="theme">
         <button type="button" class="theme-btn" id="themeBtn" title="选择主题" aria-label="选择主题"
                 aria-haspopup="menu" aria-expanded="false">
@@ -100,6 +99,7 @@
         </nav>
       </div>
       <p class="side-foot">配置与密钥只保存在本机，不会上传。</p>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
     </aside>
 
     <main class="main">
@@ -488,13 +488,6 @@
           </label>
         </div>
 
-        <div class="divider"></div>
-
-        <h3 class="sub-head">新手引导</h3>
-        <div class="row">
-          <p class="note">会清空全部引导记录，已打开的标签页会重新弹卡。</p>
-          <button id="replayGuide" class="btn danger" type="button">重新开始新手引导</button>
-        </div>
       </section>
 
       <!-- 右侧小组件 -->
@@ -968,6 +961,20 @@
             </div>
           </div>
           <input type="file" id="backupFile" accept=".json,application/json" hidden />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="update-panel">
+          <div class="update-top">
+            <div class="update-title-wrap">
+              <p class="update-title">新手引导</p>
+              <p class="note">会清空全部引导记录，已打开的标签页会重新弹卡。</p>
+            </div>
+            <div class="update-actions">
+              <button id="replayGuide" class="btn danger" type="button">重新开始新手引导</button>
+            </div>
+          </div>
         </div>
       </section>
 

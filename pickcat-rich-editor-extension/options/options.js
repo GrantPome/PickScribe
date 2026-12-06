@@ -2951,3 +2951,102 @@ async function renderOverview() {
     ovTimer = setTimeout(() => renderOverview().catch(() => {}), 80);
   });
 })();
+
+/* 设置页玻璃组件高光跟随指针：把指针相对组件的百分比位置写入 --glass-glow-x / y */
+(() => {
+  const GLASS_SELECTOR = [
+    '.theme-btn',
+    '.topbar-search input.topbar-search-input',
+    '.topbar-preview .tbp-forum',
+    '.topbar-preview .tbp-works',
+    '.topbar-preview .tbp-search.is-icon',
+    '.topbar-preview .tbp-search.is-text',
+    '.topbar-preview .tbp-search-box',
+    '.topbar-preview .tbp-create'
+  ].join(',');
+
+  const SPREAD_MS = 300; // 与 CSS 中 --glass-spread 的过渡时长保持一致
+  let raf = 0;
+  let pending = null;
+  let pressedEl = null;
+  let pressAt = 0;
+  let reformTimer = 0;
+
+  function flush() {
+    raf = 0;
+    const p = pending;
+    pending = null;
+    if (!p || !p.el.isConnected) return;
+    p.el.style.setProperty('--glass-glow-x', p.x.toFixed(2) + '%');
+    p.el.style.setProperty('--glass-glow-y', p.y.toFixed(2) + '%');
+  }
+
+  function track(e) {
+    const el = e.target instanceof Element ? e.target.closest(GLASS_SELECTOR) : null;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pending = {
+      el,
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100
+    };
+    if (!raf) raf = requestAnimationFrame(flush);
+  }
+
+  /* 按下后锁住扩散终点：松手时过渡不回滚，光影继续向外扩散到结束 */
+  function lockDiffuse(el) {
+    el.style.setProperty('--glass-glow', '0');
+    el.style.setProperty('--glass-spread', '170%');
+  }
+
+  function clearLock(el) {
+    el.style.removeProperty('--glass-glow');
+    el.style.removeProperty('--glass-spread');
+  }
+
+  /* 扩散走完后：先关过渡把范围瞬间收回指针中心（此时高光为 0，看不见），
+     再恢复过渡，让高光从中心重新放大回未点击状态 */
+  function reform(el) {
+    reformTimer = 0;
+    if (!el.isConnected || !el.matches(':hover')) {
+      if (el.isConnected) clearLock(el);
+      return;
+    }
+    const prevTransition = el.style.transition;
+    el.style.transition = 'none';
+    el.style.setProperty('--glass-glow', '0');
+    el.style.setProperty('--glass-spread', '5%');
+    void el.offsetWidth; // 让归位在无过渡状态下立即生效
+    el.style.transition = prevTransition;
+    el.style.removeProperty('--glass-glow');
+    el.style.removeProperty('--glass-spread');
+  }
+
+  function onDown(e) {
+    const el = e.target instanceof Element ? e.target.closest(GLASS_SELECTOR) : null;
+    if (!el) return;
+    clearTimeout(reformTimer);
+    reformTimer = 0;
+    if (pressedEl && pressedEl !== el) clearLock(pressedEl);
+    pressedEl = el;
+    pressAt = performance.now();
+    lockDiffuse(el);
+  }
+
+  function onUp() {
+    const el = pressedEl;
+    pressedEl = null;
+    if (!el) return;
+    const remain = Math.max(0, SPREAD_MS - (performance.now() - pressAt));
+    lockDiffuse(el);
+    clearTimeout(reformTimer);
+    reformTimer = setTimeout(() => reform(el), remain + 20);
+  }
+
+  document.addEventListener('pointerover', track, { passive: true, capture: true });
+  document.addEventListener('pointermove', track, { passive: true, capture: true });
+  document.addEventListener('pointerdown', onDown, { passive: true, capture: true });
+  document.addEventListener('pointerup', onUp, { passive: true, capture: true });
+  document.addEventListener('pointercancel', onUp, { passive: true, capture: true });
+})();

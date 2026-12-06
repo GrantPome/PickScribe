@@ -12,6 +12,24 @@
  *   4. 动效沿用站内节奏：460ms、cubic-bezier(.22,1,.36,1)。
  */
 
+/* 玻璃上缘内阴影的强度倍率：悬浮 / 按下时渐隐，渐变靠它逐帧重算 */
+@property --glass-shade {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+/* 悬浮高光：--glass-glow 控制亮度，--glass-spread 控制扩散范围（按下时扩散并消失） */
+@property --glass-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --glass-spread {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 55%;
+}
+
 /* ============================ 1. 令牌 ============================ */
 
 html.pcs-search {
@@ -228,15 +246,24 @@ html[data-theme="dark"] .pcs-logo-light {
   border: 1px solid rgba(15, 20, 30, 0.08);
   border-radius: 999px;
   background-color: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
-  background-image: linear-gradient(180deg,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+      rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
+      rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+      rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
+    linear-gradient(180deg,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
     rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%));
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25);
   backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.25);
   box-shadow: 0 12px 34px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.06),
               0 1px 0 rgba(255, 255, 255, 0.7) inset;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease,
+              --glass-shade 0.22s ease,
+              --glass-glow 0.22s ease,
+              --glass-spread 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
 }
 
 html.dark .pcs-form {
@@ -246,8 +273,11 @@ html.dark .pcs-form {
               0 1px 0 rgba(255, 255, 255, 0.05) inset;
 }
 
+/* 悬浮：亮起柔光高光，不做压扁 */
 .pcs-form:hover {
   border-color: rgba(15, 20, 30, 0.16);
+  --glass-glow: 1;
+  --glass-spread: 55%;
 }
 
 html.dark .pcs-form:hover {
@@ -258,6 +288,15 @@ html.dark .pcs-form:hover {
   border-color: var(--pcs-primary);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--pcs-primary) 14%, transparent),
               0 12px 34px rgba(15, 20, 30, 0.1);
+}
+
+/* 按下：高光向外扩散并淡出，阴影渐隐并压扁 */
+.pcs-form:has(:active) {
+  --glass-shade: 0;
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none !important;
+  transform: scale(.975);
 }
 
 .pcs-input {
@@ -738,7 +777,11 @@ form.pcs-searchtab-orig {
   padding: 0 6px 0 18px;
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
   border-radius: 999px;
-  background: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
+    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(255, 255, 255, 0) var(--glass-spread, 55%));
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
@@ -750,12 +793,17 @@ form.pcs-searchtab-orig {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transform-origin: center;
+  transition: color 0.16s ease, background-color 0.22s ease, border-color 0.16s ease, box-shadow 0.22s ease,
+              --glass-shade 0.22s ease,
+              --glass-glow 0.22s ease,
+              --glass-spread 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.dark .pcs-searchtab {
   border-color: var(--pcn-glass-border, rgba(255, 255, 255, 0.12));
-  background: var(--pcn-glass-bg, rgba(34, 34, 38, 0.38));
+  background-color: var(--pcn-glass-bg, rgba(34, 34, 38, 0.38));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(0, 0, 0, 0.5));
 }
 
@@ -791,13 +839,26 @@ html.dark .pcs-searchtab-text {
 
 .pcs-searchtab:hover {
   border-color: rgba(15, 20, 30, 0.16);
-  background: var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.58));
-  box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
+  background-color: var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.58));
+  /* 悬浮只给高光，不做压扁 */
+  --glass-glow: 1;
+  --glass-spread: 55%;
 }
 
 html.dark .pcs-searchtab:hover {
   border-color: rgba(255, 255, 255, 0.2);
-  background: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
+  background-color: var(--pcn-glass-bg-hover, rgba(48, 48, 54, 0.48));
+  --glass-glow: 1;
+  --glass-spread: 55%;
+}
+
+/* 按下：高光向外扩散并淡出，阴影渐隐并压扁 */
+.pcs-searchtab:active {
+  --glass-shade: 0;
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none !important;
+  transform: scale(.96);
 }
 
 .pcs-searchtab:focus-visible {

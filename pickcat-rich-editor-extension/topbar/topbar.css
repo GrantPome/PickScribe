@@ -11,6 +11,25 @@
  *   header[data-pcn-forum-mode] / works / search / create，取值 both / text / icon。
  */
 
+/* 玻璃上缘内阴影的强度倍率：悬浮 / 按下时从 1 缓慢过渡到 0，
+   让内阴影渐隐而不是瞬间消失（渐变本身不可过渡，靠它逐帧重算） */
+@property --glass-shade {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+/* 悬浮高光：--glass-glow 控制亮度，--glass-spread 控制扩散范围（按下时扩散并消失） */
+@property --glass-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --glass-spread {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 55%;
+}
+
 /* ============================ 1. 位置容器 ============================ */
 
 /* 右侧操作组不再生成盒子，其子项直接参与顶栏排布 */
@@ -362,9 +381,13 @@ header.pcn-header .pcn-search-toggle,
 header.pcn-header .pcn-right :where(a, button, [role="button"]),
 header.pcn-header .pcn-create,
 header.pcn-header .pcs-searchtab {
-  background-image: linear-gradient(180deg,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
+    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
+    linear-gradient(180deg,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
     rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%)) !important;
 }
 
@@ -464,7 +487,10 @@ html body [data-slot="list"].bg-input {
   border: 1px solid rgba(15, 20, 30, 0.08) !important;
   border-radius: 999px !important;
   background-color: rgba(255, 255, 255, 0.42) !important;
-  background-image: none !important;
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
+    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(255, 255, 255, 0) var(--glass-spread, 55%)) !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
@@ -542,9 +568,13 @@ html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
   border-radius: 999px;
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
-  background-image: linear-gradient(180deg,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1))) 0%,
-    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
+    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
+    linear-gradient(180deg,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
+    rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * 0.55 * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) calc(var(--pcn-shade-fade, 46%) * 0.48),
     rgba(var(--pcn-shade-color, 0, 0, 0), 0) var(--pcn-shade-fade, 46%));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -626,5 +656,61 @@ html.dark.pcn-post-bottombar [class*="sticky"][class*="bottom-0"][class*="z-30"]
     rgba(14, 14, 16, 0.64),
     rgba(14, 14, 16, 0.3) 62%,
     rgba(14, 14, 16, 0)) !important;
+}
+
+/* ============================ 7. 玻璃组件悬浮 / 按压统一反馈 ============================ */
+
+/* 悬浮只给高光；按下时高光向外扩散并淡出，同时阴影渐隐、整体收缩 */
+header.pcn-header .pcn-slot > .pcn-forum,
+header.pcn-header .pcn-slot > .pcn-works,
+header.pcn-header .pcn-search,
+header.pcn-header .pcn-search-toggle,
+header.pcn-header .pcn-right :where(a, button, [role="button"]),
+header.pcn-header .pcn-create,
+header.pcn-header .pcs-searchtab,
+header.pcn-header .pcn-nav,
+header[role="banner"] form[role="search"],
+html body [data-slot="list"].bg-input,
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  transform-origin: center;
+  transition: background-color .22s ease, color .16s ease, box-shadow .22s ease,
+              --glass-shade .22s ease,
+              --glass-glow .22s ease,
+              --glass-spread .3s cubic-bezier(.22, 1, .36, 1),
+              transform .12s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* 悬浮：亮起一层柔光高光，不做压扁 */
+html header.pcn-header .pcn-slot > .pcn-forum:hover,
+html header.pcn-header .pcn-slot > .pcn-works:hover,
+header.pcn-header .pcn-search:hover,
+header.pcn-header .pcn-search-toggle:hover,
+header.pcn-header .pcn-right :where(a, button, [role="button"]):hover,
+header.pcn-header .pcn-create:hover,
+header.pcn-header .pcs-searchtab:hover,
+header.pcn-header .pcn-nav:hover,
+header[role="banner"] form[role="search"]:hover,
+html body [data-slot="list"].bg-input:hover,
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child:hover {
+  --glass-glow: 1;
+  --glass-spread: 55%;
+}
+
+html header.pcn-header .pcn-slot > .pcn-forum:active,
+html header.pcn-header .pcn-slot > .pcn-works:active,
+header.pcn-header .pcn-search-toggle:active,
+header.pcn-header .pcn-right :where(a, button, [role="button"]):active,
+header.pcn-header .pcn-create:active,
+header.pcn-header .pcs-searchtab:active,
+header.pcn-header .pcn-search:has(input:active),
+header[role="banner"] form[role="search"]:has(input:active),
+header.pcn-header .pcn-nav:has(> a:active),
+html body [data-slot="list"].bg-input:has([data-slot="trigger"]:active),
+html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child:has(:active) {
+  --glass-shade: 0;
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none !important;
+  transform: scale(.96);
 }
 

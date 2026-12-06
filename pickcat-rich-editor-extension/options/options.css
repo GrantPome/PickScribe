@@ -18,6 +18,25 @@
 /* 鸿蒙字体：与站点及其它扩展界面统一，字体文件随扩展分发（见 shared/fonts.css） */
 @import url("../shared/fonts.css");
 
+/* 玻璃上缘内阴影的强度倍率：按下 / 悬浮时从 1 缓慢过渡到 0，
+   让内阴影是“渐隐”而不是瞬间消失（背景渐变本身不可过渡，靠它逐帧重算） */
+@property --glass-shade {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+/* 悬浮高光：--glass-glow 控制亮度，--glass-spread 控制扩散范围（按下时扩散并消失） */
+@property --glass-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --glass-spread {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 55%;
+}
+
  
 
 :root {
@@ -58,6 +77,7 @@
   --pcn-glass-blur: 5px;
   --pcn-glass-border: rgba(15, 20, 30, .08);
   --tb-glass-base: 255, 255, 255;
+  --tb-glass-shadow: 0 12px 34px rgba(15, 20, 30, .14), 0 2px 6px rgba(15, 20, 30, .06);
   --pcn-shade-color: 0, 0, 0;
   --pcn-shade-opacity: .06;
   --pcn-shade-fade: 46%;
@@ -82,6 +102,7 @@
 
   --pcn-glass-border: rgba(255, 255, 255, .12);
   --tb-glass-base: 34, 34, 38;
+  --tb-glass-shadow: 0 12px 34px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
   --pcn-shade-color: 255, 255, 255;
 
   --ui-primary: color-mix(in oklab, #fa322d 80%, #fff);
@@ -181,24 +202,48 @@ body {
   border-radius: 50%;
   /* 与搜索框同一套毛玻璃变量：半透明底 + 背景模糊 + 上缘内阴影 */
   background-color: rgba(var(--tb-glass-base), var(--pcn-glass-alpha));
-  background-image: var(--tb-shade);
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+      rgba(255, 255, 255, calc(.15 * var(--glass-glow, 0))) 0%,
+      rgba(255, 255, 255, calc(.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
+      rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
+    linear-gradient(180deg,
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * var(--glass-shade, 1))) 0%,
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .55 * var(--glass-shade, 1))) calc(var(--pcn-shade-fade) * .48),
+      rgba(var(--pcn-shade-color), 0) var(--pcn-shade-fade));
   color: var(--ui-text-muted);
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
   backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
   box-shadow: inset 0 1px 2px rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .7)),
-              0 1px 2px rgba(15, 20, 30, .05);
+              var(--tb-glass-shadow);
   cursor: pointer;
-  transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s;
+  transform-origin: center;
+  transition: background-color .22s, color .22s, border-color .22s, box-shadow .22s,
+              --glass-shade .22s ease,
+              --glass-glow .22s ease,
+              --glass-spread .3s cubic-bezier(.22, 1, .36, 1),
+              transform .12s cubic-bezier(.22, 1, .36, 1);
 }
 .theme-btn:hover {
   border-color: var(--ui-border-accented);
   background-color: rgba(var(--tb-glass-base), calc(var(--pcn-glass-alpha) + .16));
   color: var(--ui-text);
+  /* 悬浮只给高光，不做压扁 */
+  --glass-glow: 1;
+  --glass-spread: 55%;
 }
 :root[data-theme="dark"] .theme-btn:hover {
   background-color: rgba(var(--tb-glass-base), calc(var(--pcn-glass-alpha) + .10));
 }
-.theme-btn:active { background-color: rgba(var(--tb-glass-base), calc(var(--pcn-glass-alpha) + .08)); }
+/* 按下：内外阴影一起撤掉并轻微缩小，玻璃像被压扁贴在底色上 */
+.theme-btn:active {
+  background-color: rgba(var(--tb-glass-base), calc(var(--pcn-glass-alpha) + .08));
+  --glass-shade: 0;
+  /* 按下：高光向外扩散并淡出，同时压扁 */
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none;
+  transform: scale(.94);
+}
 .theme-btn:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
@@ -295,6 +340,8 @@ body {
   min-width: 0;
   margin-left: auto;
   margin-right: auto;
+  transform-origin: center;
+  transition: transform .12s cubic-bezier(.22, 1, .36, 1);
 }
 
 /* 玻璃胶囊：底色 / 模糊 / 内阴影全部取自「站点外观 → 顶栏组件」的变量 */
@@ -305,26 +352,43 @@ body {
   border-radius: 999px;
   background-color: rgba(var(--tb-glass-base), var(--pcn-glass-alpha));
   background-image:
-    var(--tb-shade),
+    radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+      rgba(255, 255, 255, calc(.15 * var(--glass-glow, 0))) 0%,
+      rgba(255, 255, 255, calc(.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
+      rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
-      rgba(255, 255, 255, .5),
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * var(--glass-shade, 1))) 0%,
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .55 * var(--glass-shade, 1))) calc(var(--pcn-shade-fade) * .48),
+      rgba(var(--pcn-shade-color), 0) var(--pcn-shade-fade)),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, calc(.5 * var(--glass-shade, 1))),
       rgba(255, 255, 255, 0) 54%);
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
   backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
   box-shadow: inset 0 1px 2px rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .7)),
-              0 1px 2px rgba(15, 20, 30, .05),
+              var(--tb-glass-shadow),
               0 1px 0 rgba(255, 255, 255, .65) inset;
-  transition: border-color .15s, background-color .15s, box-shadow .15s;
+  transition: border-color .22s, background-color .22s, box-shadow .22s,
+              --glass-shade .22s ease,
+              --glass-glow .22s ease,
+              --glass-spread .3s cubic-bezier(.22, 1, .36, 1);
 }
 
 :root[data-theme="dark"] .topbar-search input.topbar-search-input[type="search"] {
   background-image:
-    var(--tb-shade),
+    radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+      rgba(255, 255, 255, calc(.12 * var(--glass-glow, 0))) 0%,
+      rgba(255, 255, 255, calc(.04 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
+      rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
-      rgba(255, 255, 255, .06),
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * var(--glass-shade, 1))) 0%,
+      rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .55 * var(--glass-shade, 1))) calc(var(--pcn-shade-fade) * .48),
+      rgba(var(--pcn-shade-color), 0) var(--pcn-shade-fade)),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, calc(.06 * var(--glass-shade, 1))),
       rgba(255, 255, 255, 0) 54%);
   box-shadow: inset 0 1px 2px rgba(var(--pcn-shade-color), calc(var(--pcn-shade-opacity) * .7)),
-              0 1px 2px rgba(0, 0, 0, .35),
+              var(--tb-glass-shadow),
               0 1px 0 rgba(255, 255, 255, .05) inset;
 }
 
@@ -332,6 +396,9 @@ body {
 .topbar-search input.topbar-search-input[type="search"]:hover {
   border-color: var(--ui-border-accented);
   background-color: rgba(var(--tb-glass-base), calc(var(--pcn-glass-alpha) + .16));
+  /* 悬浮只给高光，不做压扁 */
+  --glass-glow: 1;
+  --glass-spread: 55%;
 }
 
 .topbar-search input.topbar-search-input[type="search"]:focus {
@@ -350,6 +417,16 @@ body {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ui-primary) 24%, transparent),
               0 1px 0 rgba(255, 255, 255, .05) inset;
 }
+
+/* 按下：内外阴影继续渐隐到 0 并压扁，悬浮高光向外扩散后消失 */
+.topbar-search:has(input.topbar-search-input:active) input.topbar-search-input[type="search"] {
+  --glass-shade: 0;
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none !important;
+}
+/* 连同放大镜与清空按钮一起收缩，避免按压时图标与胶囊错位 */
+.topbar-search:has(input.topbar-search-input:active) { transform: scale(.97); }
 
 .topbar-search-input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
@@ -380,8 +457,10 @@ body {
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
+  transition: transform .12s cubic-bezier(.22, 1, .36, 1), color .15s;
 }
 .topbar-search-clear:hover { color: var(--ui-text); }
+.topbar-search-clear:active { transform: scale(.9); }
 .topbar-search-clear[hidden],
 .topbar-search-results[hidden] { display: none; }
 
@@ -403,13 +482,9 @@ body {
   background-image: var(--tb-shade);
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
   backdrop-filter: blur(var(--pcn-glass-blur)) saturate(1.2);
-  box-shadow: 0 12px 32px rgba(15, 20, 30, .14);
+  box-shadow: var(--tb-glass-shadow);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-:root[data-theme="dark"] .topbar-search-results {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
 }
 
 .topbar-search-result {
@@ -477,6 +552,18 @@ body {
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* 状态提示位于侧栏底部，跟随侧栏宽度自然换行 */
+.side .status {
+  display: block;
+  max-width: none;
+  margin: 8px 16px 0;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.5;
+}
+.side .status:empty { display: none; }
 
 /* —— 右侧内容 —— */
 
@@ -1138,10 +1225,14 @@ code {
 .tbp-create,
 .tbp-create.is-text,
 .tbp-create.is-icon {
-  background-image: linear-gradient(180deg,
-    rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * var(--tbp-shade-strength, 1))) 0%,
-    rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * 0.55 * var(--tbp-shade-strength, 1))) calc(var(--tbp-shade-fade, 46%) * 0.48),
-    rgba(var(--tbp-shade-color, 0, 0, 0), 0) var(--tbp-shade-fade, 46%));
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+      rgba(255, 255, 255, calc(.15 * var(--glass-glow, 0))) 0%,
+      rgba(255, 255, 255, calc(.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
+      rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
+    linear-gradient(180deg,
+      rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * var(--tbp-shade-strength, 1) * var(--glass-shade, 1))) 0%,
+      rgba(var(--tbp-shade-color, 0, 0, 0), calc(var(--tbp-shade-opacity, 0.1) * 0.55 * var(--tbp-shade-strength, 1) * var(--glass-shade, 1))) calc(var(--tbp-shade-fade, 46%) * 0.48),
+      rgba(var(--tbp-shade-color, 0, 0, 0), 0) var(--tbp-shade-fade, 46%));
 }
 
 /* 预览组件的玻璃底色与背景模糊跟随设置变化 */
@@ -1156,6 +1247,44 @@ code {
   color: var(--ui-text);
   -webkit-backdrop-filter: blur(var(--tbp-glass-blur, 10px)) saturate(1.2);
   backdrop-filter: blur(var(--tbp-glass-blur, 10px)) saturate(1.2);
+}
+
+/* 预览组件同样响应悬浮 / 按压：内外阴影渐隐并轻微收缩，方便直接试手感 */
+.topbar-preview .tbp-forum,
+.topbar-preview .tbp-works,
+.topbar-preview .tbp-search.is-icon,
+.topbar-preview .tbp-search.is-text,
+.topbar-preview .tbp-search-box,
+.topbar-preview .tbp-create {
+  transform-origin: center;
+  transition: background-color .22s, box-shadow .22s,
+              --glass-shade .22s ease,
+              --glass-glow .22s ease,
+              --glass-spread .3s cubic-bezier(.22, 1, .36, 1),
+              transform .12s cubic-bezier(.22, 1, .36, 1);
+}
+.topbar-preview .tbp-forum:hover,
+.topbar-preview .tbp-works:hover,
+.topbar-preview .tbp-search.is-icon:hover,
+.topbar-preview .tbp-search.is-text:hover,
+.topbar-preview .tbp-search-box:hover,
+.topbar-preview .tbp-create:hover {
+  /* 悬浮只给高光，不做压扁 */
+  --glass-glow: 1;
+  --glass-spread: 55%;
+}
+.topbar-preview .tbp-forum:active,
+.topbar-preview .tbp-works:active,
+.topbar-preview .tbp-search.is-icon:active,
+.topbar-preview .tbp-search.is-text:active,
+.topbar-preview .tbp-search-box:active,
+.topbar-preview .tbp-create:active {
+  --glass-shade: 0;
+  /* 按下：高光向外扩散并淡出，同时压扁 */
+  --glass-glow: 0;
+  --glass-spread: 170%;
+  box-shadow: none !important;
+  transform: scale(.94);
 }
 
 /* 首屏预览：LOGO 隐藏，左侧组贴到最左，与线上行为一致 */
@@ -1585,7 +1714,6 @@ a.btn svg { width: 15px; height: 15px; flex: none; }
   .card { padding: 20px 16px; }
   .grid { grid-template-columns: 1fr; }
   .field.span2 { grid-column: auto; }
-  .status { display: none; }
 }
 
 @media (max-width: 560px) {
