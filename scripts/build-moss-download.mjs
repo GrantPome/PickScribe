@@ -97,21 +97,32 @@ function resolveSourceZip(version, sourceArg) {
   return fs.existsSync(local) ? local : null;
 }
 
+/** 版本号统一补成 4 段：4.5.0 / 4.5.0 SP1 / 4.5.0.1 都能精确比较 */
+function versionParts(text) {
+  const m = /(\d+(?:\.\d+){1,3})(?:\s*SP(\d+))?/i.exec(String(text || ""));
+  if (!m) return null;
+  const next = m[1].split(".").map(Number);
+  while (next.length < 4) next.push(0);
+  if (m[2]) next[3] = Number(m[2]);
+  return next;
+}
+
+/** 标题是否对应该版本：4.5.0 不能误命中「4.5.0 SP1」的段落 */
+function headingMatches(line, target) {
+  const heading = versionParts(line);
+  const want = versionParts(target);
+  return !!heading && !!want && heading.every((n, i) => n === want[i]);
+}
+
 function parseChangelog(version) {
   const changelogPath = path.join(root, "CHANGELOG.md");
   if (!fs.existsSync(changelogPath)) return { title: "", blocks: [] };
   const lines = fs.readFileSync(changelogPath, "utf8").split(/\r?\n/);
 
-  const parts = version.split(".").map(Number);
-  const candidates = [version];
-  if (parts.length === 4 && parts[3] > 0) {
-    candidates.push(`${parts[0]}.${parts[1]}.${parts[2]} SP${parts[3]}`);
-  }
-
   let start = -1;
   for (let i = 0; i < lines.length; i += 1) {
     if (!/^##\s+/.test(lines[i])) continue;
-    if (candidates.some((candidate) => lines[i].includes(candidate))) {
+    if (headingMatches(lines[i], version)) {
       start = i;
       break;
     }
