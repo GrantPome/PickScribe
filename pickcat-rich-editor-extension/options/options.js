@@ -722,6 +722,9 @@ const TOPBAR_SHADE_DEFAULTS = { opacity: 6, blur: 46 };
 const TOPBAR_SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 /** 键 pcr_topbar_bottombar：帖子详情页底部操作栏使用顶栏同款毛玻璃分组，默认开启 */
 const TOPBAR_BOTTOMBAR_KEY = 'pcr_topbar_bottombar';
+/** 键 pcr_topbar_material：组件材质，glass = 质感通透，flat = 扁平 */
+const TOPBAR_MATERIAL_KEY = 'pcr_topbar_material';
+const TOPBAR_MATERIAL_DEFAULT = 'glass';
 const TOPBAR_DEFAULTS_MARKER_KEY = 'pcr_topbar_defaults_v2';
 const TOPBAR_ZONES = ['left', 'center', 'right'];
 const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'center' };
@@ -971,6 +974,39 @@ function normalizeTopbarGlass(raw) {
   };
 }
 
+/** 顶栏组件材质：接受 glass / glass-flat / flat，异常值回落到当前默认 */
+function normalizeTopbarMaterial(raw) {
+  if (raw === 'flat') return 'flat';
+  if (raw === 'glass-flat') return 'glass-flat';
+  return TOPBAR_MATERIAL_DEFAULT;
+}
+
+/** 同步材质卡片、根类名与滑杆可用状态 */
+function applyTopbarMaterial() {
+  const flat = topbarMaterial === 'flat';
+  const root = document.documentElement;
+  root.classList.toggle('pcn-flat', flat);
+  root.classList.toggle('pcn-glass-flat', topbarMaterial === 'glass-flat');
+
+  const picker = $('topbarMaterialPicker');
+  if (picker) {
+    picker.querySelectorAll('.material-card').forEach((card) => {
+      const active = card.dataset.material === topbarMaterial;
+      card.classList.toggle('is-active', active);
+      card.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  }
+
+  // 扁平模式不消费透明度/模糊参数，直接禁用整组滑杆，避免误解
+  const shadeBox = document.querySelector('.tbp-shade');
+  if (shadeBox) {
+    shadeBox.classList.toggle('is-off', flat);
+    shadeBox.querySelectorAll('input, button').forEach((el) => {
+      el.disabled = flat;
+    });
+  }
+}
+
 /** 同步毛玻璃滑杆与预览变量，拖动时即时反映 */
 function applyTopbarGlass() {
   // 写到根节点：设置页顶栏的搜索框与主题按钮跟随「顶栏组件」设置
@@ -1017,6 +1053,7 @@ function applyTopbarShade() {
 let topbarLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
 let topbarGlass = { ...TOPBAR_GLASS_DEFAULTS };
 let topbarShade = { ...TOPBAR_SHADE_DEFAULTS };
+let topbarMaterial = TOPBAR_MATERIAL_DEFAULT;
 let topbarItemModes = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 let topbarItemModesFallback = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 /** 预览状态：normal = 滚动后（LOGO 显示），hero = 首屏（LOGO 隐藏，左侧组件贴最左） */
@@ -1082,7 +1119,7 @@ async function loadAppearance() {
     HOME_HERO_BRAND_KEY, BADGE_MENU_KEY,
     BADGE_SOUND_KEY, TOPBAR_MODE_KEY,
     TOPBAR_ITEM_MODE_KEY, TOPBAR_LAYOUT_KEY, TOPBAR_GLASS_KEY, TOPBAR_SHADE_KEY, TOPBAR_DEFAULTS_MARKER_KEY,
-    TOPBAR_BOTTOMBAR_KEY
+    TOPBAR_BOTTOMBAR_KEY, TOPBAR_MATERIAL_KEY
   ]);
 
   // 旧版全局状态显式存在时才作为缺省值，否则使用新版每项默认
@@ -1106,6 +1143,8 @@ async function loadAppearance() {
   applyTopbarGlass();
   topbarShade = normalizeTopbarShade(raw[TOPBAR_SHADE_KEY]);
   applyTopbarShade();
+  topbarMaterial = normalizeTopbarMaterial(raw[TOPBAR_MATERIAL_KEY]);
+  applyTopbarMaterial();
   $('topbarPostBottombar').checked = raw[TOPBAR_BOTTOMBAR_KEY] !== false;
 
   if (migratedLayout || !raw[TOPBAR_DEFAULTS_MARKER_KEY]) {
@@ -1266,6 +1305,19 @@ $('topbarPostBottombar').addEventListener('change', async (e) => {
   setStatus(e.target.checked ? '已启用帖子底部操作栏样式' : '已恢复帖子底部原生样式', 'ok');
 });
 
+// 组件材质卡片：点击后立即切换预览与站点顶栏
+$('topbarMaterialPicker').addEventListener('click', async (e) => {
+  const card = e.target.closest('.material-card');
+  if (!card) return;
+  const next = normalizeTopbarMaterial(card.dataset.material);
+  if (next === topbarMaterial) return;
+  topbarMaterial = next;
+  applyTopbarMaterial();
+  await chrome.storage.local.set({ [TOPBAR_MATERIAL_KEY]: topbarMaterial });
+  setStatus(next === 'flat' ? '已切换为扁平材质'
+    : next === 'glass-flat' ? '已切换为扁平通透材质' : '已切换为质感通透材质', 'ok');
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes[HOME_HERO_KEY]) {
@@ -1302,6 +1354,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[TOPBAR_SHADE_KEY]) {
     topbarShade = normalizeTopbarShade(changes[TOPBAR_SHADE_KEY].newValue);
     applyTopbarShade();
+  }
+  if (changes[TOPBAR_MATERIAL_KEY]) {
+    topbarMaterial = normalizeTopbarMaterial(changes[TOPBAR_MATERIAL_KEY].newValue);
+    applyTopbarMaterial();
   }
 });
 

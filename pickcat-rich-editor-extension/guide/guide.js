@@ -260,6 +260,7 @@
     'pcr_topbar_glass',
     'pcr_topbar_shade',
     'pcr_topbar_bottombar',
+    'pcr_topbar_material',
     'pcr_plus_link',
     'pcr_badge_menu',
     'pcr_badge_swing_sound',

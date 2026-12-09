@@ -45,6 +45,10 @@
   /** 帖子详情页底部操作栏：顶栏同款毛玻璃分组，默认开启 */
   const BOTTOMBAR_KEY = 'pcr_topbar_bottombar';
 
+  /** 组件材质：glass = 质感通透（当前毛玻璃），flat = 扁平纯色 */
+  const MATERIAL_KEY = 'pcr_topbar_material';
+  const DEFAULT_MATERIAL = 'glass';
+
   const HEADER_SEL = 'header[role="banner"]';
   const NAV_SEL = 'nav[aria-label="内容导航"]';
   const SEARCH_SEL = 'form[role="search"]';
@@ -66,6 +70,7 @@
   let glass = { ...DEFAULT_GLASS };
   let shade = { ...DEFAULT_SHADE };
   let postBottombar = true;
+  let material = DEFAULT_MATERIAL;
   let appliedItemModes = '';
   let header = null;
   let rightGroup = null;
@@ -150,6 +155,13 @@
     };
   }
 
+  /** 材质接受 glass / glass-flat / flat，旧数据或异常值按 glass 处理 */
+  function normalizeMaterial(raw) {
+    if (raw === 'flat') return 'flat';
+    if (raw === 'glass-flat') return 'glass-flat';
+    return DEFAULT_MATERIAL;
+  }
+
   function icon(name) {
     return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
       + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -168,12 +180,13 @@
       glass = { ...DEFAULT_GLASS };
       shade = { ...DEFAULT_SHADE };
       postBottombar = true;
+      material = DEFAULT_MATERIAL;
       applyAll();
     };
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         chrome.storage.local.get(
-          [MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY, GLASS_KEY, SHADE_KEY, BOTTOMBAR_KEY],
+          [MODE_KEY, ITEM_MODE_KEY, LAYOUT_KEY, DEFAULTS_MARKER_KEY, GLASS_KEY, SHADE_KEY, BOTTOMBAR_KEY, MATERIAL_KEY],
           (raw) => {
           if (done) return;
           if (chrome.runtime && chrome.runtime.lastError) { fallback(); return; }
@@ -191,6 +204,7 @@
           glass = normalizeGlass(raw && raw[GLASS_KEY]);
           shade = normalizeShade(raw && raw[SHADE_KEY]);
           postBottombar = !(raw && raw[BOTTOMBAR_KEY] === false);
+          material = normalizeMaterial(raw && raw[MATERIAL_KEY]);
 
           // 写回一次性迁移结果与标记，避免下次再按旧默认处理
           const patch = {};
@@ -243,6 +257,10 @@
           postBottombar = changes[BOTTOMBAR_KEY].newValue !== false;
           changed = true;
         }
+        if (changes[MATERIAL_KEY]) {
+          material = normalizeMaterial(changes[MATERIAL_KEY].newValue);
+          changed = true;
+        }
         if (changed) applyAll();
       });
     } catch (e) { /* noop */ }
@@ -256,18 +274,19 @@
     if (!createBtn) return;
     createBtn.dataset.pcnCreateStyled = '1';
     createBtn.style.setProperty('background-color', hover
-      ? 'var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84))'
-      : 'var(--pcn-glass-bg, rgba(255, 255, 255, 0.64))', 'important');
-    createBtn.style.setProperty('color', 'var(--pcn-glass-fg, var(--ui-text, inherit))', 'important');
+      ? 'var(--pcn-flat-create-bg-hover, var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84)))'
+      : 'var(--pcn-flat-create-bg, var(--pcn-glass-bg, rgba(255, 255, 255, 0.64)))', 'important');
+    createBtn.style.setProperty('color',
+      'var(--pcn-flat-create-fg, var(--pcn-glass-fg, var(--ui-text, inherit)))', 'important');
     createBtn.style.setProperty('box-shadow',
-      'var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14))', 'important');
+      'var(--pcn-flat-shadow, var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14)))', 'important');
     createBtn.style.setProperty('border',
-      '1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08))', 'important');
+      '1px solid var(--pcn-flat-create-border, var(--pcn-glass-border, rgba(15, 20, 30, 0.08)))', 'important');
     createBtn.style.setProperty('border-radius', '999px', 'important');
     createBtn.style.setProperty('backdrop-filter',
-      'blur(var(--pcn-glass-blur, 10px)) saturate(1.2)', 'important');
+      'var(--pcn-flat-filter, blur(var(--pcn-glass-blur, 10px)) saturate(1.2))', 'important');
     createBtn.style.setProperty('-webkit-backdrop-filter',
-      'blur(var(--pcn-glass-blur, 10px)) saturate(1.2)', 'important');
+      'var(--pcn-flat-filter, blur(var(--pcn-glass-blur, 10px)) saturate(1.2))', 'important');
   }
 
   function bindCreate(btn) {
@@ -480,15 +499,15 @@
         }
         const hover = hoverEl === el || el.matches(':hover');
         el.style.setProperty('background-color', hover
-          ? 'var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84))'
-          : 'var(--pcn-glass-bg, rgba(255, 255, 255, 0.64))', 'important');
+          ? 'var(--pcn-flat-bg-hover, var(--pcn-glass-bg-hover, rgba(255, 255, 255, 0.84)))'
+          : 'var(--pcn-flat-bg, var(--pcn-glass-bg, rgba(255, 255, 255, 0.64)))', 'important');
         el.style.setProperty('border',
-          '1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08))', 'important');
+          '1px solid var(--pcn-flat-border, var(--pcn-glass-border, rgba(15, 20, 30, 0.08)))', 'important');
         el.style.setProperty('border-radius', '999px', 'important');
         el.style.setProperty('box-shadow',
-          'var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14))', 'important');
+          'var(--pcn-flat-shadow, var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14)))', 'important');
         el.style.setProperty('color',
-          'var(--pcn-glass-fg, var(--ui-text, inherit))', 'important');
+          'var(--pcn-flat-fg, var(--pcn-glass-fg, var(--ui-text, inherit)))', 'important');
       });
   }
 
@@ -513,7 +532,7 @@
         active ? 'var(--pcn-seg-active-fg, #ffffff)'
           : 'var(--pcn-seg-fg, var(--ui-text-muted, #5f6875))', 'important');
       a.style.setProperty('box-shadow',
-        active ? 'var(--pcn-seg-active-shadow, 0 2px 6px rgba(15, 20, 30, 0.22))' : 'none', 'important');
+        active ? 'var(--pcn-flat-shadow, var(--pcn-seg-active-shadow, 0 2px 6px rgba(15, 20, 30, 0.22)))' : 'none', 'important');
     });
   }
 
@@ -545,6 +564,7 @@
 
   function applyAll() {
     applyBottombar();
+    applyMaterial();
     applyGlass();
     applyShade();
     if (!header) return;
@@ -600,6 +620,13 @@
       el = el.parentElement;
     }
     (document.scrollingElement || document.documentElement).scrollTo({ top: 0, behavior: behavior });
+  }
+
+  /** 材质类名只挂在 html 上，CSS 负责把顶栏 / 底栏玻璃切换成对应表面 */
+  function applyMaterial() {
+    const root = document.documentElement;
+    root.classList.toggle('pcn-flat', material === 'flat');
+    root.classList.toggle('pcn-glass-flat', material === 'glass-flat');
   }
 
   /** 把毛玻璃配置写成 CSS 变量，设置页拖动滑杆后即时生效。
@@ -774,7 +801,6 @@
     'header.pcn-header .pcn-nav',
     'header[role="banner"] form[role="search"]',
     '[data-slot="list"].bg-input',
-    '[aria-label="帖子底部操作"] > div:last-child',
     '.pcn-hero-search',
     '.pcs-form',
     '.pcs-searchtab'

@@ -29,6 +29,9 @@
   inherits: false;
   initial-value: 55%;
 }
+/* 高光颜色：浅色模式用黑色高光，深色模式用白色高光 */
+:root { --glass-glow-rgb: 0, 0, 0; --glass-glow-strength: .6; }
+html.dark { --glass-glow-rgb: 255, 255, 255; --glass-glow-strength: 1; }
 
 /* ============================ 1. 令牌 ============================ */
 
@@ -247,8 +250,8 @@ html[data-theme="dark"] .pcs-logo-light {
   border-radius: 999px;
   background-color: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-      rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-      rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
       rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
     rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
@@ -779,8 +782,8 @@ form.pcs-searchtab-orig {
   border-radius: 999px;
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
     rgba(255, 255, 255, 0) var(--glass-spread, 55%));
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
