@@ -232,8 +232,8 @@ export const STORAGE_KEYS = {
 
 // ============================ 7. 新手引导 ============================
 // 引导内容版本：只有引导步骤增删时才 +1，与扩展版本号解耦（小版本升级不重播）。
-// 内容脚本 guide/guide.js 为经典脚本，无法 import，这里的值需与它保持一致。
-export const GUIDE_VERSION = 1;
+// 内容脚本 guide/guide.js 为经典脚本，无法 import，这里的值需与它保持一致（当前 2）。
+export const GUIDE_VERSION = 2;
 
 export const GUIDE_KEYS = {
   state: 'pco_guide',        // 整体 + 步骤级：state / done[] / welcomeDone / replay
