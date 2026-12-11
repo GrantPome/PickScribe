@@ -230,6 +230,11 @@ html.pco-lock body {
   flex: 0 0 min(var(--pco-side-w), 44vw);
 }
 
+/* 抽屉态下回复区只剩一条窄栏：标题让到窗口按钮下面一行，别和它们挤在一起 */
+#pco-root.is-split.is-split-side .pco-side-head {
+  padding: 54px 16px 10px;
+}
+
 /* 两栏之间一条分割线；右栏贴着自己的左边界 */
 #pco-root.is-split .pco-panes > .pco-main + .pco-main {
   border-left: 1px solid var(--pco-border);
@@ -257,6 +262,17 @@ html.pco-lock body {
 /* 两栏并排后每栏都变窄，正文两侧留白相应收一收 */
 #pco-root.is-split .pco-scroll {
   padding: 18px 24px 30px;
+}
+
+/* 分屏时回复侧栏收起，操作栏不能还停在「正文与回复之间」，改贴浮层右缘 */
+#pco-root.is-split .pco-rail {
+  right: 10px;
+  transform: translate(0, -50%);
+}
+
+#pco-root.is-split.is-split-side .pco-rail {
+  right: var(--pco-side-w);
+  transform: translate(50%, -50%);
 }
 
 /* 第二栏的骨架与正文按自己的加载状态淡入，不被第一栏的 is-loaded 带走 */
@@ -1149,7 +1165,8 @@ html.pco-lock body {
   flex: none;
   align-items: baseline;
   gap: 8px;
-  padding: 19px 216px 12px 20px;
+  /* 右侧留出窗口按钮组的位置（现在是 6 枚：选中 / 坞 / 加宽 / 全屏 / 分屏 / 关闭） */
+  padding: 19px 246px 12px 20px;
 }
 
 #pco-root .pco-side-title {

@@ -1862,6 +1862,8 @@
   /** 把某一栏的正文渲染出来：renderTopic 读全局 contentEl，这里临时换过去再还原 */
   function renderTopicInto(pane, topic) {
     if (!pane || !pane.contentEl) return;
+    const empty = pane.el && pane.el.querySelector('[data-role="pane-empty"]');
+    if (empty) empty.hidden = true;
     const prev = contentEl;
     const prevView = view;
     contentEl = pane.contentEl;
@@ -2444,7 +2446,9 @@
     bindActivePane();
     paintPaneFocus();
     paintSideForFocus();
-    paintRail();
+    // 空栏（还没装帖）没有作者与计数可画，先清空操作栏，别留着另一栏的
+    if (view && view.topic) paintRail();
+    else resetRail();
     paintNav();
   }
 
@@ -2963,9 +2967,13 @@
   function resetPanel() {
     if (!root) return;
     closeLightbox();
-    // 切帖前停掉已注入的媒体，避免上一篇的视频在后台继续播放
-    teardownMedia(root);
-    root.classList.remove('is-loaded', 'is-side-loaded', 'is-side-error', 'is-error');
+    // 切帖前停掉已注入的媒体，避免上一篇的视频在后台继续播放（分屏时只停焦点栏）
+    const pane = activePane();
+    teardownMedia((pane && pane.el) || root);
+    root.classList.remove('is-side-loaded', 'is-side-error', 'is-error');
+    // 分屏时另一栏还开着：整层的 is-loaded 决定两栏正文的可见性，不能因为换帖摘掉
+    if (!splitOn || focusedPane === 'a') root.classList.remove('is-loaded');
+    if (splitOn && pane && pane.id === 'b') pane.el.classList.remove('is-loaded');
     if (countEl) countEl.textContent = '…';
     if (contentEl) contentEl.innerHTML = '';
     const inner = root.querySelector('[data-role="comments-inner"]');
@@ -9744,6 +9752,9 @@
    */
   function restoreAiSummary(topic) {
     if (!root || !topic || aiPanelBusy || !aiFeatureOn('summary')) return;
+    // 分屏时后台栏的正文在离屏渲染，别把它的总结写进焦点栏的面板
+    const focusView = activePane() && activePane().view;
+    if (splitOn && view !== focusView) return;
     const key = summaryCacheKey(summaryMessages(topic), topic);
     readCachedSummary(key, (text) => {
       // 异步回来时可能已经切帖 / 关闭浮层，必须再确认一次归属
