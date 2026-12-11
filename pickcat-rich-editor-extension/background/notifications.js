@@ -34,6 +34,11 @@ async function getCfg() {
   cfg.hosts = { ...NOTIFY_DEFAULTS.hosts, ...(c.hosts || {}) };
   cfg.types = { ...NOTIFY_DEFAULTS.types, ...(c.types || {}) };
   cfg.keywords = Array.isArray(c.keywords) ? c.keywords.map(String).filter(Boolean) : [];
+  // 精细化规则：指定人 / 只看 @ / 屏蔽水回复 / 静音对话
+  cfg.allowActors = normalizeActors(c.allowActors);
+  cfg.onlyMention = c.onlyMention === true;
+  cfg.blockWater = c.blockWater === true;
+  cfg.mutedTopics = normalizeMutedTopics(c.mutedTopics);
   return cfg;
 }
 
@@ -105,11 +110,127 @@ function matchWatchKeyword(item, keywords) {
   return false;
 }
 
+/** 类型 → 设置页分组 id 的索引：reply / mention / like / follow / system */
+const TYPE_GROUP = (() => {
+  const map = {};
+  NOTIFY_TYPE_GROUPS.forEach((g) => g.types.forEach((t) => { map[t] = g.id; }));
+  return map;
+})();
+
 /** 类型是否启用；未知类型默认放行，避免站点新增事件被静默吞掉 */
 function typeAllowed(type, types) {
-  const group = NOTIFY_TYPE_GROUPS.find((g) => g.types.indexOf(type) !== -1);
-  if (!group) return true;
-  return types[group.id] !== false;
+  const groupId = TYPE_GROUP[type];
+  if (!groupId) return true;
+  return types[groupId] !== false;
+}
+
+/** 指定人名单归一：去空白、去重、限制条数；比较时统一小写 */
+function normalizeActors(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (let i = 0; i < raw.length && out.length < 100; i += 1) {
+    const name = String(raw[i] || '').trim().slice(0, 60);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
+
+/** 静音对话归一：兼容旧数据里的纯 id 字符串，按 id 去重，保留最近 200 条 */
+function normalizeMutedTopics(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const id = String((item && typeof item === 'object' ? item.id : item) || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title: item && typeof item === 'object' && item.title ? String(item.title).slice(0, 120) : '',
+      at: item && typeof item === 'object' ? Number(item.at) || 0 : 0
+    });
+  }
+  return out.slice(-200);
+}
+
+/** 通知对应的主题 id（静音按讨论维度生效） */
+function topicIdOf(item) {
+  const d = item.details || {};
+  return d.topic && d.topic.id ? String(d.topic.id) : '';
+}
+
+/** 通知作者的全部可识别名字：用于「只接收指定人」匹配 */
+function actorNamesOf(item) {
+  const a = (item.details && item.details.actor) || {};
+  return [a.username, a.displayName, a.nickname, a.name]
+    .map((v) => String(v || '').trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** 指定人规则：名单为空不限；无法识别作者时按不在名单内处理 */
+function matchAllowActor(item, allowActors) {
+  if (!allowActors || !allowActors.length) return true;
+  const names = actorNamesOf(item);
+  if (!names.length) return false;
+  const wanted = allowActors.map((n) => String(n).toLowerCase());
+  return names.some((n) => wanted.indexOf(n) !== -1);
+}
+
+/** 从通知里尽力取回复正文：站点不同版本字段不一致，取到即用 */
+function replyTextOf(item) {
+  const d = item.details || {};
+  const p = d.post || d.comment || {};
+  const candidates = [
+    p.cookedHtml, p.cooked, p.raw, p.markdown, p.excerpt, p.body, p.content, p.text,
+    d.excerpt, d.content, d.text, item.excerpt, item.body, item.message
+  ];
+  for (let i = 0; i < candidates.length; i += 1) {
+    if (typeof candidates[i] === 'string' && candidates[i].trim()) return candidates[i];
+  }
+  return '';
+}
+
+/** 常见「水回复」整句：去掉标点、表情、@ 与链接后完全命中即过滤 */
+const WATER_PHRASES = new Set([
+  '顶', '支持', '支持一下', '顶一下', '沙发', '板凳', '前排', '已阅', '打卡', '留名',
+  '谢谢', '感谢', '感谢分享', '多谢', '谢谢分享', '学习了', '学到了', '受教了',
+  '赞', '好', '不错', '可以', '牛', '强', '妙', '厉害', '优秀', '好评', '完美',
+  '哈哈', '哈哈哈', '哈哈哈哈', '笑死', '好活', '好家伙', '大佬', '牛逼', '牛批',
+  '666', '6666', '233', '111', '+1', 'mark', '收藏', '收藏了', '已收藏', '膜拜',
+  'nice', 'good', 'thanks', 'thx', 'cool', 'wow', 'ok', 'yes'
+]);
+
+/** 去掉 HTML、表情、链接、@ 与标点，只留下真正有信息量的字母 / 数字 / 汉字 */
+function meaningfulText(raw) {
+  return String(raw || '')
+    .replace(/!\[emoji:[^\]]*\]/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/@[^\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .toLowerCase();
+}
+
+/** 水回复判定：拿不到正文时不误杀；纯表情 / 超短 / 套话 / 单字重复都算水 */
+function isWaterReply(item) {
+  const raw = replyTextOf(item);
+  if (!raw) return false;
+  const text = meaningfulText(raw);
+  if (!text) return true;
+  if (text.length <= 2) return true;
+  if (WATER_PHRASES.has(text)) return true;
+  let same = true;
+  for (let i = 1; i < text.length; i += 1) {
+    if (text[i] !== text[0]) { same = false; break; }
+  }
+  return same;
 }
 
 function bufToB64(buf) {
@@ -195,6 +316,7 @@ async function pollOnce() {
     const freshSeen = new Set(state.seen);
     const pending = state.pending;
     const firstRun = !state.seeded;
+    const muted = new Set((cfg.mutedTopics || []).map((t) => t.id));
     const fresh = [];
 
     for (const host of NOTIFY_HOSTS) {
@@ -208,9 +330,24 @@ async function pollOnce() {
           freshSeen.add(item.id);
           if (item.readAt) continue;              // 已读
           if (firstRun || seenSnap.has(item.id)) continue; // 首轮记账 / 本轮已提醒
+          // 静音的对话只记账不弹窗（关键词命中也不弹）
+          const topicId = topicIdOf(item);
+          if (topicId && muted.has(topicId)) continue;
           // 关掉的类型只记账不弹窗；命中关注关键词则无视类型筛选
           const watch = matchWatchKeyword(item, cfg.keywords);
-          if (!watch && !typeAllowed(item.type, cfg.types)) continue;
+          if (!watch) {
+            // 只看 @：仅保留提及与系统通知，回复 / 点赞 / 关注不再弹
+            if (cfg.onlyMention) {
+              const group = TYPE_GROUP[item.type];
+              if (group && group !== 'mention' && group !== 'system') continue;
+            }
+            if (!typeAllowed(item.type, cfg.types)) continue;
+            // 指定人 / 屏蔽水回复只约束回复与评论，不影响点赞、关注与系统通知
+            if (TYPE_GROUP[item.type] === 'reply') {
+              if (!matchAllowActor(item, cfg.allowActors)) continue;
+              if (cfg.blockWater && isWaterReply(item)) continue;
+            }
+          }
           fresh.push({ origin: host.origin, item, watch });
         }
       } catch (_) { /* 未登录或网络失败：跳过该站点 */ }

@@ -1040,6 +1040,54 @@
       '</div><p><br></p>');
   };
 
+  /**
+   * 把公式面板产出的 TeX 落进编辑器。
+   * 公式节点里存的是原始 TeX 文本（不在这里跑 KaTeX），序列化时按 $...$ / $$...$$ 还原，
+   * 提交后由站点渲染，保证浮层里看到的和发出去的一致。
+   */
+  PCOEditor.prototype.insertMath = function (tex, display) {
+    if (!tex) return;
+    this.ensureRange();
+    // 光标残留在已有公式内部时先跳到公式之后，否则新公式会被拼进旧公式、源码串在一起
+    const sel = window.getSelection();
+    let node = sel && sel.rangeCount ? sel.anchorNode : null;
+    if (node && node.nodeType !== 1) node = node.parentNode;
+    const mathEl = node && node.closest
+      ? node.closest('.' + NS + '-math-inline, .' + NS + '-math-block') : null;
+    if (mathEl && this.host.contains(mathEl)) {
+      const range = document.createRange();
+      range.setStartAfter(mathEl);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      this.saveSelection();
+    }
+    if (display) {
+      // 块级公式必须用 DOM 插入：execCommand('insertHTML') 在 inline 上下文里会把 <div> 拆成纯文本，
+      // 块级公式就退化成一串 TeX 明文（源码里也少了 $$）
+      const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (!r) { this.focusEnd(); return; }
+      r.deleteContents();
+      const div = document.createElement('div');
+      div.className = NS + '-math-block';
+      div.textContent = tex;
+      r.insertNode(div);
+      // 公式后面补一个空段落，光标落在这里，方便继续输入
+      const tail = document.createElement('p');
+      tail.appendChild(document.createElement('br'));
+      div.parentNode.insertBefore(tail, div.nextSibling);
+      const after = document.createRange();
+      after.setStart(tail, 0);
+      after.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(after);
+      this.saveSelection();
+      this._notify();
+      return;
+    }
+    this.insertHtml('<span class="' + NS + '-math-inline">' + escapeHtml(tex) + '</span>');
+  };
+
   PCOEditor.prototype.insertTable = function (rows, cols) {
     let r = rows;
     let c = cols;

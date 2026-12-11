@@ -150,6 +150,7 @@ export const DEFAULT_CONFIG = {
   aiReply: true,             // AI 回帖助手（站内回复框 + 浮层写回复 / 润色）
   aiFormat: true,            // AI 排版（编辑器整理整篇正文）
   aiWriter: true,            // AI 写作助手（编辑器写作助手窗口）
+  aiModerate: true,          // AI 内容预警（信息流与评论区标记引战 / 刷屏 / 低质，模糊遮罩不自动隐藏）
   provider: 'deepseek',      // 服务商预设 id
   baseUrl: '',               // 自定义 Base URL（预设为空时用预设值）
   apiKey: '',
@@ -179,7 +180,15 @@ export const NOTIFY_DEFAULTS = {
   // 通知类型开关：关掉的类型只累计站内未读，不再弹系统通知
   types: { reply: true, mention: true, like: true, follow: true, system: true },
   // 关注关键词：标题或作者命中时无视类型筛选，始终提醒
-  keywords: []
+  keywords: [],
+  // 只接收这些用户的回复 / 评论；空数组表示不限
+  allowActors: [],
+  // 只接收带 @ 的提醒：开启后仅放行「提及我」与系统通知
+  onlyMention: false,
+  // 屏蔽水回复：内容极短、纯表情或「顶 / 支持」等低信息量回复不弹通知
+  blockWater: false,
+  // 静音的对话：{ id: 主题 id, title: 标题, at: 静音时间 }，仅停止系统通知推送
+  mutedTopics: []
 };
 
 /** 通知类型分组：把站点事件归到设置页的五个开关 */

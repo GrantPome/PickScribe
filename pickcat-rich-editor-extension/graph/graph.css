@@ -1,0 +1,784 @@
+/* ============================================================
+   帖子关系图谱（pcx）
+   视觉严格沿用站点：扁平卡片 + 1px 描边 + 12px 圆角，不浮起；
+   颜色全部走站点 --ui-* 令牌，圆角走 --ps-r-*，不做另一套设计体系。
+   所有选择器收口在 #pcx-root 下，不影响站点与扩展其他模块。
+   ============================================================ */
+
+#pcx-root,
+#pcx-root *,
+#pcx-root *::before,
+#pcx-root *::after {
+  box-sizing: border-box;
+}
+
+#pcx-root {
+  --pcx-bg: var(--ui-bg, #ffffff);
+  --pcx-shell: var(--ui-bg-shell, #f7f7f8);
+  --pcx-elevated: var(--ui-bg-elevated, #ffffff);
+  --pcx-text: var(--ui-text, #1c1d21);
+  --pcx-muted: var(--ui-text-muted, #65666d);
+  --pcx-dim: var(--ui-text-dimmed, #8a8b92);
+  --pcx-border: var(--ui-border, rgba(23, 24, 28, 0.1));
+  --pcx-soft: var(--ui-bg-accented, rgba(23, 24, 28, 0.045));
+  --pcx-primary: var(--ui-primary, #e5484d);
+  --pcx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2147483630;        /* 高于浮层（…600），低于分享与吐司 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--pcx-text);
+  font: 400 13px/1.5 "HarmonyOS Sans SC", -apple-system, "PingFang SC",
+    "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+#pcx-root.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html.pcx-lock,
+html.pcx-lock body {
+  overflow: hidden !important;
+}
+
+/* -------------------------- 遮罩 -------------------------- */
+
+#pcx-root .pcx-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.44);
+  -webkit-backdrop-filter: blur(7px) saturate(1.06);
+  backdrop-filter: blur(7px) saturate(1.06);
+  opacity: 0;
+  transition: opacity 0.26s ease;
+}
+
+#pcx-root.is-open .pcx-backdrop {
+  opacity: 1;
+}
+
+/* -------------------------- 面板 -------------------------- */
+
+#pcx-root .pcx-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 1680px;
+  overflow: hidden;
+  background: var(--pcx-bg);
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-2xl);
+  box-shadow: 0 32px 90px -24px rgba(8, 10, 16, 0.5),
+    0 10px 28px -12px rgba(8, 10, 16, 0.28);
+  /* 打开动画与浮层同款：先长到位、再收尾，轻微过冲让出现更有弹性 */
+  transform: scale(0.955);
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transition: transform 0.36s cubic-bezier(0.16, 1.02, 0.32, 1),
+    opacity 0.2s ease;
+  /* 默认禁止鼠标划选，避免拖拽平移时误选；开启「文本选中模式」后整层恢复可选 */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#pcx-root.is-open .pcx-panel {
+  transform: none;
+  opacity: 1;
+}
+
+#pcx-root.is-select .pcx-panel {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#pcx-root .pcx-panel img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+#pcx-root.is-select .pcx-panel img {
+  -webkit-user-drag: auto;
+}
+
+#pcx-root.is-select .pcx-vp {
+  cursor: auto;
+}
+
+/* -------------------------- 顶栏 -------------------------- */
+
+#pcx-root .pcx-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 12px 0 18px;
+  background: var(--pcx-bg);
+  border-bottom: 1px solid var(--pcx-border);
+}
+
+#pcx-root .pcx-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+#pcx-root .pcx-brand b {
+  flex: none;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+#pcx-root .pcx-brand span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--pcx-dim);
+}
+
+#pcx-root .pcx-sp {
+  flex: 1;
+}
+
+#pcx-root .pcx-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#pcx-root .pcx-btn,
+#pcx-root .pcx-ibtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-md);
+  background: var(--pcx-bg);
+  color: var(--pcx-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#pcx-root .pcx-ibtn {
+  padding: 0;
+  font-size: 15px;
+}
+
+#pcx-root .pcx-btn:hover,
+#pcx-root .pcx-ibtn:hover {
+  background: var(--pcx-soft);
+}
+
+/* 已开启的开关型按钮：与浮层里「文本选中」同款主色提示 */
+#pcx-root .pcx-ibtn.is-on {
+  color: var(--pcx-primary);
+  border-color: color-mix(in oklab, var(--pcx-primary) 45%, var(--pcx-border));
+  background: color-mix(in oklab, var(--pcx-primary) 8%, var(--pcx-bg));
+}
+
+#pcx-root .pcx-btn-ico {
+  display: inline-flex;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+#pcx-root .pcx-pct {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--pcx-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------- 画布 -------------------------- */
+
+#pcx-root .pcx-vp {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  background: var(--pcx-shell);
+  touch-action: none;
+}
+
+#pcx-root .pcx-vp.is-dragging {
+  cursor: grabbing;
+}
+
+#pcx-root .pcx-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#pcx-root .pcx-edges {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#pcx-root .pcx-edges path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--pcx-text) 24%, transparent);
+  /* --ew 由脚本按缩放反向补偿，视觉线宽恒为 1.5px */
+  stroke-width: var(--ew, 1.5px);
+  stroke-linecap: round;
+  transition: stroke 0.32s var(--pcx-ease), opacity 0.32s var(--pcx-ease);
+}
+
+#pcx-root .pcx-edges path.is-focus {
+  stroke: var(--pcx-primary);
+  stroke-width: calc(var(--ew, 1.5px) * 1.35);
+}
+
+#pcx-root .pcx-edges path.is-dim {
+  opacity: 0.2;
+}
+
+#pcx-root .pcx-nodes {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* -------------------------- 节点卡片 -------------------------- */
+
+#pcx-root .pcx-node {
+  position: absolute;
+  width: 260px;
+  height: 112px;
+  padding: 12px 12px 12px 15px;   /* 左侧多 3px 给头像色条 */
+  display: flex;
+  flex-direction: column;
+  background: var(--pcx-elevated);
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-lg);
+  transform-origin: 50% 50%;
+  cursor: pointer;
+  contain: layout style;
+  will-change: transform;
+  transition:
+    transform 0.32s var(--pcx-ease),
+    opacity 0.32s var(--pcx-ease),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.32s var(--pcx-ease);
+  animation: pcx-node-in 0.36s var(--pcx-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 12ms);
+}
+
+@keyframes pcx-node-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 头像色条：颜色取自头像主色，由脚本写入 --uc */
+#pcx-root .pcx-bar-uc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: var(--ps-r-lg) 0 0 var(--ps-r-lg);
+  background: var(--uc, var(--pcx-dim));
+}
+
+#pcx-root .pcx-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 20px;
+  flex: none;
+}
+
+#pcx-root .pcx-ava {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--ps-r-circle);
+  background-color: var(--uc, var(--pcx-soft));
+  object-fit: cover;
+  border: 1px solid color-mix(in oklab, var(--pcx-text) 12%, transparent);
+  display: block;
+  user-select: none;
+}
+
+#pcx-root .pcx-name {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#pcx-root .pcx-no {
+  margin-left: auto;
+  flex: none;
+  font-size: 11.5px;
+  color: var(--pcx-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 正文：两行截断 */
+#pcx-root .pcx-body {
+  margin: 7px 0 0;
+  height: 38px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--pcx-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* 指标行 */
+#pcx-root .pcx-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 14px;
+  font-size: 11.5px;
+  color: var(--pcx-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+#pcx-root .pcx-foot .pcx-sp {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 楼主标记：站点主色小胶囊 */
+#pcx-root .pcx-root-tag {
+  position: absolute;
+  right: 10px;
+  top: -1px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 0 0 var(--ps-r-xs) var(--ps-r-xs);
+  background: var(--pcx-primary);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+}
+
+/* 折叠徽标 */
+#pcx-root .pcx-more {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-pill);
+  background: var(--pcx-elevated);
+  color: var(--pcx-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
+}
+
+#pcx-root .pcx-more:hover {
+  background: var(--pcx-soft);
+}
+
+/* 2.5D 景深：沿用站点「定位强调」的样式语言 */
+#pcx-root .pcx-node.is-focus {
+  border-color: color-mix(in oklab, var(--pcx-primary) 55%, var(--pcx-border));
+  background: color-mix(in oklab, var(--pcx-primary) 8%, var(--pcx-elevated));
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--pcx-primary) 32%, transparent);
+  opacity: 1;
+  transform: none;
+}
+
+#pcx-root .pcx-node.is-dim {
+  opacity: 0.5;
+  transform: scale(0.94);
+}
+
+#pcx-root .pcx-node:hover {
+  background: color-mix(in oklab, var(--pcx-text) 3%, var(--pcx-elevated));
+  border-color: color-mix(in oklab, var(--pcx-text) 20%, var(--pcx-border));
+  transform: scale(1.02);          /* 只缩放，不做上下位移 */
+  z-index: 2;
+}
+
+#pcx-root .pcx-node:active {
+  transform: scale(0.99);
+}
+
+/* -------------------------- 提示与状态 -------------------------- */
+
+#pcx-root .pcx-hint {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  font-size: 11.5px;
+  color: var(--pcx-dim);
+  pointer-events: none;
+  user-select: none;
+}
+
+#pcx-root .pcx-hint b {
+  color: var(--pcx-muted);
+  font-weight: 500;
+}
+
+#pcx-root .pcx-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: var(--pcx-shell);
+  font-size: 13px;
+  color: var(--pcx-muted);
+  text-align: center;
+}
+
+#pcx-root .pcx-state[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-spin {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in oklab, var(--pcx-text) 18%, transparent);
+  border-top-color: var(--pcx-primary);
+  border-radius: 50%;
+  animation: pcx-spin 0.7s linear infinite;
+}
+
+@keyframes pcx-spin {
+  to { transform: rotate(360deg); }
+}
+
+#pcx-root .pcx-state-box strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--pcx-text);
+}
+
+#pcx-root .pcx-state-box p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--pcx-muted);
+}
+
+/* -------------------------- 导出（参考帖子分享图的面板结构） -------------------------- */
+
+#pcx-root .pcx-export {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+#pcx-root .pcx-export[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-export-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.5);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#pcx-root .pcx-export.is-on .pcx-export-backdrop {
+  opacity: 1;
+}
+
+#pcx-root .pcx-export-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  max-width: 100%;
+  max-height: min(86vh, 760px);
+  overflow: hidden;
+  background: var(--pcx-bg);
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-xl);
+  box-shadow: 0 24px 64px -20px rgba(6, 8, 12, 0.55), 0 2px 8px rgba(6, 8, 12, 0.12);
+  transform: scale(0.97);
+  opacity: 0;
+  transition: transform 0.24s var(--pcx-ease), opacity 0.18s ease;
+}
+
+#pcx-root .pcx-export.is-on .pcx-export-card {
+  transform: none;
+  opacity: 1;
+}
+
+#pcx-root .pcx-export-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 12px 16px;
+  border-bottom: 1px solid var(--pcx-border);
+}
+
+#pcx-root .pcx-export-head b {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#pcx-root .pcx-export-head span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--pcx-dim);
+}
+
+#pcx-root .pcx-export-body {
+  flex: 1;
+  min-height: 160px;
+  padding: 12px;
+  overflow: auto;
+  background: var(--pcx-shell);
+}
+
+#pcx-root .pcx-export-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 160px;
+  font-size: 12.5px;
+  color: var(--pcx-muted);
+}
+
+#pcx-root .pcx-export-loading[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-export-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--pcx-border);
+  border-radius: var(--ps-r-md);
+  background: var(--pcx-bg);
+  cursor: zoom-in;
+}
+
+#pcx-root .pcx-export-img[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-export-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--pcx-border);
+}
+
+#pcx-root .pcx-btn.is-primary {
+  color: #fff;
+  border-color: transparent;
+  background: var(--pcx-primary);
+}
+
+#pcx-root .pcx-btn.is-primary:hover {
+  background: color-mix(in oklab, var(--pcx-primary) 88%, #000);
+}
+
+/* -------------------------- 原图预览 -------------------------- */
+
+#pcx-root .pcx-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 10, 14, 0.94);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+#pcx-root .pcx-preview[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-preview.is-on {
+  opacity: 1;
+}
+
+#pcx-root .pcx-preview-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+}
+
+#pcx-root .pcx-preview-img {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border-radius: var(--ps-r-md);
+  background: #ffffff;
+  box-shadow: 0 24px 64px -20px rgba(0, 0, 0, 0.6);
+  cursor: zoom-out;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+#pcx-root .pcx-preview.is-fit .pcx-preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  cursor: zoom-in;
+}
+
+#pcx-root .pcx-preview-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(16, 18, 22, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e8e9ec;
+}
+
+#pcx-root .pcx-preview-bar [data-pcx="preview-info"] {
+  flex: none;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+#pcx-root .pcx-preview-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: right;
+}
+
+#pcx-root .pcx-preview-bar .pcx-btn {
+  flex: none;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+#pcx-root .pcx-preview-bar .pcx-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* -------------------------- 轻提示 -------------------------- */
+
+#pcx-root .pcx-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 4;
+  transform: translate(-50%, 6px);
+  padding: 7px 14px;
+  border-radius: var(--ps-r-pill);
+  background: color-mix(in oklab, var(--pcx-text) 88%, transparent);
+  color: var(--pcx-bg);
+  font-size: 12.5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s var(--pcx-ease);
+}
+
+#pcx-root .pcx-toast[hidden] {
+  display: none;
+}
+
+#pcx-root .pcx-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+#pcx-root .pcx-toast.is-err {
+  background: var(--pcx-primary);
+  color: #fff;
+}
+
+/* -------------------------- 适配 -------------------------- */
+
+@media (max-width: 720px) {
+  #pcx-root {
+    padding: 0;
+  }
+
+  #pcx-root .pcx-panel {
+    border-radius: 0;
+    border: 0;
+  }
+
+  #pcx-root .pcx-brand span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pcx-root .pcx-node,
+  #pcx-root .pcx-panel {
+    animation: none;
+    transition: none;
+  }
+}

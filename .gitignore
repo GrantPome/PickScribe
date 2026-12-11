@@ -17,3 +17,11 @@ drafts/
 
 # 发布构建产物（release-meta.mjs / CI 生成）
 dist/
+
+# MOSS 下载页生成产物（scripts/build-moss-download.mjs）
+moss-download/assets/*.zip
+moss-download/assets/release.json
+moss-download/assets/icon128.png
+
+# MOSS 本地预览的模拟存档
+.moss/

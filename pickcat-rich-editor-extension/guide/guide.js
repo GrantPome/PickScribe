@@ -260,6 +260,7 @@
     'pcr_topbar_glass',
     'pcr_topbar_shade',
     'pcr_topbar_bottombar',
+    'pcr_topbar_material',
     'pcr_plus_link',
     'pcr_badge_menu',
     'pcr_badge_swing_sound',
@@ -307,7 +308,9 @@
       pageScale: c.pageScale !== false,
       animSpeed: Number.isFinite(speed) && speed >= 0.5 && speed <= 2 ? speed : 1,
       cardTilt: c.cardTilt !== false,
-      openTilt: c.openTilt !== false
+      openTilt: c.openTilt !== false,
+      dock: c.dock !== false,
+      dockAutoHide: c.dockAutoHide !== false
     };
   }
 
@@ -342,6 +345,8 @@
       return '<div class="pcg-config">' +
         cfgSelect('layout', '信息流默认视图', [['grid', '网格'], ['list', '列表']]) +
         cfgSwitch('imageZoom', '点击图片查看大图') +
+        cfgSwitch('dock', '最小化到帖子坞') +
+        cfgSwitch('dockAutoHide', '浮层打开时自动隐藏帖子坞') +
       '</div>';
     }
     if (id === 'composing') {
@@ -361,6 +366,7 @@
           cfgSwitch('aiReply', 'AI 回信 / 润色') +
           cfgSwitch('aiFormat', 'AI 排版') +
           cfgSwitch('aiWriter', 'AI 写作助手') +
+          cfgSwitch('aiModerate', '内容预警') +
         '</div>' +
         '<label class="pcg-cfg-row">' +
           '<span class="pcg-cfg-label">服务商</span>' +
@@ -877,6 +883,8 @@
     setValue('layout', raw[LAYOUT_KEY] === 'list' ? 'list' : 'grid');
     setChecked('imageZoom', raw[IMAGE_ZOOM_KEY] !== false);
     setChecked('composerTools', overlay.composerTools);
+    setChecked('dock', overlay.dock !== false);
+    setChecked('dockAutoHide', overlay.dockAutoHide !== false);
     setChecked('cardTilt', overlay.cardTilt);
     setChecked('blur', overlay.blur);
     setChecked('pageScale', overlay.pageScale);
@@ -893,6 +901,7 @@
     setChecked('aiReply', aiCfg.aiReply !== false);
     setChecked('aiFormat', aiCfg.aiFormat !== false);
     setChecked('aiWriter', aiCfg.aiWriter !== false);
+    setChecked('aiModerate', aiCfg.aiModerate !== false);
 
     const on = (name, handler) => {
       const el = cfg(name);
@@ -902,6 +911,8 @@
     on('layout', (e) => storageSet({ [LAYOUT_KEY]: e.target.value === 'list' ? 'list' : 'grid' }));
     on('imageZoom', (e) => storageSet({ [IMAGE_ZOOM_KEY]: e.target.checked }));
     on('composerTools', (e) => patchOverlay({ composerTools: e.target.checked }));
+    on('dock', (e) => patchOverlay({ dock: e.target.checked }));
+    on('dockAutoHide', (e) => patchOverlay({ dockAutoHide: e.target.checked }));
     on('cardTilt', (e) => patchOverlay({ cardTilt: e.target.checked }));
     on('openTilt', (e) => patchOverlay({ openTilt: e.target.checked }));
     on('blur', (e) => patchOverlay({ blur: e.target.checked }));
@@ -1023,7 +1034,7 @@
       patchAi({ aiEnabled: e.target.checked });
       paintAiSwitches();
     });
-    ['enabled', 'aiAuto', 'aiChat', 'aiReply', 'aiFormat', 'aiWriter'].forEach((key) => {
+    ['enabled', 'aiAuto', 'aiChat', 'aiReply', 'aiFormat', 'aiWriter', 'aiModerate'].forEach((key) => {
       on(key, (e) => patchAi({ [key]: e.target.checked }));
     });
 

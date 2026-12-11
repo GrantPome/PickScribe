@@ -26,6 +26,9 @@
   inherits: false;
   initial-value: 55%;
 }
+/* 高光颜色：浅色模式用黑色高光，深色模式用白色高光 */
+:root { --glass-glow-rgb: 0, 0, 0; --glass-glow-strength: .6; }
+html.dark { --glass-glow-rgb: 255, 255, 255; --glass-glow-strength: 1; }
 
 /* ============================ 1. 首页顶栏 ============================ */
 
@@ -222,7 +225,7 @@ html.dark .pcn-hero-wordmark {
 .pcn-hero-wordmark:focus-visible {
   outline: 2px solid var(--ui-primary, #f03e46);
   outline-offset: 4px;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
 }
 
 /* ============================ 4. Hero 搜索框 ============================ */
@@ -233,11 +236,11 @@ html.dark .pcn-hero-wordmark {
   align-items: center;
   width: min(560px, 88vw);
   height: 52px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: rgba(255, 255, 255, var(--pcn-glass-alpha, .42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-      rgba(255, 255, 255, calc(.15 * var(--glass-glow, 0))) 0%,
-      rgba(255, 255, 255, calc(.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * .6),
       rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
       rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, .1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
@@ -319,7 +322,7 @@ html.dark .pcn-hero-search input::placeholder {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--ui-text-muted, #77777d);
   cursor: pointer;
@@ -355,7 +358,7 @@ html.dark .pcn-hero-search input::placeholder {
   min-height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: transparent;
   color: var(--ui-text-muted, #8a8a90);
   font: inherit;
@@ -432,6 +435,21 @@ html.dark .pcn-hero-hint:hover {
 
 .pcn-hero-search.pcn-flying {
   z-index: 60;
+  /* 交接的模糊 / 淡入淡出按时间补齐：点击「继续刷帖」时滚动位置可能一两帧就跨过交接区间，
+     纯按滚动帧写入会一闪而过，这里给 filter / opacity 固定过渡时长 */
+  transition: filter .22s ease, opacity .22s ease !important;
+}
+
+/* 顶栏原生搜索在交接时同步模糊淡入；同样按时间补齐过渡，
+   与飞行框一起完成跨帧的模糊交接 */
+html.pcn-home-hero header[role="banner"] :is(.pcn-search, .pcs-searchtab, form[role="search"]) {
+  transition: background-color .22s ease, color .16s ease, border-color .16s ease,
+              box-shadow .22s ease,
+              filter .22s ease, opacity .22s ease,
+              --glass-shade .22s ease,
+              --glass-glow .22s ease,
+              --glass-spread .3s cubic-bezier(.22, 1, .36, 1),
+              transform .12s cubic-bezier(.22, 1, .36, 1);
 }
 
 /* ============================ 7. 窄屏 ============================ */

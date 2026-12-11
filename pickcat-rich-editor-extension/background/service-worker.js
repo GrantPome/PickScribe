@@ -808,6 +808,120 @@ async function handleAiTest() {
   }
 }
 
+// ============================ 信息流 AI 内容预警 ============================
+// 内容脚本只负责收集当前视口附近的帖子摘要；判断与模型调用都放在后台，
+// 避免页面脚本拿到 API Key。只返回「需要预警」的条目，其余视为正常。
+
+const MODERATE_MAX_ITEMS = 12;
+const MODERATE_RISK_ALIASES = {
+  flame: 'flame', conflict: 'flame', attack: 'flame', 引战: 'flame',
+  spam: 'spam', repeat: 'spam', ad: 'spam', advertisement: 'spam', 刷屏: 'spam', 广告: 'spam',
+  low: 'low', lowquality: 'low', water: 'low', 低质: 'low', 低质量: 'low'
+};
+
+/** 清洗内容脚本传来的条目：限制条数与长度，防止模型被超长内容拖垮 */
+function cleanModerationItems(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '').trim().slice(0, 80);
+    if (!id || seen.has(id)) continue;
+    const title = String(item.title || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    const text = String(item.text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (!title && !text) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title,
+      text,
+      author: String(item.author || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    });
+    if (out.length >= MODERATE_MAX_ITEMS) break;
+  }
+  return out;
+}
+
+/** 生成预警判定消息：要求只返回被标记条目，减少 Token 与误判 */
+function moderationMessages(items) {
+  return [
+    {
+      role: 'system',
+      content:
+        '你是社区信息流与评论区的安全助手。逐条判断帖子或评论是否值得向读者预警，只输出 JSON，不要解释或 Markdown。\n'
+        + '风险类型：\n'
+        + '- flame：引战、群体对立、人身攻击、挑衅、煽动争吵\n'
+        + '- spam：重复刷屏、复制粘贴、广告导流、无意义重复\n'
+        + '- low：低质内容、信息量极低、纯水、标题党或空洞回复\n'
+        + '- none：正常内容\n'
+        + '判定从严到宽：只有明显可疑才标记，拿不准一律 none。\n'
+        + '输出格式：{"results":[{"id":"原样返回的 id","risk":"flame|spam|low","reason":"不超过20字的中文理由"}]}\n'
+        + '只返回需要预警的条目；没有则返回 {"results":[]}。'
+    },
+    {
+      role: 'user',
+      content: '以下是需要判断的帖子 / 评论列表（JSON）：\n' + JSON.stringify(items)
+    }
+  ];
+}
+
+/** 解析模型输出：兼容代码块、多余说明与中英文风险名 */
+function parseModerationReply(text, validIds) {
+  const src = String(text || '').trim();
+  if (!src) return [];
+  let data = null;
+  const cleaned = src.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  try {
+    data = JSON.parse(cleaned);
+  } catch (_) {
+    const match = cleaned.match(/\{[\s\S]*\}/) || cleaned.match(/\[[\s\S]*\]/);
+    if (!match) return [];
+    try { data = JSON.parse(match[0]); } catch (_) { return []; }
+  }
+  const list = Array.isArray(data) ? data : (data && Array.isArray(data.results) ? data.results : []);
+  const out = [];
+  for (const item of list) {
+    const id = String((item && item.id) || '').trim();
+    if (!validIds.has(id)) continue;
+    const risk = MODERATE_RISK_ALIASES[String((item && item.risk) || '').toLowerCase()];
+    if (!risk) continue;
+    out.push({
+      id,
+      risk,
+      reason: String((item && item.reason) || '').replace(/\s+/g, ' ').slice(0, 40)
+    });
+  }
+  return out;
+}
+
+/** 一次批量预警：读设置 → 调模型 → 返回被标记的条目 */
+async function handleModeration(rawItems) {
+  const items = cleanModerationItems(rawItems);
+  if (!items.length) return { ok: true, results: [] };
+
+  const cfg = await getConfig();
+  if (cfg.aiEnabled === false) return { ok: false, code: 'AI_DISABLED', message: 'AI 功能已在设置中关闭' };
+  if (cfg.aiModerate === false) return { ok: false, code: 'FEATURE_DISABLED', message: 'AI 内容预警已关闭' };
+
+  const preset = getProvider(cfg.provider);
+  const baseUrl = String(cfg.baseUrl || preset.baseUrl || '').trim();
+  const model = String(cfg.model || (preset.models && preset.models[0]) || '').trim();
+  if (!baseUrl) return { ok: false, code: 'NO_BASE_URL', message: '还没有配置接口地址' };
+  if (!model) return { ok: false, code: 'NO_MODEL', message: '还没有配置模型名' };
+
+  const text = await chat({
+    baseUrl,
+    apiKey: cfg.apiKey,
+    model,
+    messages: moderationMessages(items),
+    temperature: 0.1,
+    maxTokens: 700
+  });
+  const ids = new Set(items.map((item) => item.id));
+  return { ok: true, results: parseModerationReply(text, ids) };
+}
+
 // 内容脚本 / Popup 的一次性消息
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // 开放接口：content.js 把页面 window 消息转到后台统一鉴权 / 限流
@@ -819,6 +933,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     handleAiTest()
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, message: err && err.message ? err.message : '连接失败' }));
+    return true;
+  }
+  // 信息流 AI 内容预警：内容脚本批量提交帖子摘要，后台统一判定
+  if (msg && msg.type === 'pcf-moderate') {
+    handleModeration(msg.items)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, message: err && err.message ? err.message : 'AI 预警失败' }));
     return true;
   }
   // 把页面桥注入 MAIN world：站点的写请求会校验 Origin，必须由页面自己发请求。

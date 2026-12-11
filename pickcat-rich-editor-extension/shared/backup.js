@@ -38,6 +38,7 @@ export const BACKUP_KEYS = [
   'pcr_topbar_glass',       // 顶栏毛玻璃参数
   'pcr_topbar_shade',       // 顶栏上缘内阴影参数
   'pcr_topbar_bottombar',   // 帖子详情页底部操作栏毛玻璃
+  'pcr_topbar_material',    // 顶栏组件材质（扁平 / 质感通透）
   'pcr_plus_link',          // PICKCAT Plus 联动
   'pcr_badge_menu',         // 头像菜单 3D 工牌
   'pcr_badge_swing_sound',  // 工牌甩动音效

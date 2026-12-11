@@ -122,7 +122,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   pointer-events: auto;
   background: var(--pcg-bg);
   border: 1px solid var(--pcg-border);
-  border-radius: 22px;
+  border-radius: var(--ps-r-2xl);
   box-shadow: var(--pcg-shadow);
   color: var(--pcg-text);
 }
@@ -141,7 +141,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: var(--ps-r-lg);
   background: color-mix(in srgb, var(--pcg-primary) 10%, transparent);
   color: var(--pcg-primary);
 }
@@ -195,7 +195,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   /* 高于屏幕边缘的光带画布（0 / 1），小屏上卡片压住光带而不是被光带盖住 */
   z-index: 2;
   padding: var(--pcg-pad-top) var(--pcg-pad-x) var(--pcg-pad-bottom);
-  border-radius: 28px;
+  border-radius: var(--ps-r-2xl);
   background: var(--pcg-bg);
   border: 1px solid var(--pcg-border);
   box-shadow: var(--pcg-shadow);
@@ -210,7 +210,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   min-height: 32px;
   padding: var(--pcg-s2) var(--pcg-s3);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   color: var(--pcg-dim);
   font: inherit;
@@ -405,7 +405,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   position: relative;
   width: 192px;
   height: 192px;
-  border-radius: 26px;
+  border-radius: var(--ps-r-2xl);
   overflow: visible;
 }
 
@@ -552,7 +552,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
 .pcg-restore:focus-visible {
   outline: 2px solid var(--pcg-primary);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
 }
 
 /* 首屏的「重播动画」：只留图标，方形按钮排在「下一步」左侧。
@@ -643,7 +643,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
 }
 
 /* 40px 底块不变，图标放大 */
@@ -783,7 +783,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   width: 6px;
   height: 6px;
   margin: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: var(--pcg-primary);
   box-shadow: 0 0 10px var(--pcg-primary);
   pointer-events: none;
@@ -849,7 +849,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   height: 30px;
   padding: 0 var(--pcg-s2);
   border: 1px solid var(--pcg-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pcg-bg);
   color: var(--pcg-text);
   font: inherit;
@@ -883,7 +883,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   flex: none;
   width: 34px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in srgb, var(--pcg-text) 18%, transparent);
   transition: background 0.18s var(--pcg-ease);
 }
@@ -895,7 +895,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   left: 2px;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   transition: transform 0.18s var(--pcg-ease);
@@ -936,7 +936,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   height: 30px;
   padding: 0 var(--pcg-s3);
   border: 1px solid var(--pcg-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pcg-bg);
   color: var(--pcg-text);
   font: inherit;
@@ -1019,7 +1019,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   top: 0.72em;
   width: 4px;
   height: 4px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: color-mix(in srgb, var(--pcg-text) 34%, transparent);
 }
 
@@ -1051,7 +1051,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   height: 16px;
   margin-top: 1px;
   border: 1.5px solid color-mix(in srgb, var(--pcg-text) 30%, var(--pcg-border));
-  border-radius: 5px;
+  border-radius: var(--ps-r-xs);
   background: var(--pcg-bg);
   transition: background calc(0.18s * var(--pcg-dur)) var(--pcg-ease),
               border-color calc(0.18s * var(--pcg-dur)) var(--pcg-ease);
@@ -1134,7 +1134,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   height: 40px;
   padding: 0 var(--pcg-s5);
   border: 1px solid var(--pcg-border);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: transparent;
   color: var(--pcg-muted);
   font: inherit;
@@ -1174,7 +1174,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   height: 32px;
   padding: 0 var(--pcg-s4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: var(--pcg-primary);
   color: #fff;
   font: inherit;
@@ -1215,7 +1215,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   z-index: 5;
   max-width: min(420px, calc(100vw - 32px));
   padding: 10px var(--pcg-s4);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in srgb, var(--pcg-text) 92%, transparent);
   color: var(--pcg-bg);
   font-size: 12.5px;
@@ -1281,7 +1281,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   font-size: 13px;
   line-height: 1.4;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   transition: color calc(0.2s * var(--pcg-dur)), background calc(0.2s * var(--pcg-dur));
 }
 
@@ -1316,7 +1316,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   display: block;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in srgb, var(--pcg-text) 18%, transparent);
   transition: width calc(0.26s * var(--pcg-dur)) var(--pcg-ease),
               background calc(0.26s * var(--pcg-dur));
@@ -1339,7 +1339,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
 .pcg-spot {
   position: fixed;
   pointer-events: none;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6),
               inset 0 0 0 2px color-mix(in srgb, var(--pcg-primary) 62%, transparent);
   transition: left calc(0.26s * var(--pcg-dur)) var(--pcg-ease),
@@ -1355,7 +1355,7 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   position: fixed;
   width: min(276px, calc(100vw - 24px));
   padding: var(--pcg-s3) var(--pcg-s4) var(--pcg-s3);
-  border-radius: 14px;
+  border-radius: var(--ps-r-xl);
   pointer-events: auto;
   animation: pcg-pop calc(0.2s * var(--pcg-dur)) var(--pcg-move) both;
 }

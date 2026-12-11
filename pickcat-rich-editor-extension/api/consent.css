@@ -100,7 +100,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   max-height: calc(100vh - 40px);
   overflow: hidden;
   border: 1px solid var(--pcc-border);
-  border-radius: 20px;
+  border-radius: var(--ps-r-2xl);
   background: var(--pcc-bg);
   color: var(--pcc-text);
   box-shadow: var(--pcc-shadow);
@@ -133,7 +133,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: color-mix(in srgb, var(--pcc-primary) 11%, transparent);
   color: var(--pcc-primary);
 }
@@ -170,7 +170,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pcc-muted);
   font-size: 20px;
@@ -207,7 +207,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--pcc-border);
-  border-radius: 14px;
+  border-radius: var(--ps-r-lg);
   background: var(--pcc-soft);
 }
 
@@ -219,7 +219,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--pcc-border);
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: var(--pcc-bg);
   color: var(--pcc-primary);
   font-size: 15px;
@@ -263,7 +263,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   flex: none;
   padding: 3px 9px;
   border: 1px solid color-mix(in srgb, var(--pcc-warn) 32%, transparent);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in srgb, var(--pcc-warn) 10%, transparent);
   color: var(--pcc-warn);
   font-size: 11px;
@@ -287,7 +287,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
 
 #pcr-consent-root .pcc-action-value {
   padding: 3px 10px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pcc-soft);
   color: var(--pcc-text);
   font-size: 12.5px;
@@ -300,7 +300,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   gap: 6px;
   margin-top: 12px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   border-left: 3px solid var(--pcc-primary);
   background: var(--pcc-soft);
   color: var(--pcc-text);
@@ -333,7 +333,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   list-style: none;
   overflow: hidden;
   border: 1px solid var(--pcc-border);
-  border-radius: 14px;
+  border-radius: var(--ps-r-lg);
   background: var(--pcc-bg);
 }
 
@@ -358,7 +358,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: color-mix(in srgb, var(--pcc-primary) 11%, transparent);
   color: var(--pcc-primary);
   font-size: 11px;
@@ -399,7 +399,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   gap: 8px;
   margin: 16px 0 0;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: color-mix(in srgb, var(--pcc-warn) 9%, transparent);
   color: var(--pcc-muted);
   font-size: 12px;
@@ -452,7 +452,7 @@ html[data-theme="dark"] #pcr-consent-root .pcc-scrim {
   min-width: 96px;
   height: 40px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   font-family: inherit;
   font-size: 13px;
   font-weight: 650;

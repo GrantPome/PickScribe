@@ -8,7 +8,7 @@
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="options.css" />
 </head>
-<body>
+<body class="ps-ui">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -75,6 +75,10 @@
           <a class="nav-item" href="#sec-notify">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
             站内通知
+          </a>
+          <a class="nav-item" href="#sec-block">
+            <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+            屏蔽管理
           </a>
           <a class="nav-item" href="#sec-ai">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M18 16.5 18.6 18l1.5.6-1.5.6-.6 1.5-.6-1.5L15.9 18l1.5-.6.6-1.5Z"/></svg>
@@ -308,6 +312,50 @@
               </div>
             </div>
             <div class="topbar-preview-wrap">
+              <div class="topbar-material">
+                <div class="topbar-material-head">
+                  <span>组件材质</span>
+                  <em>选择顶栏组件的表面质感</em>
+                </div>
+                <div class="material-picker" id="topbarMaterialPicker" role="radiogroup" aria-label="顶栏组件材质">
+                  <button type="button" class="material-card is-active" data-material="glass" role="radio" aria-checked="true">
+                    <span class="material-thumb material-thumb--glass" aria-hidden="true">
+                      <span class="material-thumb-bg"></span>
+                      <span class="material-pill material-pill--wide"></span>
+                      <span class="material-pill material-pill--round"></span>
+                      <span class="material-pill material-pill--accent"></span>
+                    </span>
+                    <span class="material-card-text">
+                      <b>质感通透</b>
+                      <em>半透明 · 背景模糊</em>
+                    </span>
+                  </button>
+                  <button type="button" class="material-card" data-material="glass-flat" role="radio" aria-checked="false">
+                    <span class="material-thumb material-thumb--glass-flat" aria-hidden="true">
+                      <span class="material-thumb-bg"></span>
+                      <span class="material-pill material-pill--wide"></span>
+                      <span class="material-pill material-pill--round"></span>
+                      <span class="material-pill material-pill--accent"></span>
+                    </span>
+                    <span class="material-card-text">
+                      <b>扁平通透</b>
+                      <em>半透明 · 无阴影</em>
+                    </span>
+                  </button>
+                  <button type="button" class="material-card" data-material="flat" role="radio" aria-checked="false">
+                    <span class="material-thumb material-thumb--flat" aria-hidden="true">
+                      <span class="material-thumb-bg"></span>
+                      <span class="material-pill material-pill--wide"></span>
+                      <span class="material-pill material-pill--round"></span>
+                      <span class="material-pill material-pill--accent"></span>
+                    </span>
+                    <span class="material-card-text">
+                      <b>扁平</b>
+                      <em>纯色 · 无模糊</em>
+                    </span>
+                  </button>
+                </div>
+              </div>
               <div class="topbar-preview-head">
                 <span>实时预览</span>
                 <div class="tbp-view-tabs" id="topbarPreviewTabs">
@@ -452,6 +500,20 @@
           <label class="field switch-row">
             <span>启用回复框工具条 <em class="desc">（排版 / 表情 / 图片 / AI）</em></span>
             <input type="checkbox" id="overlayComposerTools" />
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 class="sub-head">帖子坞</h3>
+        <div class="checks">
+          <label class="field switch-row">
+            <span>启用帖子坞 <em class="desc">（点最小化把窗口收进左缘一列卡片，随时切回）</em></span>
+            <input type="checkbox" id="overlayDock" />
+          </label>
+          <label class="field switch-row">
+            <span>自动隐藏 <em class="desc">（浮层打开时贴边收起，悬停或键盘聚焦才滑出）</em></span>
+            <input type="checkbox" id="overlayDockAutoHide" />
           </label>
         </div>
 
@@ -621,10 +683,75 @@
           <textarea id="notifyKeywords" rows="3" placeholder="每行一个关键词，例如：开源&#10;招聘"></textarea>
         </label>
 
+        <div class="divider"></div>
+
+        <h3 class="sub-head">精细通知规则</h3>
+        <div class="checks">
+          <label class="field switch-row">
+            <span>只接收 @ 提及 <em class="desc">（仅保留 @ 提及与系统通知）</em></span>
+            <input type="checkbox" id="notifyOnlyMention" />
+          </label>
+        </div>
+        <label class="field block">
+          <span>只接收这些人的回复与评论 <em class="desc">留空表示不限</em></span>
+          <textarea id="notifyAllowActors" rows="2" placeholder="每行一个用户名，例如：alice"></textarea>
+        </label>
+
         <div class="row">
           <p class="note">首次开启只记录当前未读，之后仅提示新增。</p>
           <button id="notifyTest" class="btn" type="button">发送测试通知</button>
         </div>
+      </section>
+
+      <!-- 屏蔽管理 -->
+      <section class="card" id="sec-block">
+        <div class="card-head">
+          <h2>屏蔽管理</h2>
+        </div>
+        <p class="note detail">集中管理信息流、通知与对话屏蔽；规则只保存在本机。</p>
+
+        <h3 class="sub-head">AI 预警</h3>
+        <p class="note detail">信息流筛选面板内也提供同一开关；命中只盖模糊遮罩，不会自动隐藏内容。</p>
+        <div class="checks" id="blockAiSwitches">
+          <label class="field switch-row">
+            <span>AI 内容预警 <em class="desc">（信息流与评论区；标记引战 / 刷屏 / 低质，摘要会发给你配置的模型）</em></span>
+            <input type="checkbox" id="aiModerate" />
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 class="sub-head">信息流屏蔽</h3>
+        <div class="checks">
+          <label class="field switch-row">
+            <span>隐藏低质量帖子 <em class="desc">（复用 AI 内容预警的「低质」判定，需开启 AI 内容预警）</em></span>
+            <input type="checkbox" id="pcfFilterLowQuality" />
+          </label>
+        </div>
+        <label class="field block">
+          <span>屏蔽关键词 <em class="desc">标题包含即隐藏，每行一个</em></span>
+          <textarea id="pcfFilterKeywords" rows="3" placeholder="例如：抽奖&#10;广告"></textarea>
+        </label>
+        <label class="field block">
+          <span>屏蔽作者 <em class="desc">可写 @用户名，每行一个</em></span>
+          <textarea id="pcfFilterAuthors" rows="2" placeholder="@用户名"></textarea>
+        </label>
+
+        <div class="divider"></div>
+
+        <h3 class="sub-head">通知屏蔽</h3>
+        <div class="checks">
+          <label class="field switch-row">
+            <span>屏蔽水回复提醒 <em class="desc">（顶、支持、纯表情等短回复）</em></span>
+            <input type="checkbox" id="notifyBlockWater" />
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 class="sub-head">已静音的对话</h3>
+        <p class="note detail">静音后仍保留讨论与站内未读，只是不再推送该讨论的系统通知。可在帖子浮窗的「更多」菜单里静音当前对话。</p>
+        <div class="notify-muted-list" id="mutedTopicsList"></div>
       </section>
 
       <!-- AI 功能 -->

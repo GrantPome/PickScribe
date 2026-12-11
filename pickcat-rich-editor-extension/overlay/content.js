@@ -53,8 +53,8 @@
   const LOCATE_FLASH_MS = 1800;
   /** 详情数据内存缓存：重复打开同一帖秒开 */
   const CACHE_TTL = 5 * 60 * 1000;
-  /** 关闭动画时长（对齐 overlay.css：0.54s 位移结束 + 0.14s 交接淡出） */
-  const CLOSE_MS = 720;
+  /** 关闭动画时长（对齐 overlay.css：0.5s 位移结束 + 0.14s 交接淡出 = 0.64s，余 40ms 缓冲） */
+  const CLOSE_MS = 680;
   /** 拖动关闭阈值：拖动超过该距离，或松手速度超过该值（px / ms）即关闭 */
   const DRAG_CLOSE_DISTANCE = 90;
   const DRAG_CLOSE_VELOCITY = 0.18;
@@ -64,6 +64,8 @@
   const IMAGE_ZOOM_KEY = 'pcr_image_zoom';
   /** 文章目录的展开状态，跨帖子 / 跨会话记忆 */
   const TOC_KEY = 'pco_toc_open';
+  /** 站内通知配置：静音对话与设置页 / 后台共用同一个键 */
+  const NOTIFY_KEY = 'pco_notify';
   /** 浮层打开时页面后退的缩放比例，营造前后景空间层次 */
   const PAGE_SCALE = 0.955;
 
@@ -90,11 +92,22 @@
     chevronRight: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.343 17.657L15 12l-5.657-5.657"/>',
     arrowUp: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19.5V5m0 0l-6.2 6.2M12 5l6.2 6.2"/>',
     layout: '<rect x="3" y="4.5" width="18" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.5" width="18" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/>',
+    split: '<rect x="3" y="4" width="7.4" height="16" rx="1.8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.6" y="4" width="7.4" height="16" rx="1.8" fill="none" stroke="currentColor" stroke-width="2"/>',
     list: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M9 6h11M9 12h11M9 18h7"/><circle cx="4.6" cy="6" r="1.3" fill="currentColor"/><circle cx="4.6" cy="12" r="1.3" fill="currentColor"/><circle cx="4.6" cy="18" r="1.3" fill="currentColor"/>',
     width: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16m0 0-4.2-4.2M20 12l-4.2 4.2M4 12l4.2-4.2M4 12l4.2 4.2"/>',
     full: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>',
+    dock: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H10.6m0 0 3.3-3.3M10.6 12l3.3 3.3M6 4.6v14.8"/>',
     cursor: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M9 4h6M12 4v16M9 20h6"/>',
-    warning: '<path fill="currentColor" d="M11.741 16.966a1 1 0 0 1-.607-.466c-.439-.759.290-1.690 1.127-1.465c.254.068.475.237.607.466c.439.759-.290 1.690-1.127 1.465m-.707-8.224c.226-.843 1.396-.997 1.832-.242c.101.175.121.302.134.500v4.001c-.030.450-.288.844-.741.965c-.656.176-1.217-.326-1.259-.965V9ZM3.213 20.341c-1.104-.129-1.653-1.272-1.146-2.238l8.634-14.955c.414-.648 1.240-.953 1.951-.596c.274.138.482.338.647.596l8.634 14.955c.263.501.265 1.076-.040 1.560c-.276.437-.751.670-1.259.690H3.366Zm1.019-1.988h15.536L12 4.898Z"/>'
+    warning: '<path fill="currentColor" d="M11.741 16.966a1 1 0 0 1-.607-.466c-.439-.759.290-1.690 1.127-1.465c.254.068.475.237.607.466c.439.759-.290 1.690-1.127 1.465m-.707-8.224c.226-.843 1.396-.997 1.832-.242c.101.175.121.302.134.500v4.001c-.030.450-.288.844-.741.965c-.656.176-1.217-.326-1.259-.965V9ZM3.213 20.341c-1.104-.129-1.653-1.272-1.146-2.238l8.634-14.955c.414-.648 1.240-.953 1.951-.596c.274.138.482.338.647.596l8.634 14.955c.263.501.265 1.076-.040 1.560c-.276.437-.751.670-1.259.690H3.366Zm1.019-1.988h15.536L12 4.898Z"/>',
+    // 浮层「更多」菜单用：与上面同属 Mingcute 描边系列，笔画统一 2px
+    enter: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="4" y="3.5" width="16" height="17" rx="3.5"/><path d="M8.5 12h7"/><path d="m12.7 9.2 2.8 2.8-2.8 2.8"/></g>',
+    link: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.3 2.3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></g>',
+    download: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3.5v11"/><path d="m8 10.5 4 4 4-4"/><path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/></g>',
+    copy: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M15 6.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></g>',
+    quote: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9.6 7.5H6.3a1.8 1.8 0 0 0-1.8 1.8v2.2a1.8 1.8 0 0 0 1.8 1.8h2.1c0 2.1-.9 3.4-2.9 4.4"/><path d="M19.5 7.5h-3.3a1.8 1.8 0 0 0-1.8 1.8v2.2a1.8 1.8 0 0 0 1.8 1.8h2.1c0 2.1-.9 3.4-2.9 4.4"/></g>',
+    bellOff: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17.8 14.6V10a5.9 5.9 0 0 0-9.2-4.9"/><path d="M6.2 9v5.6l-2 2.6a1 1 0 0 0 .8 1.6h12"/><path d="M9.7 20.1a2.5 2.5 0 0 0 4.6 0"/><path d="m3.6 3.6 16.8 16.8"/></g>',
+    bulb: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9.4 18h5.2"/><path d="M10.4 21h3.2"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8.8.8 1.4v.3h5.6v-.3c0-.6.3-1 .8-1.4A6 6 0 0 0 12 3Z"/></g>',
+    graph: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="5.4" cy="6" r="2.4"/><circle cx="18.6" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M7.8 6h8.4M6.5 8.2l4.1 7.6M17.5 8.2l-4.1 7.6"/></g>'
   };
 
   /**
@@ -156,6 +169,8 @@
   let animSpeed = 1;              // 动画速度倍率（设置项，1 为标准；越大越快）
   let cardTiltOn = false;         // 信息流卡片 3D 倾斜（设置项，默认关闭）
   let openTiltOn = true;          // 打开动画 3D 倾斜回正（设置项，默认开启）
+  let dockEnabled = true;         // 帖子坞：最小化到左缘一列卡片（设置项，默认开启）
+  let dockAutoHide = true;        // 浮层打开时坞自动贴边收起，悬停滑出（设置项，默认开启）
   let lastPointer = null;         // 最近一次按下位置（视口坐标），用于判定倾斜方向
   let imageZoomOn = true;         // 点击图片查看大图（站点外观设置项，默认开启）
   let pageEl = null;              // 浮层背后的站点页面容器，打开时整体后退缩放
@@ -176,6 +191,71 @@
 
   /** 当前浮层的数据与交互状态；关闭时整体丢弃 */
   let view = null;
+
+  /**
+   * 分屏（左右并排看两篇）。
+   * 管线仍然是单例的：全局的 current / view / contentEl 永远指向「焦点栏」，
+   * 另一栏的数据安静地存在自己的 pane 里，只在成为焦点时才接管全局指针。
+   * 这样回复、点赞、排序、筛选、切帖这些既有逻辑一行都不用改就能作用于任意一栏。
+   */
+  const panes = {
+    a: { id: 'a', el: null, scrollEl: null, contentEl: null, likeEl: null, current: null, view: null, draft: '' },
+    b: { id: 'b', el: null, scrollEl: null, contentEl: null, likeEl: null, current: null, view: null, draft: '' }
+  };
+  let splitOn = false;            // 是否处于左右分屏
+  let focusedPane = 'a';          // 焦点栏：操作栏、回复区、两侧箭头都作用于它
+  let sideOpen = false;           // 分屏时回复侧栏默认收起，按需展开
+
+  function activePane() {
+    return panes[focusedPane] || panes.a;
+  }
+
+  /** 把全局指针写回焦点栏：切焦点前调用，别丢了这一栏的加载状态 */
+  function commitActivePane() {
+    const pane = activePane();
+    if (!pane) return;
+    pane.current = current;
+    pane.view = view;
+  }
+
+  /** 让全局指针指向焦点栏 */
+  function bindActivePane() {
+    const pane = activePane();
+    current = pane.current;
+    view = pane.view;
+    contentEl = pane.contentEl;
+  }
+
+  /** 焦点栏的滚动容器：分屏时另外一栏的滚动位置不能被误用 */
+  function paneScroll() {
+    const pane = activePane();
+    return (pane && pane.scrollEl) || (root && root.querySelector('[data-role="scroll"]')) || null;
+  }
+
+  /** 一份新的帖子交互状态（单栏打开与分屏第二栏共用） */
+  function makeView() {
+    return {
+      topic: null,
+      posts: null,
+      sort: 'hot',
+      keyword: '',
+      // 进入即补齐整个评论区：默认就渲染已拿到的全部，剩余页后台补
+      showAll: true,
+      allLoaded: false,
+      partial: false,
+      loadingAll: false,
+      allFailed: false,
+      pendingLocate: null,
+      liked: false,
+      likeCount: 0,
+      bookmarkId: null,
+      likeBusy: false,
+      bookmarkBusy: false,
+      commentBusy: false,
+      commentLikeBusy: new Set(),
+      replyTo: null
+    };
+  }
 
   /** 全屏回复编辑器：全屏层内的输入框是从原位置搬过去的，关闭时再放回 */
   let composerFull = false;
@@ -641,43 +721,49 @@
     return readApiResult(Number(result && result.status), String((result && result.text) || ''));
   }
 
-  /** 拉取主题详情，成功后渲染正文并加载当前排序下的回复 */
-  async function loadTopic(topicId) {
-    const signal = current && current.controller && current.controller.signal;
+  /**
+   * 拉取主题详情，成功后渲染正文并加载当前排序下的回复。
+   * paneId 指定渲染到哪一栏（默认焦点栏）：分屏时另一栏也能在后台各自加载。
+   */
+  async function loadTopic(topicId, paneId) {
+    const pane = panes[paneId || focusedPane];
+    const ctx = (pane && pane.current) || current;
+    const state = (pane && pane.view) || view;
+    const signal = ctx && ctx.controller && ctx.controller.signal;
     const cached = cache.get(topicId);
     if (cached && Date.now() - cached.at < CACHE_TTL) {
-      applyTopic(cached.topic);
-      loadComments(topicId, view.sort);
+      applyTopic(cached.topic, pane && pane.id);
+      loadComments(topicId, state ? state.sort : 'hot', false, pane && pane.id);
       return;
     }
 
     const base = '/api/v1/topics/' + encodeURIComponent(topicId);
-    const sort = view ? view.sort : 'hot';
+    const sort = state ? state.sort : 'hot';
     try {
       const result = await Promise.all([
         fetchJson(base, signal),
         fetchJson(postsUrl(topicId, sort, COMMENT_PAGE), signal).catch(() => null)
       ]);
-      if (!current || current.id !== topicId) return;
+      if (!ctx || ctx.id !== topicId) return;
       const topic = result[0];
       const posts = result[1];
       putCache(cache, topicId, { topic: topic, at: Date.now() }, CACHE_MAX_TOPICS);
-      if (posts && view) {
+      if (posts && state) {
         const partial = !!(posts.pageInfo && posts.pageInfo.hasNextPage);
         putCache(commentCache, topicId + '|' + sort, { posts: posts, at: Date.now(), all: !partial }, CACHE_MAX_COMMENTS);
-        view.partial = partial;
-        view.allLoaded = !partial;
+        state.partial = partial;
+        state.allLoaded = !partial;
       }
-      applyTopic(topic);
-      applyPosts(topic, posts);
+      applyTopic(topic, pane && pane.id);
+      applyPosts(topic, posts, pane && pane.id);
       // 首屏先出，剩余页在后台补齐（带限速），不阻塞打开动画
       if (posts && posts.pageInfo && posts.pageInfo.hasNextPage) {
-        loadRemaining(topicId, sort, posts);
+        loadRemaining(topicId, sort, posts, pane && pane.id);
       }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (!current || current.id !== topicId) return;
-      showError();
+      if (!ctx || ctx.id !== topicId) return;
+      showError(pane && pane.id);
     }
   }
 
@@ -733,42 +819,43 @@
   }
 
   /** 切换排序或刷新回复；force 为 true 时跳过缓存 */
-  async function loadComments(topicId, sort, force) {
-    if (!view || !view.topic || !root) return;
+  async function loadComments(topicId, sort, force, paneId) {
+    const pane = panes[paneId || focusedPane];
+    const state = (pane && pane.view) || view;
+    if (!state || !state.topic || !root) return;
     const key = topicId + '|' + sort;
-    const all = !!view.showAll;
+    const all = !!state.showAll;
     const cached = commentCache.get(key);
     // 缓存里只有首屏时，即使要展示全部也不能直接用它凑数
     const cachedEnough = cached && (!all || !!cached.all);
     if (!force && cached && cachedEnough && Date.now() - cached.at < CACHE_TTL) {
-      view.allLoaded = !!cached.all;
-      applyPosts(view.topic, cached.posts);
+      state.allLoaded = !!cached.all;
+      applyPosts(state.topic, cached.posts, pane && pane.id);
       return;
     }
 
-    const signal = current && current.controller && current.controller.signal;
+    const ctx = (pane && pane.current) || current;
+    const signal = ctx && ctx.controller && ctx.controller.signal;
     try {
       const posts = all
         ? await fetchAllPosts(topicId, sort, signal)
         : await fetchJson(postsUrl(topicId, sort, COMMENT_LIMIT), signal);
-      if (!current || current.id !== topicId) return;
-      if (view) {
-        view.partial = !all && !!(posts && posts.pageInfo && posts.pageInfo.hasNextPage);
-        view.allLoaded = all;
-        view.allFailed = false;
-      }
+      if (!ctx || ctx.id !== topicId) return;
+      state.partial = !all && !!(posts && posts.pageInfo && posts.pageInfo.hasNextPage);
+      state.allLoaded = all;
+      state.allFailed = false;
       putCache(commentCache, key, { posts: posts, at: Date.now(), all: all }, CACHE_MAX_COMMENTS);
-      applyPosts(view.topic, posts);
+      applyPosts(state.topic, posts, pane && pane.id);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (!current || current.id !== topicId) return;
-      if (view) {
-        view.allFailed = true;
-        view.allLoaded = false;
-      }
+      if (!ctx || ctx.id !== topicId) return;
+      state.allFailed = true;
+      state.allLoaded = false;
       // 已经有内容时不要整列清空，只标记没拉全，底部保留重试入口
-      if (view && view.posts && (view.posts.items || []).length) return;
-      view.posts = null;
+      if (state.posts && (state.posts.items || []).length) return;
+      state.posts = null;
+      // 回复区只有一份：后台栏静默失败，等它成为焦点时再显示错误
+      if (pane !== activePane()) return;
       root.classList.remove('is-side-loaded');
       root.classList.add('is-side-error');
     }
@@ -928,11 +1015,59 @@
     '</div>';
   }
 
+  /**
+   * 单栏模板：分屏的两栏共用这一套结构（data-pane 区分左右），
+   * 保证单栏模式下的 DOM 与分屏前完全一致，样式与交互都不需要分叉。
+   */
+  function paneTemplate(id) {
+    const empty = id === 'b'
+      ? '<div class="pco-pane-empty" data-role="pane-empty" hidden>' +
+          '<span class="pco-pane-empty-ico">' + icon('split', 22) + '</span>' +
+          '<strong>这一栏还没有帖子</strong>' +
+          '<p>用浮层两侧的箭头切换上一篇 / 下一篇，或从帖子坞里挑一张卡片。</p>' +
+        '</div>'
+      : '';
+    return '<section class="pco-main" data-pane="' + id + '"' + (id === 'b' ? ' hidden' : '') + '>' +
+      empty +
+      '<div class="pco-scroll" data-role="scroll">' +
+        '<div class="pco-content" data-role="content"></div>' +
+        skeletonMain() +
+        '<div class="pco-like-bottom" data-role="like-bottom" hidden>' +
+          '<button type="button" class="pco-like-big" data-role="like-big" ' +
+            'aria-pressed="false" aria-label="点赞（长按蓄力）" title="点赞（长按蓄力）">' +
+            '<span class="pco-like-charge" aria-hidden="true"></span>' +
+            '<span class="pco-like-heart" aria-hidden="true">' + icon('heart', 20) + '</span>' +
+            '<span class="pco-like-label">点赞</span>' +
+            '<span class="pco-like-num" data-role="like-bottom-count">—</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
   function shellTemplate() {
     const sorts = SORTS.map((s) =>
       '<button type="button" class="pco-sort' + (s.value === 'hot' ? ' is-active' : '') + '" ' +
         'data-act="sort" data-sort="' + s.value + '" aria-pressed="' + (s.value === 'hot') + '">' +
         s.label +
+      '</button>'
+    ).join('');
+
+    // 「更多」菜单：图标 + 文案两栏，图标统一 15px 描边，和浮层其他按钮同一套笔画
+    const railMenu = [
+      { act: 'more-detail', ico: 'enter', label: '在详情页打开' },
+      { act: 'more-newtab', ico: 'external', label: '在新标签页打开' },
+      { act: 'more-copy', ico: 'link', label: '复制帖子链接' },
+      { act: 'more-export', ico: 'download', label: '导出 Markdown' },
+      { act: 'more-copy-md', ico: 'copy', label: '复制 Markdown' },
+      { act: 'more-copy-summary', ico: 'quote', label: '复制分享摘要' },
+      { act: 'more-graph', ico: 'graph', label: '帖子关系图谱' },
+      { act: 'more-mute', ico: 'bellOff', label: '静音对话' },
+      { act: 'more-guide', ico: 'bulb', label: '功能引导' }
+    ].map((it) =>
+      '<button type="button" class="pco-menu-item" role="menuitem" data-act="' + it.act + '">' +
+        '<span class="pco-menu-ico">' + icon(it.ico, 15) + '</span>' +
+        '<span class="pco-menu-label">' + it.label + '</span>' +
       '</button>'
     ).join('');
 
@@ -944,21 +1079,10 @@
           '<div class="pco-toc-list" data-role="toc-list"></div>' +
         '</div>' +
         '<div class="pco-frame">' +
-          '<section class="pco-main">' +
-            '<div class="pco-scroll" data-role="scroll">' +
-              '<div class="pco-content" data-role="content"></div>' +
-              skeletonMain() +
-              '<div class="pco-like-bottom" data-role="like-bottom" hidden>' +
-                '<button type="button" class="pco-like-big" data-role="like-big" ' +
-                  'aria-pressed="false" aria-label="点赞（长按蓄力）" title="点赞（长按蓄力）">' +
-                  '<span class="pco-like-charge" aria-hidden="true"></span>' +
-                  '<span class="pco-like-heart" aria-hidden="true">' + icon('heart', 20) + '</span>' +
-                  '<span class="pco-like-label">点赞</span>' +
-                  '<span class="pco-like-num" data-role="like-bottom-count">—</span>' +
-                '</button>' +
-              '</div>' +
-            '</div>' +
-          '</section>' +
+          '<div class="pco-panes">' +
+            paneTemplate('a') +
+            paneTemplate('b') +
+          '</div>' +
           '<aside class="pco-side" aria-label="帖子回复">' +
             '<div class="pco-side-head">' +
               '<span class="pco-side-title">全部回复</span>' +
@@ -1141,7 +1265,8 @@
             '<button type="button" class="pco-rail-btn" data-act="bookmark" aria-pressed="false" title="收藏">' +
               icon('bookmark', 18) +
             '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="share" title="复制链接">' +
+            '<button type="button" class="pco-rail-btn" data-act="share" title="分享" ' +
+              'aria-haspopup="dialog">' +
               icon('share', 18) +
             '</button>' +
             '<button type="button" class="pco-rail-btn" data-act="more" title="更多操作" ' +
@@ -1157,25 +1282,21 @@
               icon('list', 18) +
             '</button>' +
             '<div class="pco-rail-menu" data-role="rail-menu" role="menu" hidden>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-detail">在详情页打开</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-newtab">在新标签页打开</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-copy">复制帖子链接</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-export">导出 Markdown</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-copy-md">复制 Markdown</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-copy-summary">复制分享摘要</button>' +
-              '<button type="button" class="pco-menu-item" role="menuitem" data-act="more-guide">功能引导</button>' +
+              railMenu +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="pco-actions">' +
           '<button type="button" class="pco-icon-btn" data-act="select" title="文本选中模式" ' +
             'aria-label="文本选中模式" aria-pressed="false">' + icon('cursor', 17) + '</button>' +
-          '<a class="pco-icon-btn" data-role="open" href="#" target="_blank" rel="noopener" ' +
-            'title="在详情页打开" aria-label="在详情页打开">' + icon('external', 17) + '</a>' +
+          '<button type="button" class="pco-icon-btn" data-act="dock" title="最小化到左侧（台前调度）" ' +
+            'aria-label="最小化到左侧">' + icon('dock', 17) + '</button>' +
           '<button type="button" class="pco-icon-btn" data-act="wide" title="加宽窗口" ' +
             'aria-label="加宽窗口" aria-pressed="false">' + icon('width', 17) + '</button>' +
           '<button type="button" class="pco-icon-btn" data-act="full" title="全屏显示" ' +
             'aria-label="全屏显示" aria-pressed="false">' + icon('full', 17) + '</button>' +
+          '<button type="button" class="pco-icon-btn" data-act="split" title="左右分屏（并排看两篇）" ' +
+            'aria-label="左右分屏" aria-pressed="false">' + icon('split', 17) + '</button>' +
           '<button type="button" class="pco-icon-btn pco-icon-btn--close" data-act="close" ' +
             'title="关闭（Esc）" aria-label="关闭">' + icon('close', 18) + '</button>' +
         '</div>' +
@@ -1228,8 +1349,14 @@
    * 避免在缩放帧里做整屏模糊采样和嵌入文档初始化。
    */
   const OPEN_SETTLE_MS = 560;
+  // 重内容（图片 / 视频 / 嵌入）的提前渲染余量：等于整段开合时长，即不再为动画让路，
+  // 数据一到就在下一轮任务里渲染，浮层打开时正文已经就位
+  const HEAVY_RENDER_LEAD_MS = 560;
   let settleTimer = null;
   let settleTasks = [];
+  let settleAt = 0;       // 本次开启动画的落定时刻（performance.now 口径）
+  let earlyTasks = [];    // 重内容提前渲染任务
+  let earlyTimer = null;
 
   /** 落定后执行；已经落定时立即执行 */
   function whenSettled(fn) {
@@ -1246,13 +1373,48 @@
     });
   }
 
+  /**
+   * 重内容提前渲染：按落定时刻倒推 HEAVY_RENDER_LEAD_MS 执行；
+   * 已经进入提前窗口或已落定则立即执行。与 whenSettled 一样只执行一次。
+   */
+  function whenSettledEarly(fn) {
+    if (!root) return;
+    if (root.classList.contains('is-settled')) { fn(); return; }
+    earlyTasks.push(fn);
+    if (earlyTimer) return;
+    // 落定时刻还没排上（缓存数据同步命中时）按标准时长估算
+    const settlePoint = settleAt || (performance.now() + Math.round(OPEN_SETTLE_MS / animSpeed));
+    const lead = Math.round(HEAVY_RENDER_LEAD_MS / animSpeed);
+    earlyTimer = setTimeout(flushEarlyTasks, Math.max(0, settlePoint - lead - performance.now()));
+  }
+
+  function flushEarlyTasks() {
+    if (earlyTimer) { clearTimeout(earlyTimer); earlyTimer = null; }
+    const tasks = earlyTasks;
+    earlyTasks = [];
+    tasks.forEach((fn) => {
+      try { fn(); } catch (e) { /* noop */ }
+    });
+  }
+
+  /** 关闭 / 切帖时丢弃还没跑的重内容渲染，避免落到已销毁的浮层上 */
+  function clearEarlyTasks() {
+    if (earlyTimer) { clearTimeout(earlyTimer); earlyTimer = null; }
+    earlyTasks = [];
+  }
+
   function settleOverlay() {
     if (!root) return;
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+    settleAt = 0;
+    // 还没到提前窗口的重内容先放进来，再走 rest 的媒体恢复流程
+    flushEarlyTasks();
     restoreHeavyMedia();
     if (pageEl) pageEl.style.willChange = '';
     root.classList.remove('is-animating');
     root.classList.add('is-settled');
+    // 落定后再决定坞要不要浮到遮罩之上（自动隐藏模式下就在这一刻抬上去）
+    syncDockVisibility();
     flushSettleTasks();
     // 落定时统一重算两侧切换按钮：禁用态（首帖 / 末帖）与贴边位置都按「此刻」的
     // 相邻列表和最终尺寸决定。build() 里那次 paintNav / paintNavOffset 发生在
@@ -1274,7 +1436,9 @@
   function scheduleSettle() {
     if (!root) return;
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
-    settleTimer = setTimeout(settleOverlay, Math.max(0, Math.round(OPEN_SETTLE_MS / animSpeed)));
+    const dur = Math.max(0, Math.round(OPEN_SETTLE_MS / animSpeed));
+    settleAt = performance.now() + dur;
+    settleTimer = setTimeout(settleOverlay, dur);
   }
 
   // ---------- 背景页面的前后景缩放 ----------
@@ -1358,7 +1522,11 @@
     // 所以统一挂到 #pco-root 下：root 自身不裁剪，且继续继承 --pco-* 设计令牌
     ['emoji', 'image', 'ai'].forEach((name) => {
       const pop = root.querySelector('[data-role="' + name + '-pop"]');
-      if (pop) root.appendChild(pop);
+      if (!pop) return;
+      root.appendChild(pop);
+      // 弹层内容异步长出来后（表情合集、图库常驻条、图片列表）尺寸会变，
+      // 贴靠位置跟着重算一次，否则会停在打开那一刻的坐标上
+      if (window.ResizeObserver) new ResizeObserver(() => placePop()).observe(pop);
     });
     mountRailAi();
     applyAiAvailability();
@@ -1383,19 +1551,36 @@
     if (wideOn) root.classList.add('is-wide');
     if (selectOn) root.classList.add('is-select');
     paintNavOffset();
-    contentEl = root.querySelector('[data-role="content"]');
+    // 两栏各自收集元素引用与滚动监听；单栏时只有 a 栏是显示的，行为与分屏前一致
+    ['a', 'b'].forEach((id) => {
+      const pane = panes[id];
+      pane.el = root.querySelector('.pco-main[data-pane="' + id + '"]');
+      if (!pane.el) return;
+      pane.scrollEl = pane.el.querySelector('[data-role="scroll"]');
+      pane.contentEl = pane.el.querySelector('[data-role="content"]');
+      pane.likeEl = pane.el.querySelector('[data-role="like-bottom"]');
+      if (pane.scrollEl) {
+        pane.scrollEl.addEventListener('scroll', () => {
+          if (pane === activePane()) onContentScroll();
+        }, { passive: true });
+      }
+      bindLikeBottom(pane);
+    });
+    focusedPane = 'a';
+    contentEl = panes.a.contentEl;
     countEl = root.querySelector('[data-role="count"]');
     syncComposerTools();
     paintViewControls();
-    const scrollBox = root.querySelector('[data-role="scroll"]');
-    if (scrollBox) scrollBox.addEventListener('scroll', onContentScroll, { passive: true });
 
     // 先把最终尺寸量出来，再倒推初始状态，保证卡片原位「长」成浮层
     const last = shell.getBoundingClientRect();
     const first = rect || { left: last.left, top: last.top, width: 0, height: 0 };
     const reduce = reducedMotion();
 
-    adoptOriginCard(current && current.id, false);
+    // 从坞缩略图恢复时，这次动画的源是左下角那张缩略图，信息流里的原始卡片并没有参与；
+    // 若还让它放大淡出，就会看到页面上的标题和正文被放大一圈再消失
+    if (pendingRestore) resetOriginCard();
+    else adoptOriginCard(current && current.id, false);
 
     const animate = !reduce && last.width > 0 && last.height > 0 &&
       first.width > 0 && first.height > 0;
@@ -1510,7 +1695,7 @@
     };
   }
 
-  function openPost(topicId, link) {
+  function openPost(topicId, link, opts) {
     if (!topicId) return;
     // 上一条浮层还在退场时又点了卡片：直接接管，沿用它占用的那条历史记录，
     // 这样这一下点击不会被丢掉，历史里也不会多堆一条
@@ -1524,30 +1709,13 @@
     // 开放接口按 id 打开时没有卡片链接：用视口中央矩形兜底，不能依赖 link 非空
     const card = link ? (link.closest('article') || link) : null;
     if (card) clearCardTilt(card);  // 摘掉悬停倾斜，保证量到未变形的矩形
-    const rect = card ? card.getBoundingClientRect() : centerOpenRect();
+    // 从左侧停靠坞恢复时，起点就是坞里那张卡片；普通打开仍从信息流卡片长出
+    const rect = (opts && opts.rect) || (card ? card.getBoundingClientRect() : centerOpenRect());
+    // 恢复用的滚动位置与回复草稿；普通打开时为 null
+    pendingRestore = (opts && opts.restore) || null;
 
     restoreFocus = document.activeElement;
-    view = {
-      topic: null,
-      posts: null,
-      sort: 'hot',
-      keyword: '',
-      // 进入即补齐整个评论区：默认就渲染已拿到的全部，剩余页后台补
-      showAll: true,
-      allLoaded: false,
-      partial: false,
-      loadingAll: false,
-      allFailed: false,
-      pendingLocate: null,
-      liked: false,
-      likeCount: 0,
-      bookmarkId: null,
-      likeBusy: false,
-      bookmarkBusy: false,
-      commentBusy: false,
-      commentLikeBusy: new Set(),
-      replyTo: null
-    };
+    view = makeView();
     current = {
       id: topicId,
       link: link,
@@ -1564,11 +1732,36 @@
     current.list = ids.indexOf(topicId) === -1 ? ids.concat([topicId]) : ids;
     try { prefetchController = new AbortController(); } catch (e) { prefetchController = null; }
 
+    // 每次打开都是全新的两栏：左栏接管当前帖子，右栏清空待命
+    splitOn = false;
+    focusedPane = 'a';
+    sideOpen = false;
+    panes.a.current = current;
+    panes.a.view = view;
+    panes.a.draft = '';
+    panes.b.current = null;
+    panes.b.view = null;
+    panes.b.draft = '';
+
     build(rect);
     bind();
     setOpenLinks(topicId);
     paintNav();
+    // 帖子坞被关掉时，最小化按钮跟着下线（设置可能在浮层打开后才改）
+    const dockBtn = root.querySelector('[data-act="dock"]');
+    if (dockBtn) dockBtn.hidden = !dockEnabled;
     loadAiConfig();
+
+    // 从坞里恢复：动画期间保留那张卡片，落定后再移除，画面才能无缝接上；
+    // 普通打开则立刻把坞藏起来，避免它压在压暗的页面上
+    if (opts && opts.restore) {
+      dockRestoring = true;
+      whenSettled(() => {
+        dockRestoring = false;
+        syncDockVisibility();
+      });
+    }
+    syncDockVisibility();
 
     // 记一条与当前 URL 相同的历史：后退键能无缝关闭，而不是离开页面
     try {
@@ -1601,55 +1794,86 @@
 
   // ============================ 6. 渲染 ============================
 
-  /** 主题数据到手：记录状态、渲染正文、刷新操作栏 */
-  function applyTopic(topic) {
-    if (!root || !topic || !view) return;
+  /** 主题数据到手：记录状态、渲染正文、刷新操作栏（paneId 指定渲染到哪一栏） */
+  function applyTopic(topic, paneId) {
+    const pane = panes[paneId || focusedPane];
+    if (!root || !topic || !pane || !pane.view) return;
+    const state = pane.view;
+    const focused = pane === activePane();
     // 先清掉上一帖的目录，避免新帖正文还在骨架屏时露出旧目录或空目录
-    resetToc();
+    if (focused) resetToc();
     const first = topic.firstPost || {};
-    view.topic = topic;
-    view.liked = !!(first.viewerState && first.viewerState.liked);
-    view.likeCount = Number(first.likeCount != null ? first.likeCount : topic.likeCount) || 0;
-    view.bookmarkId = (topic.viewerState && topic.viewerState.bookmarkId) || null;
+    state.topic = topic;
+    state.liked = !!(first.viewerState && first.viewerState.liked);
+    state.likeCount = Number(first.likeCount != null ? first.likeCount : topic.likeCount) || 0;
+    state.bookmarkId = (topic.viewerState && topic.viewerState.bookmarkId) || null;
 
-    // 含图片 / 视频 / 作品嵌入的正文等动画落定后再插入：
-    // 动画期间保留骨架占位，避免整层缩放时解码图片、初始化 iframe
+    // 含图片 / 视频 / 作品嵌入的正文：跳过开合动画的主段，在落定前的一小段余量里就渲染，
+    // 落定时内容已经就位
     const heavy = isHeavyHtml(first.cookedHtml);
     if (heavy && root.classList.contains('is-animating') && !root.classList.contains('is-settled')) {
-      if (!view.pendingHeavy) {
-        view.pendingHeavy = true;
-        whenSettled(() => {
-          if (!root || !view || view.topic !== topic) return;
-          view.pendingHeavy = false;
-          renderTopic(topic);
-          paintRail();
+      if (!state.pendingHeavy) {
+        state.pendingHeavy = true;
+        whenSettledEarly(() => {
+          if (!root || state.topic !== topic) return;
+          state.pendingHeavy = false;
+          renderTopicInto(pane, topic);
+          if (pane === activePane()) {
+            paintRail();
+            consumeRestore();
+          }
         });
       }
-      paintRail();
+      if (focused) paintRail();
       return;
     }
 
-    renderTopic(topic);
-    paintRail();
+    renderTopicInto(pane, topic);
+    if (focused) {
+      paintRail();
+      consumeRestore();
+    }
   }
 
-  function applyPosts(topic, posts) {
-    if (!root || !view || !topic) return;
-    view.posts = posts || null;
-    // 回复里带图片 / 嵌入时同样推迟到动画结束，避免侧栏内容在缩放帧里重排
+  function applyPosts(topic, posts, paneId) {
+    const pane = panes[paneId || focusedPane];
+    if (!root || !pane || !pane.view || !topic) return;
+    const state = pane.view;
+    state.posts = posts || null;
+    // 回复区只有一份（浮层右侧），只有焦点栏的内容能写进去；
+    // 后台栏先把数据存在自己的 state 里，等它成为焦点时再渲染
+    if (pane !== activePane()) return;
+    // 回复里带图片 / 嵌入时同样提前到落定前的一小段余量，避免侧栏内容在缩放主段里重排
     const heavy = !!posts && (posts.items || []).some((p) => isHeavyHtml(p && p.cookedHtml));
     if (heavy && root.classList.contains('is-animating') && !root.classList.contains('is-settled')) {
-      if (!view.pendingPosts) {
-        view.pendingPosts = true;
-        whenSettled(() => {
-          if (!root || !view || view.posts !== posts) return;
-          view.pendingPosts = false;
+      if (!state.pendingPosts) {
+        state.pendingPosts = true;
+        whenSettledEarly(() => {
+          if (!root || pane.view !== state || state.posts !== posts) return;
+          state.pendingPosts = false;
           renderComments(topic, posts, buildMentionMap(topic, posts));
         });
       }
       return;
     }
     renderComments(topic, posts, buildMentionMap(topic, posts));
+  }
+
+  /** 把某一栏的正文渲染出来：renderTopic 读全局 contentEl，这里临时换过去再还原 */
+  function renderTopicInto(pane, topic) {
+    if (!pane || !pane.contentEl) return;
+    const prev = contentEl;
+    const prevView = view;
+    contentEl = pane.contentEl;
+    view = pane.view || prevView;
+    try {
+      renderTopic(topic);
+    } finally {
+      contentEl = prev;
+      view = prevView;
+      if (pane === activePane()) contentEl = pane.contentEl;
+    }
+    if (pane.id !== 'a') pane.el.classList.add('is-loaded');
   }
 
   // ---------- 动画期间暂缓嵌入内容 ----------
@@ -1926,31 +2150,23 @@
    * 渲染帖子 / 回复里的 LaTeX。
    * 站点把 $...$ / $$...$$ 输出成 <span|div class="math"> 原始 TeX，正常页面由站点前端
    * 交给 KaTeX 渲染；浮层是独立插入的 DOM，需要自己补一次同样的渲染。
-   * KaTeX 由 overlay/vendor/katex.min.js 以内容脚本形式先行加载，样式复用站点全局 KaTeX CSS。
+   *
+   * 具体渲染统一走 shared/math-kernel.js 的 renderScope：
+   *   - 取 TeX 只看 data-tex，不看渲染后的 textContent（KaTeX 产物会掺进 MathML 注解文本）；
+   *   - 失败降级为原文并标 data-math-error，不吞掉整段正文；
+   *   - 行内不换行、块级可横向滚动，这套排版规则和编辑器、审查预览共用。
+   * 浮层这里保留 htmlAndMathml 输出，引用功能要靠 MathML 注解取回 TeX。
    */
   function renderMath(scope) {
     if (!scope) return;
-    const nodes = scope.querySelectorAll('.math:not([data-pco-math])');
-    if (!nodes.length) return;
-    const katex = window.katex;
-    if (!katex || typeof katex.render !== 'function') return;
-    nodes.forEach((el) => {
-      el.setAttribute('data-pco-math', '');
-      // 已经是 KaTeX 产物就跳过，避免二次渲染把结构冲掉
-      if (el.querySelector('.katex, .katex-display')) return;
-      const tex = (el.textContent || '').trim();
-      if (!tex) return;
-      const display = el.tagName === 'DIV';
-      try {
-        katex.render(tex, el, {
-          displayMode: display,
-          throwOnError: false,
-          strict: false
-        });
+    const K = window.PickScribeMath;
+    if (!K || typeof K.renderScope !== 'function') return;
+    K.renderScope(scope, {
+      selector: '.math',
+      markAttr: 'data-pco-math',
+      output: 'htmlAndMathml',
+      before: (el, display) => {
         el.classList.add(display ? 'pco-math-block' : 'pco-math-inline');
-      } catch (err) {
-        // 个别语法不被当前 KaTeX 支持时保留原文，不影响其余正文
-        el.textContent = tex;
       }
     });
   }
@@ -2077,9 +2293,10 @@
     // 内容与骨架交叉淡出，避免出现闪白或跳版
     root.classList.add('is-loaded');
 
-    // 目录与回到顶部要读布局，推迟到动画落定，避免在缩放帧里强制重排
+    // 目录与回到顶部要读布局，推迟到动画落定，避免在缩放帧里强制重排。
+    // 分屏时目录整块下线（两栏各有自己的标题层级，共用一个竖栏没有意义）
     whenSettled(() => {
-      if (!root || !contentEl) return;
+      if (!root || !contentEl || splitOn) return;
       buildToc();
       paintTopBtn();
     });
@@ -2151,6 +2368,177 @@
         chrome.storage.local.set({ [SETTINGS_KEY]: cfg });
       });
     } catch (e) { /* 扩展上下文失效时忽略 */ }
+  }
+
+  // ---------------------------- 6.0.1 左右分屏 ----------------------------
+
+  /** 分屏按钮、焦点描边、回复侧栏的显隐都收在这一个函数里 */
+  function paintPaneFocus() {
+    if (!root) return;
+    ['a', 'b'].forEach((id) => {
+      const el = panes[id].el;
+      if (!el) return;
+      el.classList.toggle('is-focus', splitOn && id === focusedPane);
+    });
+    root.classList.toggle('is-split', splitOn);
+    root.classList.toggle('is-split-side', splitOn && sideOpen);
+    const btn = root.querySelector('[data-act="split"]');
+    if (btn) {
+      btn.classList.toggle('is-on', splitOn);
+      btn.setAttribute('aria-pressed', splitOn ? 'true' : 'false');
+      btn.title = splitOn ? '退出分屏' : '左右分屏（并排看两篇）';
+    }
+    // 操作栏里的评论按钮在分屏时兼作回复抽屉的开关
+    const commentBtn = root.querySelector('[data-act="comment"]');
+    if (commentBtn) {
+      commentBtn.title = splitOn ? (sideOpen ? '收起回复区' : '写回复 / 看回复') : '写回复';
+    }
+  }
+
+  /** 分屏时回复侧栏默认收起，需要时再拉出来（内容始终属于焦点栏） */
+  function setSideOpen(on) {
+    if (!root) return;
+    sideOpen = !!on && splitOn;
+    root.classList.toggle('is-split-side', sideOpen);
+  }
+
+  /**
+   * 共享回复区切到当前焦点栏：排序、筛选、列表、计数、草稿一起换。
+   * 侧栏只有一份 DOM，所以焦点一换就要按新栏的 state 重画。
+   */
+  function paintSideForFocus() {
+    if (!root) return;
+    const topic = view && view.topic;
+    paintSorts();
+    if (countEl) countEl.textContent = topic ? fmtCount(topic.replyCount) : '…';
+    const filter = root.querySelector('[data-role="filter"]');
+    if (filter) filter.value = (view && view.keyword) || '';
+    const inner = root.querySelector('[data-role="comments-inner"]');
+    if (inner) {
+      if (topic && view.posts) {
+        root.classList.add('is-side-loaded');
+        root.classList.remove('is-side-error');
+        renderComments(topic, view.posts, buildMentionMap(topic, view.posts));
+      } else {
+        inner.innerHTML = '';
+        root.classList.remove('is-side-loaded', 'is-side-error');
+      }
+    }
+    if (topic) setOpenLinks(topic.id);
+    paintReplyTarget();
+    paintCommentsFoot();
+    // 草稿按栏各存一份，切栏不会把 A 栏写了一半的内容带到 B 栏
+    const draft = (activePane() && activePane().draft) || '';
+    if (composerEditor) {
+      try { composerEditor.setMarkdown(draft); } catch (e) { /* noop */ }
+    }
+  }
+
+  /** 点哪一栏，操作栏 / 回复区 / 两侧箭头就跟着哪一栏 */
+  function focusPane(id) {
+    if (!splitOn || !panes[id] || focusedPane === id) return;
+    const prev = activePane();
+    if (prev && composerEditor) prev.draft = composerMarkdown();
+    commitActivePane();
+    focusedPane = id;
+    bindActivePane();
+    paintPaneFocus();
+    paintSideForFocus();
+    paintRail();
+    paintNav();
+  }
+
+  /** 另一栏当前可用的帖子列表：空栏时借用焦点栏的栏目顺序，箭头能直接装上一篇 */
+  function paneFeedIds() {
+    if (current && current.id) return currentFeedIds();
+    const other = panes[focusedPane === 'a' ? 'b' : 'a'];
+    const ids = (other && other.current && other.current.list) ? other.current.list.slice() : [];
+    const busy = other && other.current ? String(other.current.id || '') : '';
+    return busy ? ids.filter((item) => String(item) !== busy) : ids;
+  }
+
+  /** 给第二栏装帖：id 为空时保留空态，等用户用箭头 / 坞挑一篇 */
+  function setupPaneB(id) {
+    const pane = panes.b;
+    if (!pane.el) return;
+    if (pane.current && pane.current.controller) {
+      try { pane.current.controller.abort(); } catch (e) { /* noop */ }
+    }
+    teardownMedia(pane.el);
+    if (pane.contentEl) pane.contentEl.innerHTML = '';
+    pane.el.classList.remove('is-loaded', 'is-pane-error');
+    pane.draft = '';
+    const empty = pane.el.querySelector('[data-role="pane-empty"]');
+    if (empty) empty.hidden = !!id;
+
+    const base = current || {};
+    pane.view = makeView();
+    pane.current = {
+      id: id || null,
+      link: id ? findFeedLink(id) : null,
+      scope: base.scope || null,
+      list: base.list ? base.list.slice() : [],
+      controller: null,
+      pushed: false
+    };
+    try { pane.current.controller = new AbortController(); } catch (e) { pane.current.controller = null; }
+    if (id) loadTopic(id, 'b');
+  }
+
+  function enterSplit() {
+    if (!root || !panes.b.el) return;
+    if (window.innerWidth < 900) {
+      toast('窗口太窄，分屏放不下两篇，先加宽或全屏再试', 'err');
+      return;
+    }
+    splitOn = true;
+    sideOpen = false;
+    panes.b.el.hidden = false;
+    // 第二栏默认接着当前帖子往后放；往后没有就往前，实在没有就留空态
+    const ids = currentFeedIds();
+    const index = current && current.id ? ids.indexOf(current.id) : -1;
+    let nextId = index === -1 ? null : (ids[index + 1] || ids[index - 1] || null);
+    if (nextId && current && String(nextId) === String(current.id)) nextId = null;
+    setupPaneB(nextId);
+    paintPaneFocus();
+    scheduleNavOffset();
+    toast('已开启分屏：点哪一栏，回复区就跟着哪一栏');
+  }
+
+  function exitSplit() {
+    if (!root) return;
+    splitOn = false;
+    sideOpen = false;
+    const pane = panes.b;
+    if (pane.current && pane.current.controller) {
+      try { pane.current.controller.abort(); } catch (e) { /* noop */ }
+    }
+    teardownMedia(pane.el);
+    if (pane.contentEl) pane.contentEl.innerHTML = '';
+    if (pane.el) {
+      pane.el.hidden = true;
+      pane.el.classList.remove('is-loaded', 'is-focus', 'is-pane-error');
+    }
+    const empty = pane.el && pane.el.querySelector('[data-role="pane-empty"]');
+    if (empty) empty.hidden = true;
+    pane.current = null;
+    pane.view = null;
+    pane.draft = '';
+    // 焦点收回左栏，回复区 / 操作栏跟着回去
+    const moved = focusedPane !== 'a';
+    focusedPane = 'a';
+    bindActivePane();
+    paintPaneFocus();
+    if (moved) paintSideForFocus();
+    paintRail();
+    paintNav();
+    scheduleNavOffset();
+  }
+
+  function toggleSplit() {
+    if (!root || closing) return;
+    if (splitOn) exitSplit();
+    else enterSplit();
   }
 
   /** 两侧切换按钮贴住浮层边缘；窗口太宽或全屏时退到视口内侧 */
@@ -2315,7 +2703,7 @@
   /** 目录项跳转：按标题相对滚动容器的位置换算，不受外层定位影响 */
   function jumpToHeading(idx) {
     const head = tocHeads[idx];
-    const scroll = root && root.querySelector('[data-role="scroll"]');
+    const scroll = paneScroll();
     if (!head || !scroll) return;
     const top = scroll.scrollTop +
       (head.getBoundingClientRect().top - scroll.getBoundingClientRect().top) - 14;
@@ -2395,7 +2783,7 @@
    */
   function paintTocActive() {
     if (!root || !tocHeads.length) return;
-    const scroll = root.querySelector('[data-role="scroll"]');
+    const scroll = paneScroll();
     const list = root.querySelector('[data-role="toc-list"]');
     if (!scroll || !list) return;
 
@@ -2485,13 +2873,13 @@
   function paintTopBtn() {
     if (!root) return;
     const btn = root.querySelector('[data-act="top"]');
-    const box = root.querySelector('[data-role="scroll"]');
+    const box = paneScroll();
     if (!btn || !box) return;
     btn.disabled = box.scrollTop < 240;
   }
 
   function scrollContentTop() {
-    const box = root && root.querySelector('[data-role="scroll"]');
+    const box = paneScroll();
     if (!box) return;
     box.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
@@ -2500,18 +2888,18 @@
 
   function paintNav() {
     if (!root || !current) return;
-    const ids = currentFeedIds();
-    const index = ids.indexOf(current.id);
+    const ids = paneFeedIds();
+    const index = current.id ? ids.indexOf(current.id) : -1;
     const prev = root.querySelector('[data-act="prev"]');
     const next = root.querySelector('[data-act="next"]');
     if (prev) {
-      const on = index > 0;
+      const on = index === -1 ? (splitOn && ids.length > 0) : index > 0;
       prev.disabled = !on;
       prev.title = on ? '上一个帖子（←）' : '已经是第一个帖子';
       prev.setAttribute('aria-label', prev.title);
     }
     if (next) {
-      const on = index !== -1 && index < ids.length - 1;
+      const on = index === -1 ? (splitOn && ids.length > 0) : index < ids.length - 1;
       next.disabled = !on;
       next.title = on ? '下一个帖子（→）' : '已经是最后一个帖子';
       next.setAttribute('aria-label', next.title);
@@ -2520,10 +2908,12 @@
 
   function goNeighbor(step) {
     if (!root || !current || closing) return;
-    const ids = currentFeedIds();
-    const index = ids.indexOf(current.id);
-    if (index === -1) return;
-    const target = ids[index + step];
+    const ids = paneFeedIds();
+    const index = current.id ? ids.indexOf(current.id) : -1;
+    // 空栏第一次装帖：正序从列表开头取，倒序从末尾取
+    const target = index === -1
+      ? (step > 0 ? ids[0] : ids[ids.length - 1])
+      : ids[index + step];
     if (!target) return;
     switchPost(target, step > 0 ? 'next' : 'prev');
   }
@@ -2553,7 +2943,7 @@
     }
     const likeNum = root.querySelector('[data-role="like-count"]');
     if (likeNum) likeNum.textContent = '—';
-    const bottomWrap = root.querySelector('[data-role="like-bottom"]');
+    const bottomWrap = (activePane() && activePane().likeEl) || root.querySelector('[data-role="like-bottom"]');
     if (bottomWrap) {
       bottomWrap.hidden = true;
       const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
@@ -2614,7 +3004,7 @@
     });
   }
 
-  function switchPost(topicId, dir) {
+  function switchPost(topicId, dir, opts) {
     if (!root || !current || closing || !topicId || topicId === current.id) return;
     // 切换到别的帖子时先退出全屏回复，避免把草稿带到新帖子里
     if (composerFull) toggleComposerFull(false, true);
@@ -2667,9 +3057,10 @@
 
     resetRail();
     resetPanel();
-    animateSwap(dir);
+    // 从坞切换时窗口整体收缩/展开，内容不再单独滑动
+    if (!opts || opts.swap !== false) animateSwap(dir);
 
-    const scroll = root.querySelector('[data-role="scroll"]');
+    const scroll = paneScroll();
     if (scroll) scroll.scrollTop = 0;
     const comments = root.querySelector('[data-role="comments"]');
     if (comments) comments.scrollTop = 0;
@@ -2684,6 +3075,9 @@
 
     paintNav();
     prefetchNeighbors();
+    // 换帖只动焦点栏：把新的 current / view 写回它的 pane
+    commitActivePane();
+    paintPaneFocus();
   }
 
   // ============================ 6.2 操作栏与提示 ============================
@@ -2709,8 +3103,8 @@
     const likeNum = root.querySelector('[data-role="like-count"]');
     if (likeNum) likeNum.textContent = fmtCount(view.likeCount);
 
-    // 正文底部的点赞按钮（长按蓄力）
-    const bottomWrap = root.querySelector('[data-role="like-bottom"]');
+    // 正文底部的点赞按钮（长按蓄力）：分屏时只画焦点栏那一枚
+    const bottomWrap = (activePane() && activePane().likeEl) || root.querySelector('[data-role="like-bottom"]');
     if (bottomWrap) {
       bottomWrap.hidden = false;
       const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
@@ -2744,7 +3138,29 @@
   }
 
   function toast(message, type) {
-    if (!root) return;
+    if (!root) {
+      // 原生帖子页没有浮层根节点：用独立容器承载同一套提示样式
+      let host = document.getElementById('pco-toast-root');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'pco-toast-root';
+        document.body.appendChild(host);
+      }
+      let box = host.querySelector('.pco-toast');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'pco-toast';
+        host.appendChild(box);
+      }
+      box.textContent = message;
+      box.className = 'pco-toast pco-toast--' + (type || 'ok') + ' is-show';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastTimer = null;
+        if (box) box.classList.remove('is-show');
+      }, 2400);
+      return;
+    }
     let el = root.querySelector('.pco-toast');
     if (!el) {
       el = document.createElement('div');
@@ -2791,9 +3207,10 @@
   const LIKE_CHARGE_MS = 900;
   const LIKE_HOLD_MS = 260;
 
-  function bindLikeBottom() {
+  function bindLikeBottom(pane) {
     if (!root) return;
-    const wrap = root.querySelector('[data-role="like-bottom"]');
+    const target = pane || activePane();
+    const wrap = (target && target.likeEl) || root.querySelector('[data-role="like-bottom"]');
     const btn = wrap && wrap.querySelector('[data-role="like-big"]');
     if (!btn || btn.dataset.bound === '1') return;
     btn.dataset.bound = '1';
@@ -2987,8 +3404,14 @@
     }
   }
 
-  function topicUrl() {
-    return location.origin + '/forum/post/' + encodeURIComponent(view && view.topic ? view.topic.id : '');
+  function topicUrl(topicId) {
+    let id = topicId || (view && view.topic ? view.topic.id : '');
+    if (!id) {
+      // 原生帖子页没有 view，退回当前地址里的帖子 id
+      const m = location.pathname.match(/^\/forum\/post\/([^/?#]+)/);
+      if (m) id = m[1];
+    }
+    return location.origin + '/forum/post/' + encodeURIComponent(id || '');
   }
 
   async function sharePost() {
@@ -3240,6 +3663,1715 @@
     const summary = (topic.title || '无标题帖子') + '\n\n' + (brief || '（暂无正文）') + '\n\n' + topicUrl();
     const ok = await copyPlainText(summary);
     toast(ok ? '分享摘要已复制' : '复制失败，请手动复制', ok ? 'ok' : 'err');
+  }
+
+  // ============================ 6.2.2 分享为图片 ============================
+
+  /**
+   * 用 Canvas 手绘分享图，而不是截浏览器画面：
+   * 内容脚本没有全站截图权限（chrome.tabs.captureVisibleTab 需要 <all_urls>），
+   * 站点图片 / 头像 / 表情又都是同源资源，画布不会被污染，手绘最稳。
+   */
+
+  /** 分享图固定宽度：长图与卡片同宽，共用一套排版参数 */
+  const SHARE_W = 1080;
+  /** 卡片版式的高度上限（3:4）：正文放不下就裁到上限并做底部渐隐 */
+  const SHARE_CARD_H = 1440;
+  /** 卡片版式的高度下限（2:3）：内容再少也留出基本版式，但不硬撑满 3:4 */
+  const SHARE_CARD_MIN_H = 720;
+  /** 单张图最多渲染的正文块数：超大帖只保留前段，避免内存与耗时不封顶 */
+  const SHARE_MAX_BLOCKS = 240;
+  const SHARE_MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
+
+  /** 图片按 URL 缓存已解码对象，同一张图在正文里出现多次只加载一次 */
+  const shareImgCache = new Map();
+  /** 当前预览中的分享图：{ kind, mode, data, url, blob, name } */
+  let shareState = null;
+  /** 浮层贴着哪个按钮弹出（按钮消失时退化为居中显示） */
+  let shareAnchor = null;
+  /** 触发按钮的位置快照：从菜单里点「分享为长图」时菜单会先收起，之后量不到 rect */
+  let shareAnchorRect = null;
+  /** 生成序号：连续点两次时只认最后一次的结果，避免旧图回落覆盖新图 */
+  let shareSeq = 0;
+
+  // ---------------------------- 颜色 / 字体 ----------------------------
+
+  function cssColorParts(value) {
+    const s = String(value || '').trim();
+    const m = s.match(/^rgba?\(([^)]+)\)$/i);
+    if (m) {
+      const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+      if (p.length >= 3 && !isNaN(p[0]) && !isNaN(p[1]) && !isNaN(p[2])) {
+        return {
+          rgb: [p[0] | 0, p[1] | 0, p[2] | 0],
+          alpha: p.length > 3 && !isNaN(p[3]) ? p[3] : 1
+        };
+      }
+    }
+    const h = s.match(/^#([0-9a-f]{3,8})$/i);
+    if (h) {
+      let v = h[1];
+      if (v.length === 3 || v.length === 4) v = v.split('').map((c) => c + c).join('');
+      return {
+        rgb: [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)],
+        alpha: v.length >= 8 ? parseInt(v.slice(6, 8), 16) / 255 : 1
+      };
+    }
+    return null;
+  }
+
+  function cssRgb(value, fallback) {
+    const p = cssColorParts(value);
+    return p ? p.rgb : fallback;
+  }
+
+  function cssAlpha(value) {
+    const p = cssColorParts(value);
+    return p ? p.alpha : 1;
+  }
+
+  function rgbStr(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+  function rgbaStr(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+  function mixRgb(a, b, t) {
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t)
+    ];
+  }
+
+  function rgbLum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+
+  /** 分享图配色跟随当前浮层主题（明 / 暗），不额外定义一套色板 */
+  function sharePalette() {
+    const shell = root && root.querySelector('.pco-shell');
+    const cs = shell ? getComputedStyle(shell) : null;
+    const rawBg = cs ? cs.backgroundColor : '';
+    const fg = cssRgb(cs && cs.color, [28, 29, 33]);
+    let bg = cssRgb(rawBg, [255, 255, 255]);
+    // 半透明背景（毛玻璃主题）无法直接当底色：按文字亮度倒推白 / 黑底
+    if (cssAlpha(rawBg) < 0.6) bg = rgbLum(fg) > 0.55 ? [22, 23, 27] : [255, 255, 255];
+    const dark = rgbLum(bg) < 0.45;
+    const accent = cssRgb(cs && cs.getPropertyValue('--pco-primary'), [229, 72, 77]);
+    return {
+      dark: dark,
+      bg: rgbStr(bg),
+      text: rgbStr(fg),
+      body: rgbStr(mixRgb(fg, bg, 0.08)),
+      muted: rgbStr(mixRgb(fg, bg, 0.42)),
+      dim: rgbStr(mixRgb(fg, bg, 0.6)),
+      line: rgbaStr(fg, 0.12),
+      soft: rgbaStr(fg, dark ? 0.09 : 0.05),
+      accent: rgbStr(accent),
+      accentSoft: rgbaStr(accent, dark ? 0.18 : 0.1),
+      accentFaint: rgbaStr(accent, 0.2)
+    };
+  }
+
+  /** 沿用浮层的字体栈，分享图看起来和浮层里是同一套字 */
+  function shareFamily() {
+    const shell = root && root.querySelector('.pco-shell');
+    const fam = shell ? getComputedStyle(shell).fontFamily : '';
+    return fam || 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif';
+  }
+
+  function shareFont(size, weight, italic, mono, family) {
+    return (italic ? 'italic ' : '') + (weight || 400) + ' ' + size + 'px ' +
+      (mono ? SHARE_MONO : family);
+  }
+
+  // ---------------------------- 图片加载 ----------------------------
+
+  /** 只有同源 / data: / blob: 的图片能画进画布，跨域图会污染画布导致导出失败 */
+  function isShareSafeUrl(url) {
+    return /^data:/i.test(url) || /^blob:/i.test(url) || url.indexOf(location.origin + '/') === 0;
+  }
+
+  function loadShareImage(src) {
+    const url = absUrl(src);
+    if (!url || !isShareSafeUrl(url)) return Promise.resolve(null);
+    if (shareImgCache.has(url)) return shareImgCache.get(url);
+    const job = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth ? img : null);
+      img.onerror = () => resolve(null);
+      try { img.src = url; } catch (e) { resolve(null); }
+    });
+    shareImgCache.set(url, job);
+    return job;
+  }
+
+  // ---------------------------- 公式栅格化 ----------------------------
+
+  /**
+   * 公式走 KaTeX 的 MathML：先在页面里量出尺寸，再塞进 SVG 的 foreignObject，
+   * 由浏览器原生 MathML 排版后当图片画进画布（KaTeX 的 HTML 版依赖站点样式表，
+   * 脱离文档就会散架，MathML 则只依赖系统字形，稳妥）。
+   */
+  const shareMathCache = new Map();
+
+  function rasterizeShareMath(mathEl, fontSize, color) {
+    if (!mathEl) return Promise.resolve(null);
+    const key = (mathEl.outerHTML || '') + '|' + fontSize + '|' + color;
+    if (shareMathCache.has(key)) return shareMathCache.get(key);
+    const job = new Promise((resolve) => {
+      try {
+        // 量尺寸：MathML 在文档里由浏览器排版，量完立刻撤掉
+        const holder = document.createElement('div');
+        holder.style.cssText = 'position:fixed;left:-99999px;top:0;pointer-events:none;' +
+          'font-size:' + fontSize + 'px;color:' + color + ';line-height:normal;';
+        const probe = mathEl.cloneNode(true);
+        probe.removeAttribute('style');
+        holder.appendChild(probe);
+        document.body.appendChild(holder);
+        const rect = probe.getBoundingClientRect();
+        // 留一点余量：MathML 在 SVG 里按行盒排版，字形的下伸部分会比测量值多一点，
+        // 不留余量会被 foreignObject 直接裁掉（表现为公式下半截消失）
+        const w = Math.ceil(rect.width) + 8;
+        const h = Math.ceil(rect.height) + 12;
+        holder.remove();
+        if (!w || !h || !isFinite(w) || !isFinite(h)) { resolve(null); return; }
+
+        const xml = new XMLSerializer().serializeToString(probe);
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+          '<foreignObject width="100%" height="100%">' +
+          '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;height:' + h + 'px;' +
+          'display:flex;align-items:center;justify-content:center;' +
+          'font-size:' + fontSize + 'px;color:' + color + ';line-height:normal;">' +
+          xml + '</div></foreignObject></svg>';
+        const img = new Image();
+        img.onload = () => resolve({ img: img, w: w, h: h });
+        img.onerror = () => resolve(null);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      } catch (e) { resolve(null); }
+    });
+    shareMathCache.set(key, job);
+    return job;
+  }
+
+  // ---------------------------- 正文 HTML → 排版块 ----------------------------
+
+  const SHARE_BLOCK_TAGS = {
+    P: 1, DIV: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, ASIDE: 1,
+    H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1,
+    UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1, TABLE: 1, FIGURE: 1,
+    FIGCAPTION: 1, HR: 1, DL: 1, DT: 1, DD: 1, DETAILS: 1, SUMMARY: 1
+  };
+
+  function shareBlocks(html) {
+    const box = document.createElement('div');
+    box.innerHTML = html || '';
+    const out = [];
+    walkShareBlocks(box, out, { quote: 0 });
+    return out;
+  }
+
+  function walkShareBlocks(node, out, ctx) {
+    let pending = [];
+    const flush = () => {
+      if (!pending.length) return;
+      const runs = shareRuns(pending);
+      pending = [];
+      if (runs.length) out.push({ type: 'p', runs: runs, quote: ctx.quote || 0 });
+    };
+    Array.prototype.forEach.call(node.childNodes || [], (child) => {
+      if (child.nodeType === 3) { pending.push(child); return; }
+      if (child.nodeType !== 1) return;
+      if (child.tagName === 'BR' || !SHARE_BLOCK_TAGS[child.tagName]) { pending.push(child); return; }
+      flush();
+      blockShare(child, out, ctx);
+    });
+    flush();
+  }
+
+  function blockShare(el, out, ctx) {
+    const tag = el.tagName;
+    if (/^H[1-6]$/.test(tag)) {
+      const runs = shareRuns(el.childNodes);
+      if (runs.length) {
+        out.push({ type: 'h', level: Number(tag.slice(1)), runs: runs, quote: ctx.quote || 0 });
+      }
+      return;
+    }
+    if (tag === 'UL' || tag === 'OL') {
+      listShare(el, out, ctx, tag === 'OL', 0);
+      return;
+    }
+    if (tag === 'BLOCKQUOTE') {
+      walkShareBlocks(el, out, { quote: (ctx.quote || 0) + 1 });
+      return;
+    }
+    if (tag === 'PRE') {
+      out.push({ type: 'code', text: el.textContent || '' });
+      return;
+    }
+    if (tag === 'HR') {
+      out.push({ type: 'hr' });
+      return;
+    }
+    if (tag === 'TABLE') {
+      const rows = [];
+      el.querySelectorAll('tr').forEach((tr) => {
+        const cells = [];
+        tr.querySelectorAll('th,td').forEach((td) => cells.push((td.textContent || '').trim()));
+        if (cells.length) rows.push(cells.join('   '));
+      });
+      if (rows.length) out.push({ type: 'code', text: rows.join('\n') });
+      return;
+    }
+    if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE' || tag === 'HEADER' ||
+        tag === 'FOOTER' || tag === 'ASIDE' || tag === 'FIGURE' || tag === 'DETAILS' ||
+        tag === 'SUMMARY' || tag === 'DL' || tag === 'DT' || tag === 'DD' || tag === 'FIGCAPTION') {
+      walkShareBlocks(el, out, ctx);
+      return;
+    }
+    const runs = shareRuns(el.childNodes);
+    if (runs.length) out.push({ type: 'p', runs: runs, quote: ctx.quote || 0 });
+  }
+
+  function listShare(el, out, ctx, ordered, depth) {
+    let index = Number(el.getAttribute('start') || 1) || 1;
+    Array.prototype.forEach.call(el.children || [], (li) => {
+      if (li.tagName !== 'LI') return;
+      // 列表项自己的行内内容：嵌套列表单独递归，不并入这段文字
+      const holder = document.createElement('div');
+      Array.prototype.forEach.call(li.childNodes, (c) => {
+        if (c.nodeType === 1 && (c.tagName === 'UL' || c.tagName === 'OL')) return;
+        holder.appendChild(c.cloneNode(true));
+      });
+      const runs = shareRuns(holder.childNodes);
+      const marker = ordered ? ((index++) + '.') : '•';
+      if (runs.length) {
+        out.push({ type: 'li', runs: runs, marker: marker, depth: depth, quote: ctx.quote || 0 });
+      }
+      Array.prototype.forEach.call(li.children || [], (c) => {
+        if (c.tagName === 'UL' || c.tagName === 'OL') {
+          listShare(c, out, ctx, c.tagName === 'OL', depth + 1);
+        }
+      });
+    });
+  }
+
+  /** 行内节点 → 富文本片段（粗体 / 斜体 / 删除线 / 行内代码 / 链接 / @提及 / 图片） */
+  function shareRuns(nodes) {
+    const runs = [];
+    const sameStyle = (a, b) => !!a.bold === !!b.bold && !!a.italic === !!b.italic &&
+      !!a.strike === !!b.strike && !!a.mono === !!b.mono && !!a.link === !!b.link &&
+      !!a.mention === !!b.mention;
+
+    /** cookedHtml 里 @ 只有 @{uuid} 占位：先用浮层已渲染的 DOM，再退缓存 / 短 id */
+    const mentionName = (id) => {
+      if (!id) return '';
+      const dom = mentionNameFromDom(id);
+      if (dom) return dom;
+      const hit = mentionNames.get(id);
+      return (hit && hit.name) || '';
+    };
+    const mentionText = (id) => '@' + (mentionName(id) || shortMentionId(id) || '');
+    const fixMentionText = (s) => s.indexOf('@{') === -1
+      ? s
+      : s.replace(/@\{([0-9a-zA-Z-]{4,})\}/g, (m, id) => mentionText(id));
+
+    const pushText = (text, style) => {
+      const s = fixMentionText(String(text || ''));
+      if (!s) return;
+      const last = runs[runs.length - 1];
+      if (last && !last.img && sameStyle(last, style)) { last.text += s; return; }
+      runs.push(Object.assign({ text: s }, style));
+    };
+
+    const walkNode = (node, style) => {
+      if (node.nodeType === 3) {
+        pushText((node.nodeValue || '').replace(/[ \t\r\n]+/g, ' '), style);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const el = node;
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'br') { pushText('\n', style); return; }
+      // 公式：优先把 KaTeX 的 MathML 直接栅格化成图片；没有 MathML 才退回 TeX 文本
+      if (el.classList && el.classList.contains('katex')) {
+        const math = el.querySelector('math');
+        if (math) {
+          const display = !!(el.closest && el.closest('.katex-display')) ||
+            !!(el.classList.contains('katex-display'));
+          runs.push({ math: math.cloneNode(true), display: display });
+          return;
+        }
+        const tex = el.querySelector('annotation[encoding="application/x-tex"]');
+        pushText(tex ? '$' + (tex.textContent || '').trim() + '$' : (el.textContent || ''), style);
+        return;
+      }
+      // @提及：整体作为一个词元，不拆字、不折词，整段带浅色胶囊
+      if (el.classList && el.classList.contains('markdown-user-mention')) {
+        const id = el.getAttribute('data-user-id') || '';
+        const raw = (el.textContent || '').trim().replace(/^@/, '');
+        const name = raw && raw.indexOf('{') === -1 ? raw : mentionName(id);
+        runs.push({ text: '@' + (name || shortMentionId(id) || ''), mention: true });
+        return;
+      }
+      if (tag === 'img') {
+        const src = el.getAttribute('src') || el.getAttribute('data-src') ||
+          el.getAttribute('data-original') || '';
+        if (src) {
+          runs.push({
+            img: absUrl(src),
+            alt: el.getAttribute('alt') || '',
+            emoji: !!(el.classList && el.classList.contains('markdown-emoji'))
+          });
+        }
+        return;
+      }
+      const next = Object.assign({}, style);
+      if (tag === 'strong' || tag === 'b') next.bold = true;
+      if (tag === 'em' || tag === 'i') next.italic = true;
+      if (tag === 'del' || tag === 's' || tag === 'strike') next.strike = true;
+      if (tag === 'code') next.mono = true;
+      if (tag === 'a') next.link = true;
+      Array.prototype.forEach.call(el.childNodes || [], (c) => walkNode(c, next));
+    };
+
+    Array.prototype.forEach.call(nodes || [], (n) => walkNode(n, {}));
+    return runs.filter((r) => r.img || r.math || r.mention || (r.text && (r.text.trim() || r.text === '\n')));
+  }
+
+  /** 浮层里已经渲染出的 @ 用户名（正文 / 评论都查），没渲染过就返回空 */
+  function mentionNameFromDom(id) {
+    if (!id) return '';
+    const scope = root || document;
+    const nodes = scope.querySelectorAll('span.markdown-user-mention[data-user-id]');
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute('data-user-id') !== id) continue;
+      const t = (nodes[i].textContent || '').trim().replace(/^@/, '');
+      if (t && t.indexOf('{') === -1) return t;
+    }
+    return '';
+  }
+
+  // ---------------------------- 版式参数 ----------------------------
+
+  function shareSpec(mode) {
+    if (mode === 'card') {
+      return {
+        mode: mode, pad: 84, content: SHARE_W - 168,
+        titleSize: 50, titleLine: 68, titleMax: 3,
+        body: 26, bodyLine: 46, para: 18,
+        hSizes: [36, 31, 27, 24, 22, 21], hLines: [48, 42, 36, 32, 30, 28],
+        codeSize: 19, codeLine: 32, codePad: 22
+      };
+    }
+    return {
+      mode: 'long', pad: 64, content: SHARE_W - 128,
+      titleSize: 42, titleLine: 58, titleMax: 8,
+      body: 22, bodyLine: 39, para: 20,
+      hSizes: [33, 28, 24, 21, 20, 19], hLines: [46, 40, 34, 30, 28, 26],
+      codeSize: 18, codeLine: 30, codePad: 20
+    };
+  }
+
+  /** 等宽文本按可用宽度硬折行（代码块 / 表格） */
+  function wrapMono(ctx, text, maxW, fontStr) {
+    ctx.font = fontStr;
+    const out = [];
+    String(text).split('\n').forEach((raw) => {
+      let line = '';
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw.charAt(i);
+        const test = line + ch;
+        if (line && ctx.measureText(test).width > maxW) { out.push(line); line = ch; }
+        else line = test;
+      }
+      out.push(line);
+    });
+    return out;
+  }
+
+  // ---------------------------- 排版 ----------------------------
+
+  /**
+   * 分享图排版：只测量并生成绘制指令（ops），不直接画。
+   * 这样高度未知时也能先排完，再按结果开画布。
+   */
+  function shareLayout(ctx, spec, pal, kind, data) {
+    const family = shareFamily();
+    const mode = spec.mode;
+    const W = SHARE_W;
+    let ops = [];
+    let y = 0;
+
+    const font = (size, weight, italic, mono) =>
+      shareFont(size, weight, italic, mono, family);
+
+    // ---- 行内片段 → 词元 ----
+    const tokenize = (text) => {
+      const out = [];
+      let buf = '';
+      const flush = () => { if (buf) { out.push({ text: buf }); buf = ''; } };
+      String(text || '').split('').forEach((ch) => {
+        if (ch === '\n') { flush(); out.push({ br: true }); return; }
+        if (ch === ' ') { flush(); out.push({ text: ' ', space: true }); return; }
+        // 中日韩字符与全角标点逐字断行，拉丁文按词断行
+        if (/[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch)) {
+          flush(); out.push({ text: ch }); return;
+        }
+        buf += ch;
+      });
+      flush();
+      return out;
+    };
+
+    const itemsOf = (runs, opt) => {
+      const out = [];
+      (runs || []).forEach((r) => {
+        if (r.math !== undefined) {
+          out.push({ math: r._math || null, size: opt.size, lh: opt.lineHeight });
+          return;
+        }
+        if (r.img) {
+          out.push({ img: r._img || null, emoji: !!r.emoji, size: opt.size, lh: opt.lineHeight });
+          return;
+        }
+        if (r.mention) {
+          out.push({
+            text: r.text, font: font(opt.size, opt.weight, false, false),
+            lh: opt.lineHeight, size: opt.size, color: pal.accent, mention: true
+          });
+          return;
+        }
+        if (r.text == null) return;
+        const size = r.mono ? Math.round(opt.size * 0.9) : opt.size;
+        const weight = r.bold ? 700 : opt.weight;
+        const f = font(size, weight, r.italic, r.mono);
+        const lh = r.mono ? Math.round(opt.lineHeight * 0.94) : opt.lineHeight;
+        const base = {
+          font: f, lh: lh, size: size,
+          color: r.link ? pal.accent : opt.color,
+          code: !!r.mono, strike: !!r.strike, underline: !!r.link
+        };
+        tokenize(r.text).forEach((t) => out.push(Object.assign({}, base, t)));
+      });
+      return out;
+    };
+
+    const buildLines = (items, opt) => {
+      const lines = [];
+      let cur = { items: [], width: 0, height: 0 };
+      const breakLine = () => { lines.push(cur); cur = { items: [], width: 0, height: 0 }; };
+      items.forEach((it) => {
+        if (it.br) { breakLine(); return; }
+        // 公式：整块当行内图片，超宽按比例缩到内容宽度
+        if (it.math) {
+          const m = it.math;
+          if (!m) return;
+          let mw = m.w;
+          let mh = m.h;
+          if (mw > opt.width) {
+            const k = opt.width / mw;
+            mw = opt.width;
+            mh = Math.max(1, Math.round(mh * k));
+          }
+          if (cur.items.length && cur.width + mw > opt.width) breakLine();
+          cur.items.push({ math: m, w: mw, h: mh });
+          cur.width += mw;
+          cur.height = Math.max(cur.height, mh);
+          return;
+        }
+        if (it.img) {
+          if (!it.img) return;
+          if (it.emoji) {
+            const es = Math.round(opt.size * 1.25);
+            if (cur.items.length && cur.width + es > opt.width) breakLine();
+            cur.items.push({ img: it.img, w: es, h: es });
+            cur.width += es;
+            cur.height = Math.max(cur.height, es);
+            return;
+          }
+          const nw = it.img.naturalWidth || 1;
+          const nh = it.img.naturalHeight || 1;
+          const iw = Math.min(nw, opt.width);
+          const ih = Math.round(iw * nh / Math.max(1, nw));
+          if (cur.items.length && cur.width + iw > opt.width) breakLine();
+          cur.items.push({ img: it.img, w: iw, h: ih });
+          cur.width += iw;
+          cur.height = Math.max(cur.height, ih);
+          breakLine();
+          return;
+        }
+        ctx.font = it.font;
+        // @提及整体带浅色胶囊，量宽时把左右内边距算进去
+        const w = ctx.measureText(it.text).width + (it.mention ? 12 : 0);
+        if (!cur.items.length && it.space) return;
+        if (cur.width + w > opt.width && cur.items.length) {
+          breakLine();
+          if (it.space) return;
+        }
+        cur.items.push({
+          text: it.text, font: it.font, color: it.color,
+          code: it.code, strike: it.strike, underline: it.underline,
+          mention: !!it.mention, size: it.size, w: w
+        });
+        cur.width += w;
+        cur.height = Math.max(cur.height, it.lh);
+      });
+      if (cur.items.length) lines.push(cur);
+      return lines;
+    };
+
+    /** 最后一行放不下时按宽度截断并补省略号 */
+    const trimEllipsis = (items, opt) => {
+      const f = font(opt.size, opt.weight, false, false);
+      ctx.font = f;
+      const ew = ctx.measureText('…').width;
+      const kept = [];
+      let acc = 0;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.img) { kept.push(it); acc += it.w; continue; }
+        if (acc + it.w + ew > opt.width) break;
+        kept.push(it);
+        acc += it.w;
+      }
+      kept.push({ text: '…', font: f, color: opt.color, w: ew, size: opt.size });
+      return kept;
+    };
+
+    /** 把一段行内内容按当前 y 落成绘制指令，返回消耗的高度 */
+    const placeRuns = (runs, opt) => {
+      const lines = buildLines(itemsOf(runs, opt), opt);
+      if (!lines.length) return 0;
+      let limit = lines.length;
+      let cut = false;
+      if (opt.maxLines && lines.length > opt.maxLines) { limit = opt.maxLines; cut = true; }
+      let total = 0;
+      for (let i = 0; i < limit; i++) total += lines[i].height || opt.lineHeight;
+      // 用局部 ly 走行，全局 y 交给调用方按返回值推进，避免高度被加两遍
+      let ly = y;
+      for (let i = 0; i < limit; i++) {
+        const ln = lines[i];
+        const lh = ln.height || opt.lineHeight;
+        const items = (cut && i === limit - 1) ? trimEllipsis(ln.items, opt) : ln.items;
+        let x = opt.x;
+        if (opt.align === 'center') {
+          const lw = items.reduce((s, it) => s + it.w, 0);
+          x = opt.x + Math.max(0, (opt.width - lw) / 2);
+        }
+        items.forEach((it) => {
+          // 公式：栅格化后的图片，按行高垂直居中
+          if (it.math) {
+            ops.push({
+              type: 'img', img: it.math.img, x: x, y: ly + (lh - it.h) / 2,
+              w: it.w, h: it.h, radius: 0
+            });
+            x += it.w;
+            return;
+          }
+          if (it.img) {
+            ops.push({ type: 'img', img: it.img, x: x, y: ly + (lh - it.h) / 2, w: it.w, h: it.h, radius: 14 });
+            x += it.w;
+            return;
+          }
+          // @提及：浅色圆角底 + 强调色文字
+          if (it.mention) {
+            const ph = Math.round(it.size * 1.62);
+            ops.push({
+              type: 'rect', x: x, y: ly + (lh - ph) / 2, w: it.w, h: ph,
+              radius: 6, fill: pal.soft
+            });
+            ops.push({
+              type: 'text', text: it.text, x: x + 6,
+              y: ly + (lh + it.size * 0.72) / 2,
+              font: it.font, color: it.color
+            });
+            x += it.w;
+            return;
+          }
+          const baseline = ly + (lh + it.size * 0.72) / 2;
+          if (it.code) {
+            ops.push({
+              type: 'rect', x: x - 4, y: ly + (lh - it.size * 1.55) / 2,
+              w: it.w + 8, h: it.size * 1.55, radius: 5, fill: pal.soft
+            });
+          }
+          ops.push({
+            type: 'text', text: it.text, x: x, y: baseline,
+            font: it.font, color: it.color, underline: it.underline
+          });
+          if (it.strike) {
+            ops.push({ type: 'rule', x1: x, x2: x + it.w, y: baseline - it.size * 0.28, color: it.color });
+          }
+          x += it.w;
+        });
+        ly += lh;
+      }
+      return total;
+    };
+
+    // ---- 顶部品牌行 ----
+    const brand = (x, top, rightLabel) => {
+      ops.push({ type: 'dot', x: x + 6, y: top + 12, r: 6, fill: pal.accent });
+      ops.push({ type: 'text', text: 'PickScribe', x: x + 22, y: top + 19, font: font(21, 700), color: pal.text });
+      if (rightLabel) {
+        const fd = font(18, 400);
+        ctx.font = fd;
+        const rw = ctx.measureText(rightLabel).width;
+        ops.push({
+          type: 'text', text: rightLabel, x: x + spec.content - rw, y: top + 19,
+          font: fd, color: pal.dim
+        });
+      }
+    };
+
+    // ---- 作者行 ----
+    const authorRow = (x, size) => {
+      const top = y;
+      ops.push({
+        type: 'avatar', x: x, y: top, w: size, h: size,
+        img: data._avatar || null, initial: data.initial || '',
+        fill: pal.soft, color: pal.muted,
+        font: font(Math.round(size * 0.44), 600)
+      });
+      const tx = x + size + 22;
+      ops.push({
+        type: 'text', text: data.author || '匿名用户', x: tx,
+        y: top + size * 0.46, font: font(24, 600), color: pal.text
+      });
+      if (data.meta) {
+        ops.push({
+          type: 'text', text: data.meta, x: tx,
+          y: top + size * 0.46 + 26, font: font(18, 400), color: pal.dim
+        });
+      }
+      return size;
+    };
+
+    // ---- 正文块循环 ----
+    const blockLoop = (x, width) => {
+      let count = 0;
+      (data.blocks || []).forEach((b) => {
+        if (count++ >= SHARE_MAX_BLOCKS) return;
+        if (b.type === 'h') {
+          const lv = Math.max(1, Math.min(6, b.level || 2));
+          y += lv <= 2 ? 16 : 10;
+          y += placeRuns(b.runs, {
+            x: x, width: width, size: spec.hSizes[lv - 1], weight: 700,
+            lineHeight: spec.hLines[lv - 1], color: pal.text
+          }) + 14;
+          return;
+        }
+        if (b.type === 'code') {
+          const raw = String(b.text || '').replace(/\n+$/, '');
+          if (!raw.trim()) return;
+          const f = font(spec.codeSize, 400, false, true);
+          const lines = wrapMono(ctx, raw, width - spec.codePad * 2, f);
+          if (!lines.length) return;
+          const lh = spec.codeLine;
+          const boxH = lines.length * lh + spec.codePad * 2;
+          ops.push({ type: 'rect', x: x, y: y, w: width, h: boxH, radius: 14, fill: pal.soft });
+          lines.forEach((ln, i) => {
+            ops.push({
+              type: 'text', text: ln, x: x + spec.codePad,
+              y: y + spec.codePad + lh * i + lh * 0.5 + spec.codeSize * 0.36,
+              font: f, color: pal.body
+            });
+          });
+          y += boxH + spec.para;
+          return;
+        }
+        if (b.type === 'hr') {
+          y += 16;
+          ops.push({ type: 'rect', x: x, y: y, w: width, h: 1, radius: 0.5, fill: pal.line });
+          y += 24;
+          return;
+        }
+        // 段落 / 列表项 / 引用
+        const inset = b.type === 'li'
+          ? 26 + (b.depth || 0) * 28
+          : (b.quote ? 26 : 0);
+        const before = y;
+        if (b.type === 'li') {
+          ops.push({
+            type: 'text', text: b.marker || '•', x: x,
+            y: y + spec.bodyLine / 2 + spec.body * 0.36,
+            font: font(spec.body, 400), color: pal.muted
+          });
+        }
+        const used = placeRuns(b.runs, {
+          x: x + inset, width: width - inset, size: spec.body, weight: 400,
+          lineHeight: spec.bodyLine, color: b.quote ? pal.muted : pal.body
+        });
+        if (b.quote && used > 8) {
+          ops.push({
+            type: 'rect', x: x + 6, y: before + 4, w: 4, h: used - 8,
+            radius: 2, fill: pal.accent
+          });
+        }
+        y += used + spec.para;
+      });
+    };
+
+    // ---- 长图页脚 ----
+    const footerLong = (x, width) => {
+      ops.push({ type: 'text', text: '原文链接', x: x, y: y + 4, font: font(18, 600), color: pal.muted });
+      y += 28;
+      y += placeRuns([{ text: data.url, link: true }], {
+        x: x, width: width, size: 18, weight: 400, lineHeight: 28, color: pal.dim, maxLines: 2
+      });
+      y += 24;
+      const f = font(18, 400);
+      ctx.font = f;
+      const txt = '由 PickScribe 浮层分享 · Pickcat 社区';
+      const tw = ctx.measureText(txt).width;
+      ops.push({ type: 'text', text: txt, x: x + width - tw, y: y + 4, font: f, color: pal.dim });
+      y += 26;
+    };
+
+    // ---- 卡片底部链接胶囊 ----
+    const footerCard = (x, width, top) => {
+      ops.push({ type: 'rect', x: x, y: top, w: width, h: 88, radius: 44, fill: pal.soft });
+      ops.push({ type: 'dot', x: x + 36, y: top + 44, r: 7, fill: pal.accent });
+      const f = font(20, 500);
+      ctx.font = f;
+      let text = String(data.url || '');
+      const maxW = width - 108;
+      if (ctx.measureText(text).width > maxW) {
+        while (text.length > 6 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+        text += '…';
+      }
+      ops.push({ type: 'text', text: text, x: x + 58, y: top + 52, font: f, color: pal.text });
+    };
+
+    // ---- 长图版式 ----
+    const layoutLong = () => {
+      y = spec.pad;
+      brand(spec.pad, y, kind === 'post' ? '社区帖子' : '社区回复');
+      y += 58;
+
+      if (kind === 'post') {
+        y += placeRuns([{ text: data.title || '', bold: true }], {
+          x: spec.pad, width: spec.content, size: spec.titleSize, weight: 700,
+          lineHeight: spec.titleLine, color: pal.text, maxLines: spec.titleMax
+        }) + 28;
+      } else {
+        y += placeRuns([{ text: data.title || '', bold: true }], {
+          x: spec.pad, width: spec.content, size: 30, weight: 700,
+          lineHeight: 42, color: pal.text
+        }) + 24;
+      }
+
+      y += authorRow(spec.pad, kind === 'post' ? 56 : 60) + 26;
+
+      if (kind === 'comment' && data.replyTo) {
+        y += placeRuns([{ text: '回复 @' + data.replyTo }], {
+          x: spec.pad, width: spec.content, size: 20, weight: 400,
+          lineHeight: 30, color: pal.muted
+        }) + 12;
+      }
+
+      ops.push({ type: 'rect', x: spec.pad, y: y, w: spec.content, h: 1, radius: 0.5, fill: pal.line });
+      y += 34;
+
+      blockLoop(spec.pad, spec.content);
+
+      y += 14;
+      ops.push({ type: 'rect', x: spec.pad, y: y, w: spec.content, h: 1, radius: 0.5, fill: pal.line });
+      y += 28;
+      footerLong(spec.pad, spec.content);
+      y += spec.pad;
+    };
+
+    // ---- 卡片版式（高度跟着内容走，最多撑到 3:4） ----
+    const layoutCard = () => {
+      y = spec.pad;
+      brand(spec.pad, y, 'pickcat.dao3.fun');
+      y += 88;
+
+      if (kind === 'comment') {
+        // 评论卡片：弯引号装饰 + 更大正文，署名压到正文之后
+        ops.push({
+          type: 'text', text: '“', x: spec.pad - 12, y: y + 110,
+          font: '700 150px Georgia, "Times New Roman", serif', color: pal.accentFaint
+        });
+        y += 104;
+        spec.body = 28;
+        spec.bodyLine = 50;
+      } else {
+        y += placeRuns([{ text: data.title || '', bold: true }], {
+          x: spec.pad, width: spec.content, size: spec.titleSize, weight: 700,
+          lineHeight: spec.titleLine, color: pal.text, maxLines: spec.titleMax
+        }) + 34;
+        y += authorRow(spec.pad, 76) + 30;
+      }
+      const bodyTop = y;
+
+      // 正文只排一次：排完就知道内容有多高，卡片高度按它收
+      const outer = ops;
+      const inner = [];
+      ops = inner;
+      y = bodyTop;
+      blockLoop(spec.pad, spec.content);
+      const contentBottom = y;
+      ops = outer;
+      y = contentBottom;
+
+      // 短内容按实际行高收高（下限 2:3），长内容最多到 3:4 再裁剪
+      const minBody = kind === 'comment' ? 140 : 120;
+      // 正文底部到页脚顶部的留白：评论卡要容纳「署名 + 间距」，帖子卡只有间距
+      const gapAfterBody = kind === 'comment' ? 26 + 76 + 40 : 40;
+      // 上限 3:4 时正文区还能占多高，超出就裁剪 + 渐隐
+      const maxBody = (SHARE_CARD_H - spec.pad - 88 - gapAfterBody) - bodyTop;
+      const bodyH = Math.max(minBody, Math.min(maxBody, contentBottom - bodyTop));
+      const H = Math.min(SHARE_CARD_H, Math.max(SHARE_CARD_MIN_H,
+        Math.ceil(bodyTop + bodyH + gapAfterBody + 88 + spec.pad)));
+      const footerTop = H - spec.pad - 88;
+      const authorTop = footerTop - 40 - 76;
+
+      const overflow = contentBottom > bodyTop + bodyH + 1;
+      ops.push({ type: 'clip', x: spec.pad, y: bodyTop, w: spec.content, h: bodyH });
+      inner.forEach((o) => ops.push(o));
+      ops.push({ type: 'unclip' });
+      if (overflow) {
+        ops.push({
+          type: 'fade', x: spec.pad, y: bodyTop + bodyH - 150, w: spec.content, h: 150, color: pal.bg
+        });
+      }
+
+      if (kind === 'comment') {
+        const keep = y;
+        y = authorTop;
+        authorRow(spec.pad, 76);
+        y = keep;
+      }
+
+      footerCard(spec.pad, spec.content, footerTop);
+      y = H;
+
+      // 氛围光铺在最底层：头部与正文已经落进 ops，这里补到最前面，避免盖住文字
+      ops = [
+        { type: 'glow', x: W - 30, y: 10, r: 380, color: pal.accentSoft },
+        { type: 'glow', x: 20, y: H + 60, r: 320, color: pal.accentSoft }
+      ].concat(ops);
+    };
+
+    if (mode === 'card') layoutCard();
+    else layoutLong();
+
+    return { ops: ops, height: Math.ceil(y) };
+  }
+
+  // ---------------------------- 绘制 ----------------------------
+
+  function shareRoundRect(c, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+    c.beginPath();
+    if (typeof c.roundRect === 'function') { c.roundRect(x, y, w, h, rr); return; }
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
+  function paintShareOps(c, ops) {
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    ops.forEach((op) => {
+      if (op.type === 'text') {
+        c.font = op.font;
+        c.fillStyle = op.color;
+        c.fillText(op.text, op.x, op.y);
+        if (op.underline) {
+          const w = c.measureText(op.text).width;
+          c.strokeStyle = op.color;
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(op.x, op.y + 4);
+          c.lineTo(op.x + w, op.y + 4);
+          c.stroke();
+        }
+        return;
+      }
+      if (op.type === 'rect') {
+        c.fillStyle = op.fill;
+        shareRoundRect(c, op.x, op.y, op.w, op.h, op.radius);
+        c.fill();
+        return;
+      }
+      if (op.type === 'dot') {
+        c.fillStyle = op.fill;
+        c.beginPath();
+        c.arc(op.x, op.y, op.r, 0, Math.PI * 2);
+        c.fill();
+        return;
+      }
+      if (op.type === 'rule') {
+        c.strokeStyle = op.color;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(op.x1, op.y);
+        c.lineTo(op.x2, op.y);
+        c.stroke();
+        return;
+      }
+      if (op.type === 'img') {
+        if (!op.img) return;
+        c.save();
+        shareRoundRect(c, op.x, op.y, op.w, op.h, op.radius || 0);
+        c.clip();
+        c.drawImage(op.img, op.x, op.y, op.w, op.h);
+        c.restore();
+        return;
+      }
+      if (op.type === 'avatar') {
+        c.save();
+        shareRoundRect(c, op.x, op.y, op.w, op.h, op.w / 2);
+        c.clip();
+        if (op.img) {
+          const iw = op.img.naturalWidth || op.w;
+          const ih = op.img.naturalHeight || op.h;
+          const s = Math.max(op.w / iw, op.h / ih);
+          c.drawImage(op.img, op.x + (op.w - iw * s) / 2, op.y + (op.h - ih * s) / 2, iw * s, ih * s);
+        } else {
+          c.fillStyle = op.fill;
+          c.fillRect(op.x, op.y, op.w, op.h);
+          c.font = op.font;
+          c.fillStyle = op.color;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(op.initial || '?', op.x + op.w / 2, op.y + op.h / 2 + 1);
+          c.textAlign = 'left';
+          c.textBaseline = 'alphabetic';
+        }
+        c.restore();
+        return;
+      }
+      if (op.type === 'clip') {
+        c.save();
+        c.beginPath();
+        c.rect(op.x, op.y, op.w, op.h);
+        c.clip();
+        return;
+      }
+      if (op.type === 'unclip') { c.restore(); return; }
+      if (op.type === 'glow') {
+        const g = c.createRadialGradient(op.x, op.y, 0, op.x, op.y, op.r);
+        g.addColorStop(0, op.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g;
+        c.fillRect(op.x - op.r, op.y - op.r, op.r * 2, op.r * 2);
+        return;
+      }
+      if (op.type === 'fade') {
+        const p = cssRgb(op.color, [255, 255, 255]);
+        const g = c.createLinearGradient(0, op.y, 0, op.y + op.h);
+        g.addColorStop(0, rgbaStr(p, 0));
+        g.addColorStop(1, rgbaStr(p, 1));
+        c.fillStyle = g;
+        c.fillRect(op.x, op.y, op.w, op.h);
+      }
+    });
+  }
+
+  // ---------------------------- 组装分享数据 ----------------------------
+
+  /** topic 不传时用浮层当前打开的帖子；原生帖子页直接把接口结果传进来 */
+  function shareTopicData(topicArg) {
+    const topic = topicArg || (view && view.topic);
+    if (!topic) return null;
+    const first = topic.firstPost || {};
+    const author = topic.author || first.author || {};
+    const created = first.createdAt || first.publishedAt || topic.createdAt;
+    const meta = [];
+    const date = formatDate(created) || timeAgo(created);
+    if (date) meta.push(date);
+    if (Number(topic.likeCount)) meta.push(fmtCount(topic.likeCount) + ' 赞');
+    if (Number(topic.postCount)) meta.push(fmtCount(topic.postCount) + ' 回复');
+    const name = userName(author);
+    const blocks = shareBlocks(first.cookedHtml || '');
+    if (!blocks.length) blocks.push({ type: 'p', runs: [{ text: '（本帖暂无正文）' }], quote: 0 });
+    return {
+      title: topic.title || '无标题帖子',
+      author: name || (author.id ? shortMentionId(author.id) : '匿名用户'),
+      initial: String(name || '?').slice(0, 1),
+      avatar: absUrl(author.avatar && author.avatar.url),
+      meta: meta.join(' · '),
+      url: topicUrl(topic.id),
+      replyTo: '',
+      blocks: blocks
+    };
+  }
+
+  /** postsArg 是原生帖子页刚拉到的回复列表，用来找「回复了谁」 */
+  function shareCommentData(post, postsArg) {
+    if (!post) return null;
+    const a = post.author || {};
+    const parentNo = Number(post.replyToPostNumber) || 1;
+    let parent = parentNo > 1 ? findCommentPost(parentNo, '') : null;
+    if (!parent && parentNo > 1 && Array.isArray(postsArg)) {
+      parent = postsArg.find((p) => Number(p.postNumber) === parentNo) || null;
+    }
+    const meta = [];
+    const t = timeAgo(post.createdAt);
+    if (t) meta.push(t);
+    if (post.pinned) meta.push('置顶');
+    meta.push('#' + (post.postNumber || ''));
+    const name = userName(a);
+    const blocks = shareBlocks(post.cookedHtml || '');
+    if (!blocks.length) blocks.push({ type: 'p', runs: [{ text: '（这条回复已被删除）' }], quote: 0 });
+    return {
+      title: '#' + (post.postNumber || '') + ' 楼',
+      author: name || (a.id ? shortMentionId(a.id) : '已删除用户'),
+      initial: String(name || '?').slice(0, 1),
+      avatar: absUrl(a.avatar && a.avatar.url),
+      meta: meta.join(' · '),
+      url: topicUrl(),
+      replyTo: parent
+        ? (userName(parent.author) || shortMentionId(parent.author && parent.author.id))
+        : '',
+      blocks: blocks
+    };
+  }
+
+  // ---------------------------- 生成图片 ----------------------------
+
+  async function buildShareCanvas(kind, mode, data) {
+    const pal = sharePalette();
+    const spec = shareSpec(mode);
+
+    // 先把正文里的图片、公式与头像准备好，排版时才能拿到宽高
+    const jobs = [];
+    (data.blocks || []).forEach((b) => {
+      (b.runs || []).forEach((r) => {
+        if (r.img && r._img === undefined) {
+          r._img = null;
+          jobs.push(loadShareImage(r.img).then((img) => { r._img = img; }));
+        }
+        if (r.math && r._math === undefined) {
+          r._math = null;
+          jobs.push(rasterizeShareMath(r.math, spec.body, pal.body).then((m) => { r._math = m; }));
+        }
+      });
+    });
+    jobs.push(loadShareImage(data.avatar).then((img) => { data._avatar = img; }));
+    await Promise.all(jobs);
+
+    const mctx = document.createElement('canvas').getContext('2d');
+    const out = shareLayout(mctx, spec, pal, kind, data);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = SHARE_W;
+    canvas.height = Math.max(320, out.height);
+    const c = canvas.getContext('2d');
+    c.fillStyle = pal.bg;
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    paintShareOps(c, out.ops);
+    return canvas;
+  }
+
+  function shareCanvasToBlob(canvas) {
+    return new Promise((resolve) => {
+      try {
+        if (!canvas.toBlob) { resolve(null); return; }
+        canvas.toBlob((b) => resolve(b), 'image/png');
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  // ---------------------------- 临时浮层（分享面板） ----------------------------
+  // 用贴着按钮弹出的临时小浮层，不做全屏模态：不打断阅读，点空白 / Esc / 切路由即消失。
+  // 面板挂在 body 上（#pco-share-root），浮层与原生帖子页共用同一套。
+
+  function ensureShareLayer() {
+    let host = document.getElementById('pco-share-root');
+    if (host) return host.querySelector('[data-role="share"]');
+    host = document.createElement('div');
+    host.id = 'pco-share-root';
+    host.innerHTML =
+      '<div class="psp" data-role="share" role="dialog" aria-label="分享" hidden>' +
+        '<div class="psp-head">' +
+          '<b>分享</b>' +
+          '<span data-role="share-info"></span>' +
+          '<button type="button" class="psp-x" data-act="share-close" title="关闭" aria-label="关闭">' +
+            icon('close', 15) + '</button>' +
+        '</div>' +
+        '<div class="psp-link">' +
+          '<span class="psp-url" data-role="share-url"></span>' +
+          '<button type="button" class="psp-btn psp-btn-sm" data-act="share-copy-link">复制链接</button>' +
+        '</div>' +
+        '<div class="psp-tabs">' +
+          '<button type="button" class="psp-tab" data-act="share-mode" data-mode="long" ' +
+            'aria-pressed="true">长图</button>' +
+          '<button type="button" class="psp-tab" data-act="share-mode" data-mode="card" ' +
+            'aria-pressed="false">卡片</button>' +
+        '</div>' +
+        '<div class="psp-body" data-role="share-body">' +
+          '<div class="psp-loading" data-role="share-loading"><i></i>正在生成分享图…</div>' +
+          '<img class="psp-img" data-role="share-img" alt="分享图预览" hidden />' +
+        '</div>' +
+        '<div class="psp-foot">' +
+          '<button type="button" class="psp-btn" data-act="share-download">下载 PNG</button>' +
+          '<button type="button" class="psp-btn is-primary" data-act="share-copy">复制图片</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(host);
+    host.addEventListener('click', onSharePopoverClick);
+    // 点面板外部 / Esc / 视口变化时收起或重新贴边
+    document.addEventListener('pointerdown', onShareOutsideDown, true);
+    document.addEventListener('keydown', onShareKeydown, true);
+    window.addEventListener('resize', placeSharePopover);
+    window.addEventListener('scroll', placeSharePopover, true);
+    // 预览图生成完成后面板会变高：尺寸一变就重新贴边，否则底部会顶出视口
+    const layer = host.querySelector('[data-role="share"]');
+    if (layer && window.ResizeObserver) {
+      new ResizeObserver(() => placeSharePopover()).observe(layer);
+    }
+    return layer;
+  }
+
+  function onSharePopoverClick(e) {
+    const btn = e.target.closest && e.target.closest('[data-act]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const act = btn.getAttribute('data-act');
+    if (act === 'share-close') closeShareLayer();
+    else if (act === 'share-copy-link') copyShareLink();
+    else if (act === 'share-mode') switchShareMode(btn.getAttribute('data-mode') || 'long');
+    else if (act === 'share-download') downloadShareImage();
+    else if (act === 'share-copy') copyShareImage();
+  }
+
+  function sharePopoverEl() {
+    return document.querySelector('#pco-share-root [data-role="share"]');
+  }
+
+  function shareLayerOpen() {
+    const el = sharePopoverEl();
+    return !!(el && !el.hidden);
+  }
+
+  /**
+   * 取触发按钮的矩形。
+   * 元素会被先冻结成一份快照：从评论「⋯」菜单点「分享为长图」时，菜单在打开面板前就收起了，
+   * 之后再量元素只能拿到 0×0，面板就会掉到视口左上角。
+   */
+  function shareAnchorRectOf(anchor) {
+    if (!anchor) return null;
+    if (typeof anchor.getBoundingClientRect !== 'function') {
+      return anchor.left == null ? null : anchor;
+    }
+    const r = anchor.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+  }
+
+  /** 贴着触发按钮摆放：优先左侧，放不下换右侧，最后夹进视口 */
+  function placeSharePopover() {
+    const el = sharePopoverEl();
+    if (!el || el.hidden) return;
+    const w = el.offsetWidth || 336;
+    const h = el.offsetHeight || 420;
+    // 按钮还在（浮层里的分享按钮）就实时跟随，滚动 / 尺寸变化后再贴一次；
+    // 按钮已经收起的场景用打开时的快照
+    const live = shareAnchor && shareAnchor.isConnected ? shareAnchorRectOf(shareAnchor) : null;
+    const r = live || shareAnchorRect;
+    let left = 16;
+    let top = 16;
+    if (r) {
+      left = r.left - w - 10;
+      if (left < 12) left = r.right + 10;
+      top = r.bottom - h;
+      if (top < 12) top = r.top;
+    } else {
+      left = (window.innerWidth - w) / 2;
+      top = Math.max(16, Math.min(140, window.innerHeight - h - 16));
+    }
+    left = Math.max(12, Math.min(left, window.innerWidth - w - 12));
+    top = Math.max(12, Math.min(top, window.innerHeight - h - 12));
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+
+  function onShareOutsideDown(e) {
+    if (!shareLayerOpen()) return;
+    const el = sharePopoverEl();
+    if (el && el.contains(e.target)) return;
+    if (shareAnchor && shareAnchor.isConnected && shareAnchor.contains(e.target)) return;
+    closeShareLayer();
+  }
+
+  function onShareKeydown(e) {
+    if (e.key !== 'Escape' || !shareLayerOpen()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeShareLayer();
+  }
+
+  function closeShareLayer() {
+    const el = sharePopoverEl();
+    if (!el || el.hidden) return;
+    el.classList.remove('is-on');
+    el.hidden = true;
+    shareAnchor = null;
+    shareAnchorRect = null;
+    shareSeq++;      // 关掉浮层时，还在生成中的那一张直接作废
+    const img = el.querySelector('[data-role="share-img"]');
+    if (img) { img.removeAttribute('src'); img.hidden = true; }
+    if (shareState && shareState.url) {
+      try { URL.revokeObjectURL(shareState.url); } catch (e) { /* noop */ }
+    }
+    shareState = null;
+  }
+
+  /** 分享图文件名：帖子用标题，评论用「#楼层-作者」 */
+  function shareFileName(st) {
+    const data = (st && st.data) || {};
+    const base = st && st.kind === 'comment'
+      ? (data.title || '回复') + '-' + (data.author || '')
+      : (data.title || '帖子');
+    return safeFileName(base) + '-分享图.png';
+  }
+
+  /** 打开分享浮层：链接 + 版式切换 + 预览 + 下载 / 复制 */
+  function openSharePanel(kind, data, mode, anchor) {
+    if (!data) return;
+    const el = ensureShareLayer();
+    if (!el) return;
+    closeRailMenu();
+    closeCommentMenu();
+    closePops();
+    // 触发的按钮可能已经随菜单收起：位置在收起前就被冻结成矩形传进来，
+    // 这里再对元素补量一次，量不到也不会退回视口左上角
+    shareAnchor = anchor && typeof anchor.contains === 'function' ? anchor : null;
+    shareAnchorRect = shareAnchorRectOf(anchor);
+
+    // 重复打开同一份数据时保留已有图片，只同步版式（换过版式则重新生成）
+    const same = !!(shareState && shareState.kind === kind && shareState.data === data);
+    if (!same) {
+      if (shareState && shareState.url) {
+        try { URL.revokeObjectURL(shareState.url); } catch (e) { /* noop */ }
+      }
+      shareState = { kind: kind, mode: mode || 'long', data: data, url: '', blob: null, name: '' };
+    }
+
+    const urlEl = el.querySelector('[data-role="share-url"]');
+    if (urlEl) urlEl.textContent = data.url || '';
+    paintShareTabs(el);
+    el.hidden = false;
+    placeSharePopover();
+    requestAnimationFrame(() => {
+      placeSharePopover();
+      el.classList.add('is-on');
+    });
+
+    if (same && shareState.url && shareState.mode === (mode || 'long')) return;
+    shareState.mode = mode || 'long';
+    paintShareTabs(el);
+    renderSharePanel();
+  }
+
+  function paintShareTabs(layer) {
+    if (!layer) return;
+    const mode = (shareState && shareState.mode) || 'long';
+    layer.querySelectorAll('[data-act="share-mode"]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+  }
+
+  /** 按当前版式生成分享图，塞进面板里的预览位 */
+  async function renderSharePanel() {
+    const st = shareState;
+    if (!st) return;
+    const layer = ensureShareLayer();
+    if (!layer) return;
+    const body = layer.querySelector('[data-role="share-body"]');
+    const img = layer.querySelector('[data-role="share-img"]');
+    const info = layer.querySelector('[data-role="share-info"]');
+    const loading = layer.querySelector('[data-role="share-loading"]');
+
+    if (st.url) {
+      try { URL.revokeObjectURL(st.url); } catch (e) { /* noop */ }
+      st.url = '';
+      st.blob = null;
+    }
+    img.hidden = true;
+    img.removeAttribute('src');
+    if (loading) loading.hidden = false;
+    if (body) body.classList.add('is-busy');
+    if (info) info.textContent = st.mode === 'card' ? '卡片' : '长图';
+
+    const seq = ++shareSeq;
+    const label = st.mode === 'card' ? '卡片' : '长图';
+    try {
+      const canvas = await buildShareCanvas(st.kind, st.mode, st.data);
+      if (seq !== shareSeq || st !== shareState) return;   // 期间切了版式 / 关了面板
+      const blob = await shareCanvasToBlob(canvas);
+      if (!blob) throw new Error('图片编码失败');
+      if (seq !== shareSeq || st !== shareState) return;
+      st.url = URL.createObjectURL(blob);
+      st.blob = blob;
+      st.name = shareFileName(st);
+      img.src = st.url;
+      img.hidden = false;
+      if (loading) loading.hidden = true;
+      if (body) body.classList.remove('is-busy');
+      if (info) {
+        info.textContent = label + ' · ' + canvas.width + '×' + canvas.height + ' · ' +
+          Math.max(1, Math.round(blob.size / 1024)) + ' KB';
+      }
+    } catch (err) {
+      if (seq !== shareSeq) return;
+      if (loading) loading.hidden = true;
+      if (body) body.classList.remove('is-busy');
+      if (info) info.textContent = label + ' · 生成失败';
+      toast('生成分享图失败：' + ((err && err.message) || err), 'err');
+    }
+  }
+
+  /** 切换长图 / 卡片：同一份数据重新排版，不重新抓内容 */
+  function switchShareMode(mode) {
+    if (!shareState || !mode || shareState.mode === mode) return;
+    shareState.mode = mode;
+    paintShareTabs(ensureShareLayer());
+    renderSharePanel();
+  }
+
+  async function copyShareLink() {
+    const url = (shareState && shareState.data && shareState.data.url) || topicUrl();
+    if (!url) return;
+    const ok = await copyPlainText(url);
+    toast(ok ? '分享链接已复制' : '复制失败，请手动复制', ok ? 'ok' : 'err');
+  }
+
+  function shareTopicImage(mode, anchor) {
+    const data = shareTopicData();
+    if (!data) { toast('帖子还没加载完，稍后再试', 'err'); return; }
+    openSharePanel('post', data, mode || 'long', anchor);
+  }
+
+  function shareCommentImage(post, mode, anchor) {
+    const data = shareCommentData(post);
+    if (!data) return;
+    openSharePanel('comment', data, mode || 'long', anchor);
+  }
+
+  /** 评论菜单里的「分享为长图 / 卡片」：先量好按钮位置再收起菜单，面板才能贴着它弹出 */
+  function shareCommentFromMenu(actEl, mode) {
+    const rect = shareAnchorRectOf(actEl);
+    const post = currentMenuPost();
+    closeCommentMenu();
+    if (post && !post.deleted) shareCommentImage(post, mode, rect);
+  }
+
+  function downloadShareImage() {
+    if (!shareState || !shareState.url) return;
+    const a = document.createElement('a');
+    a.href = shareState.url;
+    a.download = shareState.name || '分享图.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('分享图已下载');
+  }
+
+  async function copyShareImage() {
+    if (!shareState || !shareState.blob) return;
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error('unsupported');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareState.blob })]);
+      toast('分享图已复制到剪贴板');
+    } catch (e) {
+      toast('复制失败，请点「下载 PNG」保存', 'err');
+    }
+  }
+
+  // ---------------------------- 原生帖子页入口 ----------------------------
+
+  function nativeTopicId() {
+    const m = location.pathname.match(/^\/forum\/post\/([^/?#]+)/);
+    return m ? m[1] : '';
+  }
+
+  async function fetchNativeJson(url) {
+    const res = await fetch(url, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  async function openNativeTopicShare(anchor) {
+    const id = nativeTopicId();
+    if (!id) return;
+    try {
+      const topic = await fetchNativeJson('/api/v1/topics/' + encodeURIComponent(id));
+      const data = shareTopicData(topic);
+      if (!data) { toast('没有读到帖子内容', 'err'); return; }
+      openSharePanel('post', data, 'long', anchor);
+    } catch (e) {
+      toast('读取帖子失败：' + ((e && e.message) || e), 'err');
+    }
+  }
+
+  /** 回复列表只有 latest + 游标分页：按需往后翻，最多翻 6 页 */
+  async function findNativePost(topicId, postId) {
+    const base = '/api/v1/topics/' + encodeURIComponent(topicId) + '/posts?limit=60&sort=latest';
+    let cursor = '';
+    let posts = [];
+    for (let i = 0; i < 6; i++) {
+      const page = await fetchNativeJson(base + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      const items = (page && page.items) || [];
+      posts = posts.concat(items);
+      const hit = items.find((p) => String(p.id) === String(postId));
+      if (hit) return { post: hit, posts: posts };
+      const next = page && page.pageInfo && page.pageInfo.nextCursor;
+      if (!next) break;
+      cursor = next;
+    }
+    return { post: null, posts: posts };
+  }
+
+  async function openNativeCommentShare(postId, anchor) {
+    const id = nativeTopicId();
+    if (!id) return;
+    try {
+      const topic = await fetchNativeJson('/api/v1/topics/' + encodeURIComponent(id));
+      const first = (topic && topic.firstPost) || null;
+      let post = first && String(first.id) === String(postId) ? first : null;
+      let posts = [];
+      if (!post) {
+        const found = await findNativePost(id, postId);
+        post = found.post;
+        posts = found.posts;
+      }
+      if (!post) { toast('没有找到这条回复', 'err'); return; }
+      // 一楼就是帖子正文，按帖子版式出图更合适
+      if (Number(post.postNumber) === 1 || post === first) {
+        openSharePanel('post', shareTopicData(topic), 'long', anchor);
+        return;
+      }
+      openSharePanel('comment', shareCommentData(post, posts), 'long', anchor);
+    } catch (e) {
+      toast('读取回复失败：' + ((e && e.message) || e), 'err');
+    }
+  }
+
+  let nativeShareBound = false;
+  let nativeScanTimer = 0;
+
+  /** 在原生评论的操作行里插一个「分享为图片」，与站内按钮同款样式 */
+  function injectNativeCommentButtons() {
+    if (!nativeTopicId()) return;
+    // 每条评论的根节点都带 data-slot="root" + data-post-id；帖子正文外层虽也带，
+    // 但它的操作行属于「分享帖子」，用 row.closest 校验能自动跳过
+    const holders = document.querySelectorAll('[data-slot="root"][data-post-id]');
+    for (let i = 0; i < holders.length; i++) {
+      const holder = holders[i];
+      const postId = holder.getAttribute('data-post-id');
+      if (!postId) continue;
+      const more = holder.querySelector('button[aria-label^="更多操作"]');
+      if (!more || !more.parentElement) continue;
+      const row = more.parentElement;
+      if (row.closest('[data-slot="root"]') !== holder) continue;
+      if (row.querySelector('[data-pco-share-post]')) continue;
+      const reply = Array.prototype.find.call(
+        row.querySelectorAll('button'),
+        (b) => (b.innerText || '').trim() === '回复'
+      );
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = reply
+        ? reply.className
+        : 'inline-flex items-center gap-1.5 rounded-lg px-2 text-xs text-muted';
+      btn.setAttribute('data-pco-share-post', postId);
+      btn.textContent = '分享为图片';
+      row.insertBefore(btn, more);
+    }
+  }
+
+  function scheduleNativeScan() {
+    if (nativeScanTimer) return;
+    nativeScanTimer = setTimeout(() => {
+      nativeScanTimer = 0;
+      injectNativeCommentButtons();
+    }, 260);
+  }
+
+  // ---------------------------- 原生「更多」菜单 → 关系图谱 ----------------------------
+
+  const GRAPH_ITEM_ATTR = 'data-pco-graph-item';
+  let nativeMenuWatch = 0;
+  let nativeGraphFallback = false;
+
+  /** 浮层与原站点共用同一个打开入口；图谱脚本晚于浮层注入时用事件兜底 */
+  function openThreadGraph(topicId) {
+    const id = String(topicId || (view && view.topic && view.topic.id) || nativeTopicId() || '');
+    if (!id) { toast('没有找到帖子', 'err'); return; }
+    if (window.PCOGraph && typeof window.PCOGraph.open === 'function') {
+      window.PCOGraph.open(id);
+      return;
+    }
+    document.dispatchEvent(new CustomEvent('pco:open-graph', { detail: { topicId: id } }));
+  }
+
+  /** 主楼操作行同时有「分享帖子」与「更多操作」，评论行没有，用它区分 */
+  function isMainPostMore(btn) {
+    const row = btn && btn.parentElement;
+    if (!row) return false;
+    return !!row.querySelector('button[aria-label="分享帖子"]');
+  }
+
+  /** 站点下拉菜单挂在 body 上，取当前真正可见的那一个 */
+  function visibleNativeMenu() {
+    const list = document.querySelectorAll(
+      '[role="menu"], [data-radix-menu-content], [data-slot="dropdown-menu-content"]'
+    );
+    for (let i = list.length - 1; i >= 0; i--) {
+      const menu = list[i];
+      if (menu.closest('#pco-root, #pco-share-root, #pcx-root')) continue;
+      const r = menu.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return menu;
+    }
+    return null;
+  }
+
+  /** 克隆站点菜单项再换文案，样式与原菜单完全一致 */
+  function injectNativeGraphItem() {
+    const menu = visibleNativeMenu();
+    if (!menu) return false;
+    if (menu.querySelector('[' + GRAPH_ITEM_ATTR + ']')) return true;
+
+    const sample = menu.querySelector('[role="menuitem"]');
+    let item;
+    if (sample) {
+      item = sample.cloneNode(true);
+      item.removeAttribute('id');
+      item.removeAttribute('href');
+      item.removeAttribute('data-state');
+      item.removeAttribute('data-highlighted');
+      item.removeAttribute('aria-controls');
+      item.removeAttribute('aria-current');
+      item.removeAttribute('aria-disabled');
+      item.removeAttribute('data-disabled');
+      const svg = item.querySelector('svg');
+      item.innerHTML = '';
+      if (svg) item.appendChild(svg);
+      const label = document.createElement('span');
+      label.textContent = '帖子关系图谱';
+      item.appendChild(label);
+    } else {
+      item = document.createElement('div');
+      item.textContent = '帖子关系图谱';
+      item.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 10px;' +
+        'font-size:13px;cursor:pointer;border-radius:6px;';
+    }
+    item.setAttribute('role', 'menuitem');
+    item.tabIndex = -1;
+    item.setAttribute(GRAPH_ITEM_ATTR, '1');
+    menu.appendChild(item);
+    return true;
+  }
+
+  /** 原生菜单不是 role="menu" 时，退回到主楼操作行的独立按钮 */
+  function ensureNativeGraphButton() {
+    if (!nativeTopicId()) return;
+    const more = Array.prototype.find.call(
+      document.querySelectorAll('button[aria-label^="更多操作"]'),
+      isMainPostMore
+    );
+    if (!more || !more.parentElement) return;
+    const row = more.parentElement;
+    if (row.querySelector('[data-pco-graph-open]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = more.className;
+    btn.setAttribute('data-pco-graph-open', '1');
+    btn.textContent = '关系图谱';
+    row.insertBefore(btn, more);
+  }
+
+  /** 点「更多操作」后等菜单挂载出来，再追加菜单项 */
+  function watchNativeMenu() {
+    if (nativeGraphFallback) { ensureNativeGraphButton(); return; }
+    if (nativeMenuWatch) clearTimeout(nativeMenuWatch);
+    let tries = 0;
+    const tick = () => {
+      nativeMenuWatch = 0;
+      if (injectNativeGraphItem()) return;
+      tries += 1;
+      if (tries < 14) {
+        nativeMenuWatch = setTimeout(tick, 60);
+      } else {
+        nativeGraphFallback = true;
+        ensureNativeGraphButton();
+      }
+    };
+    nativeMenuWatch = setTimeout(tick, 40);
+  }
+
+  /** 原生帖子页：接管「分享帖子」按钮 + 评论注入 */
+  function initNativeShare() {
+    if (nativeShareBound) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', initNativeShare, { once: true });
+      return;
+    }
+    nativeShareBound = true;
+    document.addEventListener('click', (e) => {
+      if (!nativeTopicId()) return;
+      const t = e.target;
+      if (!(t && t.closest)) return;
+      const mine = t.closest('[data-pco-share-post]');
+      if (mine) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openNativeCommentShare(mine.getAttribute('data-pco-share-post'), mine);
+        return;
+      }
+      const nativeShare = t.closest('button[aria-label="分享帖子"]');
+      if (nativeShare) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openNativeTopicShare(nativeShare);
+        return;
+      }
+      // 操作行上的图谱按钮（原生菜单注入失败时的兜底入口）
+      const graphBtn = t.closest('[data-pco-graph-open]');
+      if (graphBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openThreadGraph(nativeTopicId());
+        return;
+      }
+      // 原生下拉菜单里被追加的「帖子关系图谱」
+      const graphItem = t.closest('[' + GRAPH_ITEM_ATTR + ']');
+      if (graphItem) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const menu = graphItem.closest('[role="menu"]');
+        if (menu) {
+          // 先让站点菜单自己收起，再打开图谱
+          menu.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true
+          }));
+        }
+        openThreadGraph(nativeTopicId());
+        return;
+      }
+      // 主楼的「更多操作」：等原生菜单挂载后追加菜单项
+      const moreBtn = t.closest('button[aria-label^="更多操作"]');
+      if (moreBtn && isMainPostMore(moreBtn)) watchNativeMenu();
+    }, true);
+    injectNativeCommentButtons();
+    new MutationObserver(scheduleNativeScan).observe(document.body, {
+      childList: true, subtree: true
+    });
   }
 
   function openOriginal() {
@@ -4146,6 +6278,11 @@
     const canUnselect = caps.canUnselectAnswer === true ||
       (caps.canSelectAnswer === true && !!(post.viewerState && post.viewerState.selectedAnswer));
     if (canUnselect) items.push({ act: 'cm-unselect', label: '取消采纳' });
+    // 分享为图片挂在每条评论上：长图保留完整正文，卡片按内容收高（上限 3:4）
+    if (!post.deleted) {
+      items.push({ act: 'cm-share-long', label: '分享为长图' });
+      items.push({ act: 'cm-share-card', label: '分享为卡片' });
+    }
     // 举报始终在菜单里：自己的内容 / 当前不可举报时与站点一样展示为不可用
     items.push({
       act: 'cm-report',
@@ -4538,29 +6675,33 @@
    * 后台补齐剩余分页：首屏数据已经渲染出来，这里只补后面的页。
    * first 为已拿到的首屏数据，复用它省掉一次重复请求。
    */
-  async function loadRemaining(topicId, sort, first) {
-    if (!root || !view || view.loadingAll) return;
-    const topic = view.topic;
-    view.loadingAll = true;
-    view.allFailed = false;
-    paintCommentsFoot();
+  async function loadRemaining(topicId, sort, first, paneId) {
+    const pane = panes[paneId || focusedPane];
+    const state = (pane && pane.view) || view;
+    if (!root || !state || state.loadingAll) return;
+    const topic = state.topic;
+    const focused = pane === activePane();
+    state.loadingAll = true;
+    state.allFailed = false;
+    if (focused) paintCommentsFoot();
 
-    const signal = current && current.controller ? current.controller.signal : undefined;
+    const ctx = (pane && pane.current) || current;
+    const signal = ctx && ctx.controller ? ctx.controller.signal : undefined;
     try {
       const posts = await fetchAllPosts(topicId, sort, signal, first);
-      if (!current || current.id !== topicId || !view) return;
-      view.showAll = true;
-      view.allLoaded = true;
-      view.partial = false;
-      view.loadingAll = false;
-      view.posts = posts;
+      if (!ctx || ctx.id !== topicId) return;
+      state.showAll = true;
+      state.allLoaded = true;
+      state.partial = false;
+      state.loadingAll = false;
+      state.posts = posts;
       putCache(commentCache, topicId + '|' + sort, { posts: posts, at: Date.now(), all: true }, CACHE_MAX_COMMENTS);
-      applyPosts(topic, posts);
+      applyPosts(topic, posts, pane && pane.id);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (!view) return;
-      view.allFailed = true;
-      view.loadingAll = false;
+      state.allFailed = true;
+      state.loadingAll = false;
+      if (!focused) return;
       paintCommentsFoot();
       toast('评论只加载了一部分，可以点底部的「加载全部评论」重试', 'err');
     }
@@ -4577,8 +6718,14 @@
     await loadRemaining(view.topic.id, view.sort, null);
   }
 
-  function showError() {
+  function showError(paneId) {
     if (!root) return;
+    const pane = panes[paneId || focusedPane];
+    if (pane && pane !== activePane()) {
+      // 后台栏的正文没拉到：只在本栏露骨架里的错误态，不惊动整层
+      if (pane.el) pane.el.classList.add('is-pane-error');
+      return;
+    }
     root.classList.add('is-error', 'is-side-error');
   }
 
@@ -4595,6 +6742,8 @@
     clearTimers();
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
     settleTasks = [];
+    clearEarlyTasks();
+    settleAt = 0;
     deferredMedia = [];
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
 
@@ -4629,6 +6778,8 @@
     drag = null;
     pendingBack = false;
     resetOriginCard();
+    // 关闭浮层：公式面板挂在 body 上，不跟着这一层走，先手动收起
+    if (window.PickScribeMathPanel) window.PickScribeMathPanel.close();
     // 关闭浮层：先暂停并摘掉已注入的媒体，再移除整层
     teardownMedia(root);
     if (root && root.parentNode) root.parentNode.removeChild(root);
@@ -4638,12 +6789,36 @@
     contentEl = null;
     countEl = null;
     current = null;
+    // 分屏状态整层丢弃，下次打开从单栏开始
+    splitOn = false;
+    focusedPane = 'a';
+    sideOpen = false;
+    ['a', 'b'].forEach((id) => {
+      const pane = panes[id];
+      pane.el = null;
+      pane.scrollEl = null;
+      pane.contentEl = null;
+      pane.likeEl = null;
+      pane.current = null;
+      pane.view = null;
+      pane.draft = '';
+    });
     closing = false;
     unlockScroll();
     // 关闭→立刻打开下一张：保留页面当前的缩放，避免背景闪回 1:1 再缩一次
     if (keepPage) pageEl = null;
     else resetPage();
     selectProbe = null;
+    // 停靠坞相关的一次性状态：恢复草稿用完即弃，落点与「恢复中」标记随动画结束复位
+    pendingRestore = null;
+    dockTargetRect = null;
+    dockRestoring = false;
+    dockLandingEl = null;
+    // 动画被中断（例如点了关闭）时也要把藏起来的缩略图放出来，别留下空卡片
+    if (dockEl) dockEl.querySelectorAll('.is-shot-hidden').forEach((n) => n.classList.remove('is-shot-hidden'));
+    // 收缩落点用的「钉住」状态用完即撤，坞恢复成按 hover 滑出
+    if (dockEl) dockEl.classList.remove('is-pinned');
+    syncDockVisibility();
     // 通知引导层收尾：移除 Tour / 气泡，不残留任何节点
     guideNotify('overlay-closed');
   }
@@ -4655,41 +6830,20 @@
     clearTimers();
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
     settleTasks = [];
-    // 关闭动画同样只动 transform/opacity：先摘掉毛玻璃与落定状态
-    root.classList.remove('is-settled');
-    root.classList.add('is-animating');
-    closeLightbox();
-    // 关闭动作一开始就停掉正在播放的媒体，不等整段退出动画结束
-    teardownMedia(root);
-    // 回弹计时器可能还在跑：立刻摘掉，避免中途换掉位移层的过渡曲线
-    root.classList.remove('is-springing');
-    // 只有“上滑松手”关闭才保留尺寸过冲；点按钮 / 点空白处属于主动关闭，直接收回到卡片
-    root.classList.toggle('is-drag-close', !!fromDrag);
-
+    clearEarlyTasks();
+    settleAt = 0;
     const reduce = reducedMotion();
     const link = current && current.link;
 
-    // —— 遮罩尽早退场：模糊/压暗随浮层开始收缩就淡出，
-    //    并立刻放开点击拦截，让下一张卡片可以马上点 ——
-    const bd = root.querySelector('.pco-backdrop');
-    if (bd) {
-      bd.style.transition = 'opacity ' + sec(0.18) + ' ease ' + sec(0.1);
-      bd.style.opacity = '0';
-      bd.style.pointerEvents = 'none';
-    }
-    const navEl = root.querySelector('.pco-nav');
-    if (navEl) {
-      navEl.style.transition = 'opacity ' + sec(0.14) + ' ease';
-      navEl.style.opacity = '0';
-    }
-    const grabEl = root.querySelector('.pco-grabber');
-    if (grabEl) {
-      grabEl.style.transition = 'opacity ' + sec(0.1) + ' ease';
-      grabEl.style.opacity = '0';
-    }
+    // —— 先把起止帧和落点一次量完，且必须赶在「改关闭类名 / 清媒体」之前 ——
+    // 那些操作会把整层浮层（几千个节点）的样式标脏，之后任何一次测量都要连带整层重算，
+    // 松手这一帧就被拖长，动画迟迟起不来（看起来就是卡一下）。
+    // 测量本身要临时摘掉页面缩放与卡片自带的变换：此刻脏的只有这两三个元素，重算很便宜。
+    const vis = shell ? shell.getBoundingClientRect() : null;
+    const stageRect = stage ? stage.getBoundingClientRect() : null;
+    // 舞台可能已被拖动位移（translate 是绝对值），还原出未位移的中心
+    const cur = stageTranslate();
 
-    // —— 量落点前先临时摘掉页面缩放：不受 0.4s 回弹曲线干扰，量到的才是
-    //    卡片最终矩形（尺寸精确匹配）。同帧内还原，不会产生可见跳变 ——
     let pageTf = '';
     if (pageEl) {
       // 取当前计算值（可能是开合途中的插值），还原时画面才不会跳
@@ -4698,12 +6852,12 @@
       pageEl.style.transition = 'none';
       pageEl.style.transform = '';
     }
-
-    let target = null;
-    if (link && link.isConnected) {
+    // 最小化：落点由左侧停靠坞的卡片决定；普通关闭仍回到信息流里的原卡片
+    let target = dockTargetRect;
+    if (!target && link && link.isConnected) {
       const cardEl = link.closest('article') || link;
-      // 拖动时卡片本身带着 translate + scale，直接量会把「拖动后的卡片」当成落点，
-      // 于是浮层会继续缩到比原卡片还小。先摘掉变换量到真实外框，再原样放回去做回位动画。
+      // 卡片带着打开动画留下的 translate + scale，直接量会把「放大的卡片」当成落点，
+      // 浮层会继续缩到比原卡片还小。先摘掉变换量到真实外框，再原样放回去做回位动画。
       let keepTf = '';
       if (originCard === cardEl) {
         keepTf = cardEl.style.transform;
@@ -4717,7 +6871,34 @@
       }
     }
 
-    // 同帧还原页面缩放（不产生可见变化），随后与浮层同步平滑回到 1:1
+    // —— 关闭位移的两组数值：起点 = 当前这一帧（含拖动中的位移与收缩），终点 = 卡片 ——
+    const animOut = !!(stage && shell && vis && stageRect && target && !reduce);
+    let dx = 0;
+    let dy = 0;
+    let s1x = 1;
+    let s1y = 1;
+    if (animOut) {
+      const baseCx = stageRect.left + stageRect.width / 2 - cur.x;
+      const baseCy = stageRect.top + stageRect.height / 2 - cur.y;
+      dx = (target.left + target.width / 2) - baseCx;
+      dy = (target.top + target.height / 2) - baseCy;
+      // 拖动时的收缩量：从当前 scale 继续收成卡片大小；终点与打开时的起始比例完全对称
+      const s0x = stageRect.width > 0 ? Math.min(1, vis.width / stageRect.width) : 1;
+      const s0y = stageRect.height > 0 ? Math.min(1, vis.height / stageRect.height) : 1;
+      s1x = stageRect.width > 0 ? Math.min(1, target.width / stageRect.width) : 0.06;
+      s1y = stageRect.height > 0 ? Math.min(1, target.height / stageRect.height) : 0.06;
+
+      // 起点钉成当前这一帧的位置与缩放（无过渡）：哪怕开启动画还在跑，
+      // 也能从半途的画面原地接管，不会跳一下再反向
+      stage.style.transition = 'none';
+      shell.style.transition = 'none';
+      stage.style.transform = 'translate(' + cur.x + 'px, ' + cur.y + 'px)';
+      shell.style.transform = 'scale(' + s0x + ', ' + s0y + ')';
+    }
+
+    // 页面缩放写回测得的当前值并算一次，再换过渡回到 1:1：过渡从当前插值位置起跑，
+    // 不会因为测量时清空过一次就从 1:1 直接开始（那样背景会瞬跳）。
+    // 这次刷新同时也把上面钉住的位移层与面板算进去，接下来写目标值才是从钉住那一帧起跑。
     if (pageEl) {
       pageEl.style.transform = pageTf;
       void pageEl.offsetWidth;
@@ -4725,6 +6906,46 @@
       pageEl.style.transform = '';
       pageEl.style.filter = '';
       // will-change 留到 cleanup 再清：关闭的 0.44s 页面缩放同样需要合成层
+    } else if (animOut) {
+      void shell.offsetWidth;
+    }
+
+    // —— 以下只写样式，不再读取布局 ——
+    // 关闭动画同样只动 transform/opacity：先摘掉落定状态
+    root.classList.remove('is-settled');
+    root.classList.add('is-animating');
+    closeLightbox();
+    // 分享图预览跟着浮层一起收掉，避免生成中的图在关闭后才弹出来
+    closeShareLayer();
+    // 关闭动作一开始就停掉正在播放的媒体，不等整段退出动画结束
+    teardownMedia(root);
+    // 回弹计时器可能还在跑：立刻摘掉，避免中途换掉位移层的过渡曲线
+    root.classList.remove('is-springing');
+    // 只有“上滑松手”关闭才保留尺寸过冲；点按钮 / 点空白处属于主动关闭，直接收回到卡片
+    root.classList.toggle('is-drag-close', !!fromDrag);
+
+    // —— 遮罩比面板更早退场：浮层一开始收缩，压暗就跟着往下走（0.16s 后起、0.18s 淡完），
+    //    不等落位；点击拦截也立刻放开，下一张卡片随时可点 ——
+    const bd = root.querySelector('.pco-backdrop');
+    if (bd) {
+      bd.style.transition = 'opacity ' + sec(0.18) + ' ease ' + sec(0.16);
+      bd.style.opacity = '0';
+      bd.style.pointerEvents = 'none';
+    }
+    const fadeBackdrop = () => {
+      if (!bd) return;
+      bd.style.transition = 'opacity ' + sec(0.14) + ' ease';
+      bd.style.opacity = '0';
+    };
+    const navEl = root.querySelector('.pco-nav');
+    if (navEl) {
+      navEl.style.transition = 'opacity ' + sec(0.14) + ' ease';
+      navEl.style.opacity = '0';
+    }
+    const grabEl = root.querySelector('.pco-grabber');
+    if (grabEl) {
+      grabEl.style.transition = 'opacity ' + sec(0.1) + ' ease';
+      grabEl.style.opacity = '0';
     }
 
     // 历史回退改到动画结束之后发，站点重渲染不会再和退出动画抢主线程
@@ -4733,44 +6954,19 @@
     root.classList.remove('is-open');
     root.classList.add('is-closing');
 
-    if (stage && shell && target && !reduce) {
-      // 以 shell 的可见矩形为准（包含拖动时的位移与收缩），落点直接对准卡片
-      const vis = shell.getBoundingClientRect();
-      const stageRect = stage.getBoundingClientRect();
-      // 舞台可能已被拖动位移（translate 是绝对值），先还原出未位移的中心，
-      // 否则直接把「中心差」当绝对值写入，会把这段拖动位移丢掉，落点整体偏移。
-      const cur = stageTranslate();
-      const baseCx = stageRect.left + stageRect.width / 2 - cur.x;
-      const baseCy = stageRect.top + stageRect.height / 2 - cur.y;
-      const dx = (target.left + target.width / 2) - baseCx;
-      const dy = (target.top + target.height / 2) - baseCy;
-      // 拖动时的收缩量：从当前 scale 继续收成卡片大小
-      const s0x = stageRect.width > 0 ? Math.min(1, vis.width / stageRect.width) : 1;
-      const s0y = stageRect.height > 0 ? Math.min(1, vis.height / stageRect.height) : 1;
-      // 目标收缩到卡片大小（与打开时的起始比例完全对称）
-      const s1x = stageRect.width > 0 ? Math.min(1, target.width / stageRect.width) : 0.06;
-      const s1y = stageRect.height > 0 ? Math.min(1, target.height / stageRect.height) : 0.06;
-
-      // 起点钉成当前这一帧的位置与缩放（无过渡）：哪怕开启动画还在跑，
-      // 也能从半途的画面原地接管，不会跳一下再反向
-      stage.style.transition = 'none';
-      shell.style.transition = 'none';
-      stage.style.transform = 'translate(' + cur.x + 'px, ' + cur.y + 'px)';
-      shell.style.transform = 'scale(' + s0x + ', ' + s0y + ')';
-      void shell.offsetWidth;
-
-      // —— 收尾动画：缩放快于位移，先收成卡片大小、再滑回卡片 ——
+    if (animOut) {
+      // —— 收尾动画：先快收尺寸（0.34s）、再滑回卡片（0.5s），两拍错开 ——
       stage.style.transition = '';
       shell.style.transition = '';
       stage.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
       shell.style.transform = 'scale(' + s1x + ', ' + s1y + ')';
 
       // 原始卡片同步回家：从拖动位置随浮层一起移动缩放；
-      // 显形压到浮层落位之后（0.54s），两者在同一位置做一次几乎无感的交接
+      // 显形压到浮层落位之后（0.5s），两者在同一位置做一次几乎无感的交接
       if (originCard && originCard.isConnected) {
         originCard.style.transition =
-          'transform ' + sec(0.54) + ' cubic-bezier(0.3, 0.88, 0.26, 1), opacity ' +
-          sec(0.14) + ' ease ' + sec(0.54);
+          'transform ' + sec(0.5) + ' cubic-bezier(0.3, 0.88, 0.26, 1), opacity ' +
+          sec(0.14) + ' ease ' + sec(0.5);
         originCard.style.transform = '';
         originCard.style.opacity = '1';
       }
@@ -4785,20 +6981,30 @@
     const focusTarget = restoreFocus;
     restoreFocus = null;
 
-    // —— 交接：位移收尾（0.54s）后，面板淡出，由同一位置的原卡片接手 ——
+    // —— 交接：位移收尾（0.5s）后，面板淡出，由同一位置的原卡片接手 ——
     //    面板不透明地落回卡片，再和卡片做一次位置完全重合的交叉淡化，
     //    这样既不会中途透出原卡片，也不会在容器移除的瞬间“换层”。
-    if (stage && shell && target && !reduce) {
+    if (animOut) {
       shellFadeTimer = setTimeout(() => {
         shellFadeTimer = null;
         if (!shell) return;
         shell.style.transition = 'opacity ' + sec(0.14) + ' ease';
         shell.style.opacity = '0';
-      }, Math.round(540 / animSpeed));
+        // 遮罩与面板同一拍淡出：窗口消失的同时背景也回到原样
+        fadeBackdrop();
+        // 面板正好落在坞卡片上：此刻再把缩略图淡进来，
+        // 收缩全程不露缩略图，交接时它才「长」出来
+        if (dockLandingEl) dockLandingEl.classList.remove('is-shot-hidden');
+      }, Math.round(500 / animSpeed));
+    } else {
+      // 没有可用的落点（或减弱动效）时不走交接：直接让遮罩随面板退场
+      fadeBackdrop();
     }
 
     closeTimer = setTimeout(() => {
       cleanup();
+      // 落点只在这一次动画里有效，用完立刻清掉，避免影响下一次普通关闭
+      dockTargetRect = null;
       // 动画结束、浮层销毁后再回退历史：popstate 处理看到 root 已空，直接跳过
       if (pendingBack) {
         pendingBack = false;
@@ -4817,6 +7023,503 @@
   function requestClose(fromDrag) {
     if (!root || closing) return;
     animateClose(fromDrag);
+  }
+
+  // ---------- 左侧停靠坞（台前调度） ----------
+  /**
+   * 最小化 = 收进左缘一列卡片。浮层 DOM 照常销毁（内存占用等于一次关闭），
+   * 只留恢复所需的少量状态（帖子 id、滚动位置、回复草稿）；
+   * 点卡片再从卡片位置长出浮层，位置与内容都能接上。
+   * 坞独立于 #pco-root：浮层销毁后它仍在，路由离开信息流时按需隐藏。
+   */
+
+  const DOCK_MAX = 6;            // 坞里最多停几张，超出丢最旧的
+  let dockEl = null;             // #pco-dock
+  let dockItems = [];            // [{ id, link, title, scrollTop, draft, rect, el }]
+  let dockTargetRect = null;     // 最小化动画的一次性落点，animateClose 消费后清空
+  let dockRestoring = false;     // 正在从坞恢复：期间坞保持可见，卡片不会先消失
+  let dockWatchTimer = null;
+  let pendingRestore = null;     // { scrollTop, draft }：打开落定后还原
+  let dockLandingEl = null;      // 本次最小化的落点卡片：缩略图等收缩结束再淡入
+
+  function ensureDock() {
+    if (dockEl && dockEl.isConnected) return dockEl;
+    dockEl = document.createElement('div');
+    dockEl.id = 'pco-dock';
+    dockEl.hidden = true;
+    dockEl.setAttribute('role', 'group');
+    dockEl.setAttribute('aria-label', '已最小化的帖子');
+    dockEl.addEventListener('click', onDockClick);
+    // 卡片放在内层 rail 里：贴边收起时只平移 rail，外层与抓手钉在左缘不动
+    const rail = document.createElement('div');
+    rail.className = 'pco-dock-rail';
+    dockEl.appendChild(rail);
+    document.body.appendChild(dockEl);
+    return dockEl;
+  }
+
+  /** 卡片容器（顺手补建坞，避免首次最小化时拿不到节点） */
+  function dockRail() {
+    ensureDock();
+    const rail = dockEl.querySelector('.pco-dock-rail');
+    return rail || dockEl;
+  }
+
+  function onDockClick(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const card = t.closest('[data-dock-id]');
+    if (!card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = card.getAttribute('data-dock-id');
+    if (t.closest('[data-dock-x]')) {
+      removeDockItem(id);
+      return;
+    }
+    // 浮层已经开着：坞在这里当窗口切换器用，点哪张就切到哪篇
+    if (root && !closing) switchToDockItem(id);
+    else restoreDockItem(id);
+  }
+
+  // ---------- 窗口缩略图：把真实浮层窗口整体缩小 ----------
+
+  /** 坞卡片尺寸（与 overlay.css 里的 .pco-dock-card 保持一致） */
+  const DOCK_CARD_W = 120;
+  const DOCK_CARD_H = 76;
+
+  /**
+   * 缩略图不是另画的：把浮层那一整层（stage + shell + 正文 + 评论栏）克隆一份，
+   * 外层沿用 #pco-root 这个 id，让 overlay.css 里所有 #pco-root ... 规则照常生效，
+   * 再整体 transform 缩到卡片大小 —— 看上去就是这张窗口的截图。
+   *
+   * 为什么克隆而不是截图：tabs.captureVisibleTab 要求 <all_urls> / activeTab 权限，
+   * 只声明站点 host 权限会被拒（Either the '<all_urls>' or 'activeTab' permission is required.），
+   * 为一张缩略图申请全站权限不值得；而且最小化后真实浮层要销毁，也只能靠克隆。
+   */
+  function buildDockShot() {
+    const shot = document.createElement('div');
+    shot.className = 'pco-dock-shot';
+    shot.setAttribute('aria-hidden', 'true');
+
+    const stageEl = root && root.querySelector('.pco-stage');
+    if (!stageEl) return shot;
+    const stageBox = stageEl.getBoundingClientRect();
+    const shellEl = root.querySelector('.pco-shell');
+    const shellBox = shellEl ? shellEl.getBoundingClientRect() : stageBox;
+    // 按浮层窗口的真实尺寸克隆，再等比缩到卡片宽度
+    const w = Math.max(240, Math.round(stageBox.width || shellBox.width));
+    const h = Math.max(150, Math.round(stageBox.height || shellBox.height));
+
+    // 外层借用 #pco-root 拿到全套样式与 --pco-* 令牌，再把自身压成卡片大小
+    const wrap = document.createElement('div');
+    wrap.id = 'pco-root';
+    wrap.className = root.className
+      .replace(/\bis-(animating|closing|springing|dragging)\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() + ' pco-dock-shot-clone';
+    wrap.style.cssText =
+      'position:absolute;left:0;top:0;width:' + w + 'px;height:' + h + 'px;' +
+      'padding:0;display:block;z-index:auto;perspective:none;transition:none;';
+
+    const clone = stageEl.cloneNode(true);
+    clone.style.width = w + 'px';
+    clone.style.height = h + 'px';
+    clone.style.transform = 'none';
+    clone.style.transition = 'none';
+    // 缩略图只负责「看着像」：交互元素与吃性能的嵌入一律摘掉
+    clone.querySelectorAll('iframe,video,audio,script,style,canvas').forEach((n) => n.remove());
+    clone.querySelectorAll('[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
+    clone.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    // 评论只留前 8 条：长贴整页克隆没必要，也会拖慢最小化
+    const comments = clone.querySelectorAll('article.pco-comment');
+    for (let i = comments.length - 1; i >= 8; i--) comments[i].remove();
+
+    wrap.appendChild(clone);
+    shot.appendChild(wrap);
+    shot.style.width = w + 'px';
+    shot.style.height = h + 'px';
+    // 卡片尺寸（与 CSS 一致）。缩略图按 x / y 分别缩到卡片大小，
+    // 这样浮层收缩到头时和它是同一块区域，交叉淡出不会「跳」一下
+    const kx = DOCK_CARD_W / w;
+    const ky = DOCK_CARD_H / h;
+    shot.style.transform = 'scale(' + kx + ', ' + ky + ')';
+    return shot;
+  }
+
+  /**
+   * 切换窗口用的「旧窗口替身」：整窗克隆一份钉在原位置，
+   * 之后让它缩进坞卡片，真窗口同时在底层换成新帖内容。
+   */
+  function beginWindowGhost() {
+    if (!root || !stage || reducedMotion()) return null;
+    const box = stage.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const shot = buildDockShot();
+    shot.classList.add('pco-switch-ghost');
+    shot.style.position = 'fixed';
+    shot.style.zIndex = '2147483645';
+    shot.style.left = Math.round(box.left) + 'px';
+    shot.style.top = Math.round(box.top) + 'px';
+    // 落点是「左上角位移 + 等比缩小」算出来的，原点必须锁在左上角
+    shot.style.transformOrigin = 'top left';
+    shot.style.transform = 'none';
+    document.body.appendChild(shot);
+    return { el: shot, box: box };
+  }
+
+  /** 替身缩进坞卡片；落位那一刻把卡片缩略图露出来，视觉上就是「缩进去了」 */
+  function flyGhostToCard(ghost, landRect, onDone) {
+    const box = ghost.box;
+    const sx = landRect.width / box.width;
+    const sy = landRect.height / box.height;
+    const dx = landRect.left - box.left;
+    const dy = landRect.top - box.top;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (ghost.el.isConnected) ghost.el.remove();
+      if (onDone) onDone();
+    };
+    const anim = ghost.el.animate([
+      { transform: 'translate3d(0,0,0) scale(1,1)' },
+      { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')' }
+    ], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    anim.onfinish = finish;
+    anim.oncancel = finish;
+    // 兜底：动画被中断（切后台 / 关闭浮层）时也要把替身收干净
+    setTimeout(finish, 480);
+  }
+
+  /**
+   * 新窗口从被点的那张坞卡片长出来：位移 + 等比放大，和最小化收缩完全对称。
+   * 只在浮层已经落定时接管，开合途中不抢动画。
+   */
+  function morphShellFromRect(rect) {
+    if (!root || !stage || !shell || !rect || !rect.width || reducedMotion()) return false;
+    if (!root.classList.contains('is-settled')) return false;
+    const box = stage.getBoundingClientRect();
+    if (!box.width || !box.height) return false;
+    const sx = Math.min(1, rect.width / box.width);
+    const sy = Math.min(1, rect.height / box.height);
+    const dx = (rect.left + rect.width / 2) - (box.left + box.width / 2);
+    const dy = (rect.top + rect.height / 2) - (box.top + box.height / 2);
+    root.classList.add('is-animating');
+    stage.style.transition = 'none';
+    shell.style.transition = 'none';
+    stage.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    shell.style.transform = 'scale(' + sx + ', ' + sy + ')';
+    shell.style.opacity = '0.35';
+    void shell.offsetWidth;
+    const dur = sec(0.36);
+    const ease = ' cubic-bezier(0.22, 1, 0.36, 1)';
+    stage.style.transition = 'transform ' + dur + ease;
+    shell.style.transition = 'transform ' + dur + ease + ', opacity ' + sec(0.18) + ' ease';
+    stage.style.transform = '';
+    shell.style.transform = '';
+    shell.style.opacity = '';
+    setTimeout(() => {
+      if (!root) return;
+      stage.style.transition = '';
+      shell.style.transition = '';
+      root.classList.remove('is-animating');
+    }, 420);
+    return true;
+  }
+
+  /** 坞卡片的动作文案：浮层开着时是「切换」，关着时是「继续阅读」 */
+  function dockActionText() {
+    return root ? '点击切换' : '点击继续阅读';
+  }
+
+  function refreshDockLabels() {
+    const text = dockActionText();
+    dockItems.forEach((it) => {
+      if (!it.el || !it.el.isConnected) return;
+      const span = it.el.querySelector('.pco-dock-label span');
+      if (span && span.textContent !== text) span.textContent = text;
+      const aria = it.title + '，' + text;
+      if (it.el.getAttribute('aria-label') !== aria) it.el.setAttribute('aria-label', aria);
+    });
+  }
+
+  function makeDockCard(item) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pco-dock-card';
+    card.setAttribute('data-dock-id', item.id);
+    card.title = item.title;
+    const action = dockActionText();
+    card.setAttribute('aria-label', item.title + '，' + action);
+    card.innerHTML =
+      '<span class="pco-dock-thumb"></span>' +
+      '<span class="pco-dock-label"><b>' + esc(item.title) + '</b><span>' + action + '</span></span>' +
+      '<span class="pco-dock-x" data-dock-x title="移除">×</span>';
+    // 缩略图是「浮层窗口的克隆」，必须在真实浮层被销毁之前做
+    const thumb = card.querySelector('.pco-dock-thumb');
+    if (thumb) thumb.appendChild(buildDockShot());
+    return card;
+  }
+
+  /** 坞里现存卡片的当前位置：插入 / 移除后用它做让位补间 */
+  function dockCardRects() {
+    const map = new Map();
+    dockItems.forEach((it) => {
+      if (it.el && it.el.isConnected) map.set(it.el, it.el.getBoundingClientRect());
+    });
+    return map;
+  }
+
+  /** 让位 / 归位：把现存卡片从旧位置补间到新位置，避免整列硬跳 */
+  function flipDockCards(before) {
+    if (!before || !before.size || reducedMotion()) return;
+    before.forEach((rect, el) => {
+      if (!el.isConnected) return;
+      const now = el.getBoundingClientRect();
+      const dx = rect.left - now.left;
+      const dy = rect.top - now.top;
+      if (!dx && !dy) return;
+      el.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+        { transform: 'translate(0,0)' }
+      ], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    });
+  }
+
+  /**
+   * 写入坞并返回条目；返回的 rect 就是最小化动画的落点。
+   * pin=true 时把贴边收起的坞先滑出来再量矩形，
+   * 否则量到的是收起的坐标（会缩到屏幕外，看着就像缩到左上角）。
+   */
+  function pushDockItem(snap, pin) {
+    ensureDock();
+    // 同一帖只留一张：重复最小化时旧卡片直接换掉，避免坞里出现两遍
+    removeDockItem(snap.id, true);
+    const item = Object.assign({}, snap);
+    item.el = makeDockCard(item);
+    // 先量到未位移的矩形，再补入场动画（否则落点会带上动画的 translateX）
+    item.el.style.animation = 'none';
+    const rail = dockRail();
+    if (pin) {
+      dockEl.classList.add('is-pinned');
+      dockEl.hidden = false;
+      // 收缩过程是浮层自己在飞向这张卡片，先别把缩略图露出来，
+      // 等落位那一刻再淡入（见 animateClose 的交接回调）
+      item.el.classList.add('is-shot-hidden');
+      // 坞此刻可能正贴边收起（rail 被平移 -100%），过渡途中量到的还是屏幕外坐标，
+      // 先临时取消过渡让它一次性到位，量完下一帧再还原
+      rail.style.transition = 'none';
+    }
+    // pin 已经把坞一次性滑到位，这时量的才是卡片真实位置；
+    // 插新卡片后其余卡片会上移 / 下移，用这份快照补间回来
+    const before = dockCardRects();
+    rail.appendChild(item.el);
+    void dockEl.offsetWidth;
+    item.rect = item.el.getBoundingClientRect();
+    if (pin) requestAnimationFrame(() => { rail.style.transition = ''; });
+    item.el.style.animation = '';
+    // pin 的卡片是浮层收缩的落点：它必须已经老老实实待在终点，
+    // 再播入场动画就会和收缩抢视觉，看起来"跳一下"
+    if (!pin) {
+      item.el.classList.add('is-arriving');
+      setTimeout(() => { if (item.el) item.el.classList.remove('is-arriving'); }, 420);
+    }
+    dockItems.push(item);
+    while (dockItems.length > DOCK_MAX) removeDockItem(dockItems[0].id, true);
+    // 超限撤卡与让位动画都会改变位置：落点按最终布局重算，
+    // 先摘掉这张卡片身上的补间（pin 时它还是隐藏的，摘掉看不出来）
+    if (pin && item.el.isConnected) {
+      item.el.getAnimations().forEach((a) => { try { a.cancel(); } catch (e) {} });
+      item.rect = item.el.getBoundingClientRect();
+    }
+    flipDockCards(before);
+    syncDockVisibility();
+    return item;
+  }
+
+  function removeDockItem(id, immediate) {
+    const idx = dockItems.findIndex((it) => it.id === id);
+    if (idx === -1) return;
+    const before = dockCardRects();
+    const item = dockItems.splice(idx, 1)[0];
+    const el = item && item.el;
+    if (el && el.isConnected) {
+      if (immediate) {
+        el.remove();
+      } else {
+        el.classList.add('is-leaving');
+        setTimeout(() => {
+          // 淡出期间元素还占着位置，真正摘掉的那一刻其余卡片才会上移：在这里补让位动画
+          const rects = dockCardRects();
+          el.remove();
+          flipDockCards(rects);
+        }, 220);
+      }
+    }
+    flipDockCards(before);
+    syncDockVisibility();
+  }
+
+  /**
+   * 坞的显隐：没有卡片或不在信息流时隐藏。
+   * 浮层开着时坞不隐藏，而是贴边收起（is-over）当窗口切换器：
+   * 悬停 / 键盘聚焦滑出，点哪张就切到哪篇。
+   */
+  function syncDockVisibility() {
+    if (!dockEl) return;
+    const has = dockItems.length > 0;
+    dockEl.hidden = !overlayEnabled || !dockEnabled || !has || !isFeedPage();
+    // 图层固定高于浮层（见 CSS），这里只决定要不要贴边收起：
+    // 自动隐藏关闭时坞常驻展开，直接当窗口切换器
+    const collapsed = dockAutoHide && !!root && !dockRestoring;
+    if (dockEl.classList.contains('is-over') !== collapsed) dockEl.classList.toggle('is-over', collapsed);
+    refreshDockLabels();
+    if (has && dockEnabled) startDockWatch();
+    else stopDockWatch();
+  }
+
+  /** 帖子坞总开关：关掉后最小化按钮与坞一起下线，已停靠的卡片留着但不再显示 */
+  function syncDockAvailability() {
+    if (root) {
+      const btn = root.querySelector('[data-act="dock"]');
+      if (btn) btn.hidden = !dockEnabled || !overlayEnabled;
+    }
+    if (!dockEnabled || !overlayEnabled) {
+      stopDockWatch();
+      if (dockEl) {
+        dockEl.hidden = true;
+        dockEl.classList.remove('is-over', 'is-pinned');
+      }
+      return;
+    }
+    syncDockVisibility();
+  }
+
+  function startDockWatch() {
+    if (dockWatchTimer) return;
+    // 站点是 SPA：离开 / 回到信息流不一定触发可监听的钩子，低频轮询最稳
+    dockWatchTimer = setInterval(() => {
+      if (!dockItems.length) { stopDockWatch(); return; }
+      syncDockVisibility();
+    }, 900);
+  }
+
+  function stopDockWatch() {
+    if (!dockWatchTimer) return;
+    clearInterval(dockWatchTimer);
+    dockWatchTimer = null;
+  }
+
+  /** 当前浮层里可停靠的状态：帖子 id / 链接 / 标题 / 阅读位置 / 回复草稿 */
+  function snapshotCurrent() {
+    if (!root || !current || !current.id) return null;
+    const scrollBox = paneScroll();
+    const topic = (view && view.topic) || null;
+    const titleEl = contentEl && contentEl.querySelector('.pco-title');
+    const title = (topic && topic.title) ||
+      (titleEl && String(titleEl.textContent || '').trim()) || '帖子';
+    return {
+      id: String(current.id),
+      link: current.link || null,
+      title: title,
+      scrollTop: scrollBox ? scrollBox.scrollTop : 0,
+      draft: composerMarkdown()
+    };
+  }
+
+  /** 最小化：快照 → 建卡片（含窗口缩略图） → 复用关闭动画，落点改成卡片 */
+  function minimizeOverlay() {
+    if (!root || closing || !dockEnabled) return;
+    const snap = snapshotCurrent();
+    if (!snap) return;
+    // pin：先把贴边收起的坞滑出来，才量得到卡片真正的屏幕位置
+    const item = pushDockItem(snap, true);
+    dockTargetRect = item.rect;
+    dockLandingEl = item.el;
+    dockRestoring = true;     // 动画期间坞保持可见：那张卡片就是收缩落点
+    syncDockVisibility();
+    restoreFocus = item.el;   // 关闭后焦点落在坞卡片上，键盘用户不会掉出去
+    animateClose();
+  }
+
+  function restoreDockItem(id) {
+    const item = dockItems.find((it) => it.id === id);
+    if (!item) return;
+    if (root) return;         // 浮层已经开着，不叠第二个
+    const rect = item.el && item.el.isConnected ? item.el.getBoundingClientRect() : item.rect;
+    openPost(item.id, item.link, {
+      rect,
+      restore: { scrollTop: item.scrollTop, draft: item.draft }
+    });
+    // 坞现在永远在浮层之上：卡片立刻撤下，否则缩略图会压在长出来的窗口上；
+    // 落点已经量过，窗口照样从卡片位置展开
+    removeDockItem(item.id, true);
+  }
+
+  /**
+   * 浮层已经开着时点坞卡片：等于切换窗口。
+   * 当前这篇收进坞、目标卡片撤下变成主窗口，阅读位置与草稿跟着一起换，
+   * 坞里始终保留「刚才在看的那篇」。
+   */
+  function switchToDockItem(id) {
+    const item = dockItems.find((it) => it.id === id);
+    if (!item) return;
+    if (!root || closing) { restoreDockItem(id); return; }
+    // 点的是当前这篇：坞里这张就是冗余的，直接丢掉
+    if (current && String(current.id) === String(item.id)) {
+      removeDockItem(id, true);
+      return;
+    }
+    // 过场期间坞保持展开：新卡片就是收缩的落点，动画结束前不能贴边跑掉
+    const keepRestoring = dockRestoring;
+    dockRestoring = true;
+    const snap = snapshotCurrent();
+    // 展开动画的起点：这张卡片马上会被撤下，位置得先量
+    const fromRect = item.el && item.el.isConnected ? item.el.getBoundingClientRect() : item.rect;
+    // 旧窗口的替身必须在内容换掉之前克隆，之后由它缩进坞里的新卡片
+    const ghost = snap ? beginWindowGhost() : null;
+    const moving = snap ? pushDockItem(snap, true) : null;
+    removeDockItem(id, true);
+    // 目标卡撤下后其余卡片会上移，落点要按新位置重算；
+    // 新卡片正被让位补间带着 transform，先摘掉动画才量得到最终布局（它此刻还是隐藏的）
+    if (moving && moving.el && moving.el.isConnected) {
+      moving.el.getAnimations().forEach((a) => { try { a.cancel(); } catch (e) {} });
+      moving.rect = moving.el.getBoundingClientRect();
+    }
+    // switchPost 会清空回复框并把正文滚到顶部，草稿与位置要在它之后补回来
+    pendingRestore = { scrollTop: item.scrollTop, draft: item.draft };
+    // 内容切换不走左右滑动，整体由窗口收缩 / 展开接管
+    switchPost(item.id, 'next', { swap: false });
+    const reveal = () => {
+      if (moving && moving.el) moving.el.classList.remove('is-shot-hidden');
+    };
+    if (ghost && moving) flyGhostToCard(ghost, moving.rect, reveal);
+    else {
+      if (ghost) ghost.el.remove();
+      reveal();
+    }
+    morphShellFromRect(fromRect);
+    setTimeout(() => {
+      dockRestoring = keepRestoring;
+      if (dockEl) dockEl.classList.remove('is-pinned');
+      syncDockVisibility();
+    }, 460);
+  }
+
+  /** 打开落定后还原阅读位置与回复草稿（只对从坞恢复的那一次生效） */
+  function consumeRestore() {
+    if (!pendingRestore || !root) return;
+    const snap = pendingRestore;
+    pendingRestore = null;
+    whenSettled(() => {
+      if (!root) return;
+      const box = paneScroll();
+      if (box && snap.scrollTop > 0) box.scrollTop = snap.scrollTop;
+      if (snap.draft && composerEditor) {
+        try { composerEditor.setMarkdown(snap.draft); } catch (e) { /* noop */ }
+      }
+    });
   }
 
   // ---------- 拖动横条关闭：跟手 + 二维位移 + 惯性 + iOS 回弹 ----------
@@ -5078,7 +7781,22 @@
         toggleBookmark();
       } else if (act === 'share') {
         e.preventDefault();
-        sharePost();
+        shareTopicImage('long', actEl);
+      } else if (act === 'share-mode') {
+        e.preventDefault();
+        switchShareMode(actEl.getAttribute('data-mode') || 'long');
+      } else if (act === 'share-copy-link') {
+        e.preventDefault();
+        copyShareLink();
+      } else if (act === 'share-close') {
+        e.preventDefault();
+        closeShareLayer();
+      } else if (act === 'share-download') {
+        e.preventDefault();
+        downloadShareImage();
+      } else if (act === 'share-copy') {
+        e.preventDefault();
+        copyShareImage();
       } else if (act === 'top') {
         e.preventDefault();
         scrollContentTop();
@@ -5094,8 +7812,13 @@
       } else if (act === 'full') {
         e.preventDefault();
         toggleFull();
-      } else if (act === 'select') {
+      } else if (act === 'dock') {
         e.preventDefault();
+        minimizeOverlay();
+      } else if (act === 'split') {
+        e.preventDefault();
+        toggleSplit();
+      } else if (act === 'select') {        e.preventDefault();
         toggleSelect();
       } else if (act === 'more') {
         e.preventDefault();
@@ -5124,6 +7847,14 @@
         e.preventDefault();
         closeRailMenu();
         copyShareSummary();
+      } else if (act === 'more-graph') {
+        e.preventDefault();
+        closeRailMenu();
+        openThreadGraph(view && view.topic && view.topic.id);
+      } else if (act === 'more-mute') {
+        e.preventDefault();
+        closeRailMenu();
+        toggleMuteTopic();
       } else if (act === 'more-guide') {
         e.preventDefault();
         closeRailMenu();
@@ -5167,6 +7898,7 @@
         emojiPage(1);
       } else if (act === 'emoji-pick') {
         e.preventDefault();
+        if (actEl.classList.contains('is-broken')) return;   // 占位格不插入坏图
         pickEmoji(actEl.getAttribute('data-id') || '');
       } else if (act === 'emoji-retry') {
         e.preventDefault();
@@ -5233,7 +7965,7 @@
       } else if (act === 'rail-ai') {
         e.preventDefault();
         // 只切换正文里那块面板的显示，不弹浮层
-        const panel = root.querySelector('[data-role="ai-panel"]');
+        const panel = aiScopeEl().querySelector('[data-role="ai-panel"]');
         setAiHidden(!!panel && !panel.hidden);
       } else if (act === 'ai-summarize') {
         e.preventDefault();
@@ -5269,6 +8001,9 @@
       } else if (act === 'comment-menu') {
         e.preventDefault();
         toggleCommentMenu(actEl);
+      } else if (act === 'cm-share-long' || act === 'cm-share-card') {
+        e.preventDefault();
+        shareCommentFromMenu(actEl, act === 'cm-share-card' ? 'card' : 'long');
       } else if (act === 'cm-edit' || act === 'cm-revisions' || act === 'cm-pin' ||
                  act === 'cm-unselect' || act === 'cm-report' || act === 'cm-delete') {
         e.preventDefault();
@@ -5289,6 +8024,11 @@
         runCommentDialog(actEl.closest('[data-role="comment-dialog"]'));
       } else if (act === 'comment') {
         e.preventDefault();
+        // 分屏时回复区是按需拉出的抽屉：这个按钮同时负责开与关
+        if (splitOn) {
+          if (sideOpen) { setSideOpen(false); return; }
+          setSideOpen(true);
+        }
         focusComposer();
       } else if (act === 'reply-comment') {
         e.preventDefault();
@@ -5342,6 +8082,11 @@
     if (e.key !== 'Escape') return;
     e.preventDefault();
     e.stopImmediatePropagation();   // 不让站点起始页 / 其他模块同时响应 Esc
+    // 分享图预览是最后一层浮层：Esc 只关它
+    if (shareLayerOpen()) {
+      closeShareLayer();
+      return;
+    }
     // 评论对话框 / 评论菜单最优先：Esc 只收这一层
     if (dialogHost()) {
       closeCommentDialog(true);
@@ -5371,6 +8116,11 @@
       toggleFull(false);
       return;
     }
+    // 分屏时 Esc 先退出分屏，浮层本身保留
+    if (splitOn) {
+      exitSplit();
+      return;
+    }
     requestClose();
   }
 
@@ -5394,12 +8144,13 @@
   function toggleRailMenu() {
     if (!root) return;
     const menu = root.querySelector('[data-role="rail-menu"]');
-    const btn = root.querySelector('[data-act="more"]');
     if (!menu) return;
     const willOpen = menu.hidden;
     menu.hidden = !willOpen;
+    const btn = root.querySelector('[data-act="more"]');
     if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     if (willOpen) {
+      refreshMuteMenuItem();
       const first = menu.querySelector('.pco-menu-item');
       if (first) first.focus({ preventScroll: true });
     }
@@ -5408,9 +8159,107 @@
   function closeRailMenu() {
     if (!root) return;
     const menu = root.querySelector('[data-role="rail-menu"]');
-    const btn = root.querySelector('[data-act="more"]');
     if (menu && !menu.hidden) menu.hidden = true;
+    const btn = root.querySelector('[data-act="more"]');
     if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  // ---------------------------- 静音当前对话 ----------------------------
+
+  /** 静音列表归一：与后台 / 设置页保持同一结构，按 id 去重并限制条数 */
+  function normalizeMuteList(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+      const id = String((item && typeof item === 'object' ? item.id : item) || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        id,
+        title: item && typeof item === 'object' && item.title ? String(item.title).slice(0, 120) : '',
+        at: item && typeof item === 'object' ? Number(item.at) || 0 : 0
+      });
+    }
+    return out.slice(-200);
+  }
+
+  function readNotifyConfig() {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get(NOTIFY_KEY, (raw) => {
+          const saved = raw && raw[NOTIFY_KEY];
+          resolve(saved && typeof saved === 'object' ? saved : {});
+        });
+      } catch (e) {
+        resolve({});
+      }
+    });
+  }
+
+  function writeNotifyConfig(cfg) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.storage.local.set({ [NOTIFY_KEY]: cfg }, () => {
+          const err = chrome.runtime.lastError;
+          if (err) reject(new Error(err.message));
+          else resolve();
+        });
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  /** 「更多」菜单项是「图标 + 文案」两栏结构，改文案要落在文案节点上，不能整体覆盖 textContent */
+  function setMenuItemLabel(btn, label) {
+    if (!btn) return;
+    const el = btn.querySelector('.pco-menu-label');
+    if (el) el.textContent = label;
+    else btn.textContent = label;
+  }
+
+  /** 按当前讨论的静音状态刷新「更多」菜单文案 */
+  async function refreshMuteMenuItem() {
+    const topic = view && view.topic;
+    const btn = root && root.querySelector('[data-act="more-mute"]');
+    if (!btn) return;
+    if (!topic || !topic.id) {
+      setMenuItemLabel(btn, '静音对话');
+      return;
+    }
+    const cfg = await readNotifyConfig();
+    const muted = normalizeMuteList(cfg.mutedTopics).some((t) => t.id === String(topic.id));
+    setMenuItemLabel(btn, muted ? '取消静音对话' : '静音对话');
+  }
+
+  /** 静音 / 取消静音当前对话：只停止系统通知推送，不删除讨论与站内未读 */
+  async function toggleMuteTopic() {
+    const topic = view && view.topic;
+    if (!topic || !topic.id) {
+      toast('帖子还在加载，请稍后再试', 'err');
+      return;
+    }
+    const id = String(topic.id);
+    const cfg = await readNotifyConfig();
+    const list = normalizeMuteList(cfg.mutedTopics);
+    const at = list.findIndex((t) => t.id === id);
+    let muted;
+    if (at >= 0) {
+      list.splice(at, 1);
+      muted = false;
+    } else {
+      list.push({ id, title: String(topic.title || '').slice(0, 120), at: Date.now() });
+      muted = true;
+    }
+    try {
+      await writeNotifyConfig({ ...cfg, mutedTopics: list.slice(-200) });
+      const btn = root && root.querySelector('[data-act="more-mute"]');
+      setMenuItemLabel(btn, muted ? '取消静音对话' : '静音对话');
+      toast(muted ? '已静音该对话，不再推送相关通知' : '已取消静音', 'ok');
+    } catch (e) {
+      toast('操作失败：' + (e && e.message ? e.message : e), 'err');
+    }
   }
 
   // ---------------------------- 操作栏「AI 助手」开关 ----------------------------
@@ -5422,6 +8271,15 @@
     if (aiConfig.aiEnabled === false) return false;
     if (name === 'summary') return aiConfig.enabled !== false;
     return aiConfig[name] !== false;
+  }
+
+  /** AI 面板：分屏时跟随焦点栏，避免把结果写进另一栏 */
+  function aiScopeEl() {
+    if (splitOn) {
+      const pane = activePane();
+      if (pane && pane.el) return pane.el;
+    }
+    return root;
   }
 
   /** 按设置隐藏 AI 入口；关闭后同时清掉面板内容，避免展示缓存结果 */
@@ -5459,7 +8317,7 @@
    */
   function syncAiPanelVisibility() {
     if (!root) return;
-    const panel = root.querySelector('[data-role="ai-panel"]');
+    const panel = aiScopeEl().querySelector('[data-role="ai-panel"]');
     if (!panel) return;
     const hasText = !!String(aiPanelText || '').trim();
     const visible = aiFeatureOn('summary') && !aiHidden() && (hasText || aiPanelBusy);
@@ -5566,10 +8424,27 @@
     openPopName = name;
     // 点击工具按钮会让输入框失焦，先记住此时的光标位置
     rememberInsertPoint();
-    if (name === 'emoji') loadEmojiPicker();
-    else if (name === 'image') openImagePicker();
+    if (name === 'emoji') {
+      // 表情数据先拉：图库常驻条只是附加 UI，它出问题也不能挡住表情本身
+      loadEmojiPicker();
+      try { ensureEmojiGalleryStrip(); } catch (e) { /* 常驻条异常不影响表情面板 */ }
+    } else if (name === 'image') openImagePicker();
     // 先按当前工具条位置落位，异步内容渲染完后再校正一次
     placePop();
+  }
+
+  /**
+   * 弹层的对齐基准：优先工具条；工具条被收起或还没布局时退到回复框、回复侧栏。
+   * 都量不到才返回 null——否则弹层会停在 CSS 的 left/top: 0 上，跑到视口左上角。
+   */
+  function popAnchorRect(tools) {
+    const candidates = [tools, root.querySelector('.pco-composer-box'), root.querySelector('.pco-side')];
+    for (const el of candidates) {
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width || r.height) return r;
+    }
+    return null;
   }
 
   /** 弹层挂在 #pco-root 下、position: fixed，按工具条位置贴合视口计算坐标 */
@@ -5577,9 +8452,9 @@
     if (!root || !openPopName) return;
     const pop = root.querySelector('[data-role="' + openPopName + '-pop"]');
     const tools = root.querySelector('[data-role="tools"]');
-    if (!pop || !tools || pop.hidden) return;
-    const anchor = tools.getBoundingClientRect();
-    if (!anchor.width) return; // 工具条被收起时不做定位
+    if (!pop || pop.hidden) return;
+    const anchor = popAnchorRect(tools);
+    if (!anchor) return;
     const gap = 8;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -5645,6 +8520,32 @@
     else if (prefix === '1. ') composerEditor.toggleList(true);
   }
 
+  /**
+   * 打开共享公式面板，把结果落进浮层回复编辑器。
+   * 面板挂在 body 上，但浮层根节点层级更高（2147483600），所以要单独抬高一层，
+   * 否则面板会被浮层盖住、点不到。
+   */
+  function openComposerMath(display) {
+    if (!composerEditor) return;
+    const P = window.PickScribeMathPanel;
+    if (!P) {
+      // 面板模块没加载时退回旧的「直接塞模板」，至少不阻断回复
+      if (display) composerEditor.insertBlockMath(); else composerEditor.insertInlineMath();
+      return;
+    }
+    const ok = P.open({
+      tex: composerEditor.getSelectedText() || '',
+      display: !!display,
+      pushHeaders: false,          // 浮层下面是被遮住的站点页面，别去改它的顶栏
+      zIndex: 2147483601,
+      hint: '点预览里的符号可定位源码 · Tab 跳占位 · Ctrl+Enter 插入',
+      onCommit: (tex, d) => composerEditor.insertMath(tex, d)
+    });
+    if (!ok) {
+      if (display) composerEditor.insertBlockMath(); else composerEditor.insertInlineMath();
+    }
+  }
+
   /** 全屏工具栏的动作分发 */
   function runEditorAction(act, btn) {
     if (!composerEditor) return true;
@@ -5667,8 +8568,8 @@
         composerEditor.insertTable();
         return true;
       case 'ed-hr': composerEditor.insertHr(); return true;
-      case 'ed-math-inline': composerEditor.insertInlineMath(); return true;
-      case 'ed-math-block': composerEditor.insertBlockMath(); return true;
+      case 'ed-math-inline': openComposerMath(false); return true;
+      case 'ed-math-block': openComposerMath(true); return true;
       case 'ed-video': {
         const url = window.prompt('粘贴哔哩哔哩播放器地址：', 'https://player.bilibili.com/player.html?bvid=');
         if (url == null) return true;
@@ -5701,6 +8602,9 @@
     itemError: '',
     reqId: 0
   };
+  /** 当前这一页表情图的加载统计：整页都失败时把面板切成「重试」态 */
+  let emojiImgTotal = 0;
+  let emojiImgFailed = 0;
 
   /** 站点接口可能返回数组或 {items}，统一取列表 */
   function listOf(data) {
@@ -5810,6 +8714,55 @@
     if (insertAtCursor('![emoji:' + id + ']')) closePops();
   }
 
+  /**
+   * 表情浮层顶部的「我的图库」常驻条：
+   * 数据、常驻清单与设置窗都由 shared/gallery-pins.js 提供，这里只负责挂进面板并处理插入。
+   */
+  function ensureEmojiGalleryStrip() {
+    const G = window.PickScribeGallery;
+    const pop = root && root.querySelector('[data-role="emoji-pop"]');
+    if (!G || !pop) return;
+    let strip = pop.querySelector('.pcgp-strip');
+    if (!strip) {
+      strip = G.createStrip({
+        onPick: (id) => {
+          if (insertAtCursor('![' + id + ']')) closePops();
+        }
+      });
+      // 放在表情合集选择器之前，常驻内容优先露出
+      const anchor = pop.querySelector('[data-role="emoji-cols"]');
+      pop.insertBefore(strip, anchor || null);
+    }
+    G.refreshStrip(strip);
+  }
+
+  /** 表情图片整页都加载失败：保留占位格子，下面给一条重试 */
+  function paintEmojiImgError() {
+    if (!root) return;
+    const pop = root.querySelector('[data-role="emoji-pop"]');
+    const stateEl = pop && pop.querySelector('[data-role="emoji-state"]');
+    if (!stateEl) return;
+    stateEl.hidden = false;
+    stateEl.innerHTML = '<span>表情图片加载失败，请重试</span>' +
+      '<button type="button" class="pco-emoji-retry" data-act="emoji-retry">重试</button>';
+    if (openPopName === 'emoji') placePop();
+  }
+
+  /**
+   * 单张表情图加载失败：把格子换成占位块，面板不会空出一片。
+   * 整页都失败时再补「重试」，让用户能自己恢复。
+   */
+  function onEmojiImgError(e) {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.parentNode) return;
+    const cell = img.parentNode;
+    if (!cell.classList || !cell.classList.contains('pco-emoji-item')) return;
+    if (cell.classList.contains('is-broken')) return;
+    cell.classList.add('is-broken');
+    emojiImgFailed += 1;
+    if (emojiImgTotal && emojiImgFailed >= emojiImgTotal) paintEmojiImgError();
+  }
+
   function paintEmojiPicker() {
     if (!root) return;
     const pop = root.querySelector('[data-role="emoji-pop"]');
@@ -5822,6 +8775,11 @@
     const prev = pop.querySelector('[data-act="emoji-prev"]');
     const next = pop.querySelector('[data-act="emoji-next"]');
     if (!colsEl || !gridEl || !stateEl) return;
+    // 表情图失败不会冒泡，只能在捕获阶段接；绑定一次，之后重绘不用重绑
+    if (!gridEl.__pcoImgErr) {
+      gridEl.__pcoImgErr = true;
+      gridEl.addEventListener('error', onEmojiImgError, true);
+    }
 
     const colPages = Math.max(1, Math.ceil(emojiPicker.collections.length / EMOJI_COL_PAGE));
     emojiPicker.colPage = Math.max(0, Math.min(colPages - 1, emojiPicker.colPage));
@@ -5835,7 +8793,7 @@
         'data-act="emoji-col" data-id="' + esc(col.id) + '" ' +
         'title="' + esc(col.name || '表情合集') + '">' +
         (cover
-          ? '<img src="' + esc(cover) + '" alt="" loading="lazy" />'
+          ? '<img src="' + esc(cover) + '" alt="" decoding="async" />'
           : '<span>' + esc(String(col.name || '表').slice(0, 1)) + '</span>') +
       '</button>';
     }).join('');
@@ -5844,6 +8802,10 @@
     if (colPrev) colPrev.disabled = emojiPicker.colPage <= 0;
     if (colNext) colNext.disabled = emojiPicker.colPage >= colPages - 1;
     if (nameEl) nameEl.textContent = emojiPicker.collection ? (emojiPicker.collection.name || '') : '';
+
+    // 每次重绘都重新统计这一页的图片加载结果
+    emojiImgTotal = 0;
+    emojiImgFailed = 0;
 
     if (emojiPicker.loading || (emojiPicker.itemLoading && !emojiPicker.items.length)) {
       gridEl.innerHTML = '';
@@ -5879,9 +8841,10 @@
           : '/api/v1/emojis/' + encodeURIComponent(it.id) + '/image';
         return '<button type="button" class="pco-emoji-item" data-act="emoji-pick" ' +
           'data-id="' + esc(it.id) + '" title="插入表情">' +
-          '<img src="' + esc(src) + '" alt="" loading="lazy" />' +
+          '<img src="' + esc(src) + '" alt="" decoding="async" />' +
         '</button>';
       }).join('');
+      emojiImgTotal = emojiPicker.items.length;
     }
 
     if (pageEl) pageEl.textContent = emojiPicker.page + ' / ' + Math.max(1, emojiPicker.pages);
@@ -6154,6 +9117,8 @@
         }
         loadImageFiles(true);
         loadImageStorage();
+        // 新上传的图片要能在「我的图库」设置窗里立刻挑到，清掉共享缓存
+        try { if (window.PickScribeGallery) window.PickScribeGallery.invalidate(); } catch (e) { /* noop */ }
         return;
       }
       const msg = (data && (data.message || data.reasonCode || data.code)) ||
@@ -6641,11 +9606,13 @@
 
   function aiPanelParts() {
     if (!root) return null;
+    // 分屏时 AI 面板分属两栏，只操作焦点栏里的那一块
+    const scope = aiScopeEl();
     return {
-      out: root.querySelector('[data-role="ai-panel-out"]'),
-      status: root.querySelector('[data-role="ai-panel-status"]'),
-      stop: root.querySelector('[data-act="ai-stop"]'),
-      copy: root.querySelector('[data-act="ai-copy"]')
+      out: scope.querySelector('[data-role="ai-panel-out"]'),
+      status: scope.querySelector('[data-role="ai-panel-status"]'),
+      stop: scope.querySelector('[data-act="ai-stop"]'),
+      copy: scope.querySelector('[data-act="ai-copy"]')
     };
   }
 
@@ -7171,6 +10138,14 @@
     root.addEventListener('mousedown', onRootMouseDown);
     root.addEventListener('mousemove', onRootMouseMoveProbe);
     root.addEventListener('pointerdown', onPointerDown);
+    // 分屏焦点：捕获阶段先切焦点，随后的点击 / 长按都作用在刚点的那一栏
+    root.addEventListener('pointerdown', (e) => {
+      if (!splitOn || !e.target || !e.target.closest) return;
+      const paneEl = e.target.closest('.pco-main[data-pane]');
+      if (!paneEl) return;
+      const id = paneEl.getAttribute('data-pane');
+      if (id) focusPane(id);
+    }, true);
     root.addEventListener('pointermove', onPointerMove);
     root.addEventListener('pointerup', onPointerUp);
     root.addEventListener('pointercancel', onPointerUp);
@@ -7310,6 +10285,8 @@
     animSpeed = Number.isFinite(speed) && speed >= 0.5 && speed <= 2 ? speed : 1;
     cardTiltOn = !(cfg && cfg.cardTilt === false);
     openTiltOn = !(cfg && cfg.openTilt === false);
+    dockEnabled = !(cfg && cfg.dock === false);
+    dockAutoHide = !(cfg && cfg.dockAutoHide === false);
     if (!cardTiltOn && tiltCard) clearCardTilt(tiltCard);
 
     // 全屏偏好：默认全屏，用户手动退出后沿用他的选择；切帖复用同一个 fullOn，不退回默认
@@ -7325,10 +10302,12 @@
 
     if (!overlayEnabled && root) {
       cleanup();
+      syncDockAvailability();
       return;
     }
 
     syncComposerTools();
+    syncDockAvailability();
     if (root) {
       root.classList.toggle('pco-no-blur', !blurOn);
       root.style.setProperty('--pco-dur', String(1 / animSpeed));
@@ -7513,6 +10492,8 @@
   loadTocPref();
   document.addEventListener('click', onDocClick, true);
   document.addEventListener('keydown', onDocKeydown, true);
+  // 原生帖子详情页：分享帖子 / 分享回复为图片（浮层之外也要能用）
+  initNativeShare();
   document.addEventListener('pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY }; }, true);
   document.addEventListener('pointermove', onTiltMove, { passive: true });
   document.addEventListener('pointerout', onTiltOut, { passive: true });
@@ -7523,5 +10504,12 @@
     scheduleNavOffset();
     placePop();
     closeCommentMenu();
+  });
+  // 公式编辑器切到分屏：浮层根节点是 fixed 全屏，body 内边距管不到它，
+  // 这里按面板宽度把右边界让出来，正文与回复框才不会被压在面板下面
+  window.addEventListener('pcr:math-split', (e) => {
+    if (!root) return;
+    const d = (e && e.detail) || {};
+    root.style.right = d.on && d.width ? d.width + 'px' : '';
   });
 })();

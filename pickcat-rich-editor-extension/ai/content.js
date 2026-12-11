@@ -335,8 +335,8 @@
   --pcai-hover: color-mix(in oklab, var(--pcai-text) 7%, transparent);
   /* 与浮层 --pco-soft 对齐：优先取站点的 accented 底色 */
   --pcai-soft: var(--ui-bg-accented, color-mix(in oklab, var(--pcai-text) 7%, transparent));
-  --pcai-r: var(--ui-radius, .5rem);
-  --pcai-rc: var(--ui-radius-sm, .375rem);
+  --pcai-r: var(--ps-r-md);
+  --pcai-rc: var(--ps-r-sm);
   --pcai-font: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
 }
 html.dark, html[data-theme="dark"]{
@@ -377,11 +377,11 @@ html.dark, html[data-theme="dark"]{
 @media (max-width:820px){ .${NS}-root{max-width:100%;} }
 
 /* 操作栏入口按钮：只切换面板显示，不在这里弹结果。
-   取值对齐浮层 .pco-rail-btn：透明底 / 10px 圆角 / 34px 宽 / 18px 图标 */
+   取值对齐浮层 .pco-rail-btn：透明底 / 8px 圆角 / 34px 宽 / 18px 图标 */
 .${NS}-entry{
   display:inline-flex; align-items:center; justify-content:center;
   width:34px; padding:5px 0 4px; flex:none; margin:2px 0;
-  border:0; border-radius:10px; background:transparent; color:var(--pcai-subtle);
+  border:0; border-radius:var(--ps-r-md); background:transparent; color:var(--pcai-subtle);
   font:inherit; cursor:pointer;
   transition:background .18s ease, color .18s ease, transform .18s ease;
 }
@@ -424,7 +424,7 @@ html.${NS}-lock,html.${NS}-lock body{overflow:hidden !important;}
 .${NS}-card{
   /* 与浮层内的 AI 助手保持同一套视觉：主题色描边 + 顶部主题色渐变 */
   border:1px solid color-mix(in oklab, var(--pcai-primary) 20%, var(--pcai-border));
-  border-radius:14px;
+  border-radius:var(--ps-r-xl);
   background:linear-gradient(180deg,
     color-mix(in oklab, var(--pcai-primary) 7%, var(--pcai-surface)),
     var(--pcai-surface) 68%);
@@ -443,7 +443,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
   min-width:0;max-width:120px;overflow:hidden;text-overflow:ellipsis;
   font-weight:650;font-size:11px;color:color-mix(in oklab, var(--pcai-primary) 72%, var(--pcai-text));
   background:color-mix(in oklab, var(--pcai-primary) 11%, transparent);
-  border:0;border-radius:999px;padding:2px 8px;white-space:nowrap;
+  border:0;border-radius:var(--ps-r-pill);padding:2px 8px;white-space:nowrap;
 }
 .${NS}-model:empty{display:none;}
 .${NS}-actions{display:flex;align-items:center;gap:2px;}
@@ -451,7 +451,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-act{
   display:inline-flex;align-items:center;justify-content:center;
   width:27px;height:26px;padding:0;border:0;background:transparent;color:var(--pcai-subtle);
-  border-radius:7px;font:inherit;cursor:pointer;
+  border-radius:var(--ps-r-sm);font:inherit;cursor:pointer;
   transition:background .16s ease,color .16s ease;
 }
 .${NS}-act svg{width:15px;height:15px;}
@@ -474,7 +474,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-content li{margin:2px 0;}
 .${NS}-content code{
   background:var(--pcai-canvas);border:1px solid var(--pcai-border);
-  border-radius:var(--pcai-rc);padding:1px 5px;font-size:12.5px;
+  border-radius:var(--ps-r-xs);padding:1px 5px;font-size:12.5px;
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 .${NS}-content strong{font-weight:600;color:var(--pcai-text);}
@@ -483,7 +483,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-content hr{border:0;border-top:1px solid var(--pcai-border);margin:10px 0;}
 .${NS}-content blockquote{
   margin:0 0 8px;padding:6px 10px;border-left:3px solid var(--pcai-primary);
-  background:var(--pcai-canvas);border-radius:0 var(--pcai-rc) var(--pcai-rc) 0;color:var(--pcai-subtle);
+  background:var(--pcai-canvas);border-radius:0 var(--ps-r-xs) var(--ps-r-xs) 0;color:var(--pcai-subtle);
 }
 .${NS}-content blockquote p{margin:0 0 4px;white-space:normal;}
 .${NS}-content blockquote p:last-child{margin:0;}
@@ -505,7 +505,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-btn{
   display:inline-flex;align-items:center;gap:6px;
   border:1px solid var(--pcai-border);background:var(--pcai-surface);color:var(--pcai-text);
-  font:inherit;font-size:12.5px;padding:6px 14px;border-radius:var(--pcai-rc);cursor:pointer;
+  font:inherit;font-size:12.5px;padding:6px 14px;border-radius:var(--ps-r-md);cursor:pointer;
   transition:background .26s cubic-bezier(.22,1,.36,1),color .26s,border-color .26s;
 }
 .${NS}-btn svg{width:15px;height:15px;}
@@ -523,7 +523,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
   display:inline-flex;flex:none;align-items:baseline;gap:5px;
   padding:4px 10px;
   border:1px solid color-mix(in oklab, var(--pcai-primary) 26%, var(--pcai-border));
-  border-radius:999px;background:color-mix(in oklab, var(--pcai-primary) 8%, var(--pcai-surface));
+  border-radius:var(--ps-r-pill);background:color-mix(in oklab, var(--pcai-primary) 8%, var(--pcai-surface));
   color:var(--pcai-text);font:inherit;font-size:12px;font-weight:650;line-height:1;
   white-space:nowrap;cursor:pointer;
   transition:border-color .16s ease,background .16s ease;
@@ -540,7 +540,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-out{
   flex:none;min-height:46px;max-height:320px;margin:0 12px 12px;padding:12px 14px;
   overflow-y:auto;overscroll-behavior:contain;
-  border:1px solid var(--pcai-border);border-radius:12px;
+  border:1px solid var(--pcai-border);border-radius:var(--ps-r-lg);
   background:color-mix(in oklab, var(--pcai-soft) 40%, var(--pcai-surface));
   font-size:13.5px;line-height:1.75;color:var(--pcai-text);
   overflow-wrap:anywhere;
@@ -550,7 +550,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 
 .${NS}-loading{display:flex;align-items:center;gap:9px;color:var(--pcai-subtle);font-size:13px;}
 .${NS}-spin{
-  width:14px;height:14px;border-radius:50%;
+  width:14px;height:14px;border-radius:var(--ps-r-circle);
   border:2px solid var(--pcai-primary-soft);border-top-color:var(--pcai-primary);
   animation:${NS}-rot .7s linear infinite;
 }
@@ -565,7 +565,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-foot-right{display:inline-flex;align-items:center;gap:6px;min-width:0;}
 .${NS}-foot-btn{
   display:inline-flex;align-items:center;justify-content:center;
-  padding:6px 12px;border:1px solid var(--pcai-border);border-radius:9px;
+  padding:6px 12px;border:1px solid var(--pcai-border);border-radius:var(--ps-r-md);
   background:var(--pcai-surface);color:var(--pcai-subtle);
   font:inherit;font-size:12.5px;cursor:pointer;
   transition:background .16s ease,color .16s ease,border-color .16s ease;
@@ -577,7 +577,7 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 .${NS}-foot-btn:disabled{opacity:.45;cursor:default;background:var(--pcai-surface);color:var(--pcai-subtle);border-color:var(--pcai-border);}
 .${NS}-usage{
   display:inline-flex;align-items:center;gap:4px;
-  padding:1px 7px;border:1px solid var(--pcai-border);border-radius:999px;
+  padding:1px 7px;border:1px solid var(--pcai-border);border-radius:var(--ps-r-pill);
   background:var(--pcai-canvas);color:var(--pcai-subtle);
   font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
@@ -588,11 +588,11 @@ html.dark .${NS}-card, html[data-theme="dark"] .${NS}-card{box-shadow:0 1px 2px 
 /* 分段 Tab：与站点 / 回帖助手一致的胶囊滑块 */
 .${NS}-tabs{
   position:relative;display:flex;gap:4px;margin:0 14px 10px;
-  padding:3px;border-radius:999px;background:var(--pcai-canvas);
+  padding:3px;border-radius:var(--ps-r-pill);background:var(--pcai-canvas);
 }
 .${NS}-ink{
   position:absolute;top:3px;bottom:3px;left:0;z-index:0;
-  border-radius:999px;background:var(--pcai-surface);
+  border-radius:var(--ps-r-pill);background:var(--pcai-surface);
   box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:none;
   transition:left .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1);
 }
@@ -601,7 +601,7 @@ html.dark .${NS}-ink, html[data-theme="dark"] .${NS}-ink{box-shadow:0 1px 3px rg
 .${NS}-tab{
   position:relative;z-index:1;flex:1;height:28px;
   border:0;background:transparent;color:var(--pcai-subtle);font:inherit;font-size:12.5px;
-  border-radius:999px;cursor:pointer;transition:color .22s;
+  border-radius:var(--ps-r-pill);cursor:pointer;transition:color .22s;
 }
 .${NS}-tab:hover{color:var(--pcai-text);}
 .${NS}-tab.is-on{color:var(--pcai-text);font-weight:500;}
@@ -614,7 +614,7 @@ html.dark .${NS}-ink, html[data-theme="dark"] .${NS}-ink{box-shadow:0 1px 3px rg
 .${NS}-asks{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px;}
 .${NS}-ask{
   border:1px solid var(--pcai-border);background:var(--pcai-surface);color:var(--pcai-text);
-  font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer;
+  font:inherit;font-size:12px;padding:4px 10px;border-radius:var(--ps-r-pill);cursor:pointer;
   transition:background .22s cubic-bezier(.22,1,.36,1),color .22s,border-color .22s;
 }
 .${NS}-ask:hover{background:var(--pcai-primary-soft);color:var(--pcai-primary);border-color:var(--pcai-primary);}
@@ -633,7 +633,7 @@ html.dark .${NS}-ink, html[data-theme="dark"] .${NS}-ink{box-shadow:0 1px 3px rg
 .${NS}-msg-slot{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:inherit;}
 .${NS}-msg-role{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--pcai-subtle);}
 .${NS}-msg-usage{font-variant-numeric:tabular-nums;opacity:.8;}
-.${NS}-msg-body{padding:7px 10px;border-radius:var(--pcai-rc);font-size:13.5px;overflow-wrap:anywhere;}
+.${NS}-msg-body{padding:7px 10px;border-radius:var(--ps-r-md);font-size:13.5px;overflow-wrap:anywhere;}
 .${NS}-msg.is-user .${NS}-msg-body{background:var(--pcai-primary-soft);}
 .${NS}-msg.is-ai .${NS}-msg-body{background:var(--pcai-canvas);}
 .${NS}-msg.is-ai .${NS}-content p:last-child{margin-bottom:0;}
@@ -647,7 +647,7 @@ html.dark .${NS}-ink, html[data-theme="dark"] .${NS}-ink{box-shadow:0 1px 3px rg
 .${NS}-q{
   flex:1;min-width:0;resize:none;overflow-y:auto;
   min-height:34px;max-height:110px;
-  padding:7px 10px;border:1px solid var(--pcai-border);border-radius:var(--pcai-rc);
+  padding:7px 10px;border:1px solid var(--pcai-border);border-radius:var(--ps-r-md);
   background:var(--pcai-input);color:var(--pcai-text);
   font:inherit;font-size:13.5px;line-height:1.5;
   transition:border-color .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1);
@@ -1119,7 +1119,7 @@ html.dark .${NS}-ink, html[data-theme="dark"] .${NS}-ink{box-shadow:0 1px 3px rg
     el.textContent = msg;
     el.style.cssText =
       'position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(8px);' +
-      'background:var(--pcai-text);color:var(--pcai-surface);padding:7px 16px;border-radius:999px;' +
+      'background:var(--pcai-text);color:var(--pcai-surface);padding:7px 16px;border-radius:var(--ps-r-pill);' +
       'font-size:13px;z-index:2147483000;opacity:0;transition:opacity .32s cubic-bezier(.22,1,.36,1),' +
       'transform .32s cubic-bezier(.22,1,.36,1);font-family:var(--pcai-font);';
     document.body.appendChild(el);

@@ -356,9 +356,11 @@
 
     const tag = node.tagName.toLowerCase();
 
-    // 行内公式
+    // 行内公式：优先取 data-tex。KaTeX 就地渲染后 textContent 会变成
+    // 「MathML 注解 + 可视层」的叠加文本（实测 67 → 67\n67\n67），不能再当源码用
     if (node.classList && node.classList.contains('pcr-math-inline')) {
-      return '$' + (node.textContent || '') + '$';
+      const tex = node.getAttribute('data-tex');
+      return '$' + (tex != null ? tex : (node.textContent || '')) + '$';
     }
 
     // 站点自定义图片引用：原样写回 ![<id>]，绝不能转义，否则站点无法再识别
@@ -456,9 +458,11 @@
 
     const tag = node.tagName.toLowerCase();
 
-    // 行内公式
+    // 行内公式：优先取 data-tex。KaTeX 就地渲染后 textContent 会变成
+    // 「MathML 注解 + 可视层」的叠加文本（实测 67 → 67\n67\n67），不能再当源码用
     if (node.classList && node.classList.contains('pcr-math-inline')) {
-      return '$' + (node.textContent || '') + '$';
+      const tex = node.getAttribute('data-tex');
+      return '$' + (tex != null ? tex : (node.textContent || '')) + '$';
     }
 
     if (/^h[1-6]$/.test(tag)) {
@@ -480,7 +484,8 @@
     if (tag === 'div') {
       // 块级公式
       if (node.classList && node.classList.contains('pcr-math-block')) {
-        return '$$\n' + (node.textContent || '').trim() + '\n$$';
+        const tex = node.getAttribute('data-tex');
+        return '$$\n' + (tex != null ? tex : (node.textContent || '')).trim() + '\n$$';
       }
       const st = node.style || {};
       const align = (st.textAlign || node.getAttribute('align') || '').toLowerCase();
@@ -1089,8 +1094,8 @@
   --pcr-text: var(--ui-text, var(--ui-foreground, #171717));
   --pcr-subtle: var(--ui-text-muted, var(--ui-muted, #5f6875));
   --pcr-error: var(--ui-error, #dc2626);
-  --pcr-r-surface: var(--ui-radius, .5rem);
-  --pcr-r-control: var(--ui-radius-sm, .375rem);
+  --pcr-r-surface: var(--ps-r-md);
+  --pcr-r-control: var(--ps-r-sm);
   --pcr-font: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
   /* 写作区纸面底色：跟随站点页面底色（浅色纯白、深色深底），与卡片背景一致，避免深浅色下与周边色块割裂 */
   --pcr-paper: var(--ui-bg, #ffffff);
@@ -1124,7 +1129,7 @@
 /* 全屏模式（插件全屏或站点原生全屏）下隐藏视图切换滑块 */
 .${NS}-no-tabs .${NS}-tabs{display:none;}
 .${NS}-synced{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--pcr-subtle);}
-.${NS}-synced .dot{width:6px;height:6px;border-radius:50%;background:#37c26b;box-shadow:0 0 0 3px rgba(55,194,107,.16);}
+.${NS}-synced .dot{width:6px;height:6px;border-radius:var(--ps-r-circle);background:#37c26b;box-shadow:0 0 0 3px rgba(55,194,107,.16);}
 .${NS}-synced.is-busy .dot{background:var(--pcr-accent);box-shadow:0 0 0 3px var(--pcr-accent-soft);}
 
 /* —— 工具栏 ——
@@ -1173,7 +1178,7 @@
    站点卡片与编辑区普遍带 overflow:hidden，若用按钮的 ::after 定位，靠右按钮的提示会被容器边缘裁掉。 */
 .${NS}-tip{position:fixed;z-index:10005;max-width:min(320px,calc(100vw - 16px));
   font-family:var(--pcr-font);font-size:12px;font-weight:400;line-height:1.5;text-align:center;
-  background:#1f2328;color:#fff;padding:4px 8px;border-radius:6px;
+  background:#1f2328;color:#fff;padding:4px 8px;border-radius:var(--ps-r-sm);
   border:1px solid rgba(255,255,255,.12);  /* 深色页面上给暗色提示块留出边界，避免糊在一起 */
   opacity:0;pointer-events:none;transform:translateY(-3px);
   transition:opacity .24s,transform .24s cubic-bezier(.22,1,.36,1);}
@@ -1224,15 +1229,15 @@
 .${NS}-editor h4{font-size:16px;line-height:1.4;margin:.5em 0 .3em;font-weight:650;}
 .${NS}-editor p{margin:.45em 0;}
 .${NS}-editor blockquote{margin:.6em 0;padding:.4em .9em;border-left:3px solid var(--pcr-border);
-  background:var(--pcr-canvas);color:var(--pcr-subtle);border-radius:0 var(--pcr-r-control) var(--pcr-r-control) 0;}
+  background:var(--pcr-canvas);color:var(--pcr-subtle);border-radius:0 var(--ps-r-xs) var(--ps-r-xs) 0;}
 .${NS}-editor pre{margin:.6em 0;padding:12px 14px;background:var(--pcr-canvas);border:1px solid var(--pcr-border);
-  border-radius:var(--pcr-r-control);overflow:auto;}
+  border-radius:var(--ps-r-md);overflow:auto;}
 .${NS}-editor pre code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:none;padding:0;}
 .${NS}-editor code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;
-  background:var(--pcr-canvas);padding:1px 5px;border-radius:4px;}
+  background:var(--pcr-canvas);padding:1px 5px;border-radius:var(--ps-r-xs);}
 .${NS}-editor ul,.${NS}-editor ol{margin:.45em 0;padding-left:1.6em;}
 .${NS}-editor li{margin:.2em 0;}
-.${NS}-editor img{max-width:100%;border-radius:var(--pcr-r-control);}
+.${NS}-editor img{max-width:100%;border-radius:var(--ps-r-md);}
 /* 站点表情：比正文大 3 倍，不做成行内小图标 */
 .${NS}-editor img.${NS}-emoji{width:3em;height:3em;margin:0 .06em;border-radius:0;background:transparent;vertical-align:middle;}
 /* 站点自定义图片引用 ![<id>]（无网址，由站点渲染时解析）/ 哔哩哔哩视频播放器地址：
@@ -1253,7 +1258,7 @@
 .${NS}-editor ul.${NS}-task-list{list-style:none;padding-left:2px;}
 .${NS}-editor li.${NS}-task-item{position:relative;padding-left:25px;}
 .${NS}-editor li.${NS}-task-item::before{content:'';position:absolute;left:1px;top:.34em;width:15px;height:15px;
-  border:1.5px solid var(--pcr-border);border-radius:4px;background:var(--pcr-surface);cursor:pointer;
+  border:1.5px solid var(--pcr-border);border-radius:var(--ps-r-xs);background:var(--pcr-surface);cursor:pointer;
   transition:background .24s,border-color .24s;}
 .${NS}-editor li.${NS}-task-item[data-checked="1"]::before{background:var(--pcr-accent);border-color:var(--pcr-accent);}
 .${NS}-editor li.${NS}-task-item[data-checked="1"]::after{content:'';position:absolute;left:5px;top:.55em;width:4px;height:8px;
@@ -1261,10 +1266,24 @@
 .${NS}-editor li.${NS}-task-item[data-checked="1"]{color:var(--pcr-subtle);text-decoration:line-through;}
 /* 公式：仅做可视化区分，真正渲染由 Pickcat 的 KaTeX 完成 */
 .${NS}-editor .${NS}-math-inline{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;
-  background:var(--pcr-canvas);border:1px solid var(--pcr-border);border-radius:4px;padding:0 5px;color:var(--pcr-accent);}
+  background:var(--pcr-canvas);border:1px solid var(--pcr-border);border-radius:var(--ps-r-xs);padding:0 5px;color:var(--pcr-accent);}
 .${NS}-editor .${NS}-math-block{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;
-  background:var(--pcr-canvas);border:1px dashed var(--pcr-border);border-radius:var(--pcr-r-control);
+  background:var(--pcr-canvas);border:1px dashed var(--pcr-border);border-radius:var(--ps-r-md);
   padding:10px 12px;margin:.6em 0;text-align:center;color:var(--pcr-accent);white-space:pre-wrap;}
+/* 就地渲染后：去掉源码观感，按站点正文的样子显示；点一下即可回到公式编辑器 */
+.${NS}-editor .${NS}-math-inline.${NS}-math-rendered,
+.${NS}-editor .${NS}-math-block.${NS}-math-rendered{font-family:inherit;background:transparent;
+  border-color:transparent;color:inherit;cursor:pointer;transition:background .18s,border-color .18s;}
+.${NS}-editor .${NS}-math-inline.${NS}-math-rendered{padding:0 2px;}
+.${NS}-editor .${NS}-math-inline.${NS}-math-rendered:hover,
+.${NS}-editor .${NS}-math-block.${NS}-math-rendered:hover{background:var(--pcr-accent-soft);
+  border-color:var(--pcr-accent);}
+.${NS}-editor .${NS}-math-inline[data-math-error],
+.${NS}-editor .${NS}-math-block[data-math-error]{color:#e5484d;border-color:#e5484d;font-family:ui-monospace,Menlo,Consolas,monospace;}
+.${NS}-editor .${NS}-math-block.${NS}-math-rendered{white-space:normal;}
+.${NS}-editor .${NS}-math-block.${NS}-math-rendered .katex-display{margin:0;}
+
+/* 公式编辑器面板的样式已迁到 shared/math-panel.js（每个 frame 注入一次，编辑页与帖子浮层共用） */
 /* 全屏开合：FLIP 补间只动 transform，不对宽高做动画，避免逐帧重排；
    时长 / 缓动沿用浮层的 --pco-dur 与同名 easing，退出用收尾更稳的曲线。
    will-change 只在补间期间挂，落定后移除，避免整层长期占显存。 */
@@ -1282,6 +1301,11 @@
   max-width:100vw;}
 .${NS}-root.is-fullscreen .${NS}-editor-wrap{flex:1;display:flex;flex-direction:column;min-height:0;}
 .${NS}-root.is-fullscreen .${NS}-editor{max-height:none;flex:1;min-height:0;}
+/* 公式编辑器分屏时，全屏编辑根节点是 fixed，body 内边距管不到它，
+   这里把它的右边界让到面板左侧，正文与工具栏不会被压在面板下面 */
+html.${NS}-math-split .${NS}-root[data-pcs-root].is-fullscreen,
+html.${NS}-math-split .${NS}-root.is-fullscreen{right:var(--${NS}-math-split-w,460px);
+  max-width:none;transition:right .3s cubic-bezier(.16,1,.3,1);}
 
 /* —— 新手提示条 —— */
 .${NS}-hint{display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:8px 12px;
@@ -1300,10 +1324,10 @@
 /* —— 调色板 / 帮助 / 查找浮层 ——
    z-index 高于全屏编辑（9999），否则全屏时浮层会被面板盖住。 */
 .${NS}-pop{position:absolute;z-index:10001;background:var(--pcr-surface);border:1px solid var(--pcr-border);
-  border-radius:var(--pcr-r-surface);box-shadow:0 8px 28px rgba(0,0,0,.16);padding:8px;
+  border-radius:var(--ps-r-lg);box-shadow:0 8px 28px rgba(0,0,0,.16);padding:8px;
   transform-origin:top right;animation:${NS}PopIn .34s cubic-bezier(.16,1,.3,1) both;}
 .${NS}-swatches{display:grid;grid-template-columns:repeat(6,20px);gap:6px;}
-.${NS}-swatch{width:20px;height:20px;border-radius:5px;border:1px solid var(--pcr-border);cursor:pointer;
+.${NS}-swatch{width:20px;height:20px;border-radius:var(--ps-r-xs);border:1px solid var(--pcr-border);cursor:pointer;
   transition:transform .22s cubic-bezier(.22,1,.36,1);}
 .${NS}-swatch:hover{transform:scale(1.15);}
 .${NS}-pop-help{max-width:290px;font-size:12.5px;line-height:1.7;color:var(--pcr-subtle);padding:12px 14px;}
@@ -1326,7 +1350,7 @@
 .${NS}-slash-ico .${NS}-glyph{font-size:12.5px;min-width:16px;text-align:center;}
 .${NS}-slash-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* 缩写标签：面板内直接展示每条命令可输入的短码，如 /h1、/todo */
-.${NS}-slash-abbr{flex:none;font-size:10.5px;line-height:1;padding:2px 5px;border-radius:5px;
+.${NS}-slash-abbr{flex:none;font-size:10.5px;line-height:1;padding:2px 5px;border-radius:var(--ps-r-xs);
   border:1px solid var(--pcr-border);background:var(--pcr-surface);color:var(--pcr-subtle);
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;opacity:.9;}
 .${NS}-slash-tag{flex:none;font-size:11px;color:var(--pcr-subtle);opacity:.85;}
@@ -1349,26 +1373,26 @@
   justify-content:center;padding:20px;background:rgba(0,0,0,.45);}
 .${NS}-tpl-modal{width:min(640px,100%);max-height:min(680px,88vh);display:flex;flex-direction:column;
   overflow:hidden;background:var(--pcr-surface);color:var(--pcr-text);
-  border:1px solid var(--pcr-border);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.32);
+  border:1px solid var(--pcr-border);border-radius:var(--ps-r-xl);box-shadow:0 24px 64px rgba(0,0,0,.32);
   font-family:var(--pcr-font);animation:${NS}TplIn .28s cubic-bezier(.16,1,.3,1) both;}
 @keyframes ${NS}TplIn{from{opacity:0;transform:translateY(8px) scale(.984);}to{opacity:1;transform:none;}}
 .${NS}-tpl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:16px 18px 10px;flex:none;}
 .${NS}-tpl-title{font-size:15px;font-weight:600;}
-.${NS}-tpl-close{width:28px;height:28px;border:0;border-radius:7px;background:transparent;
+.${NS}-tpl-close{width:28px;height:28px;border:0;border-radius:var(--ps-r-sm);background:transparent;
   color:var(--pcr-subtle);font:inherit;font-size:18px;line-height:1;cursor:pointer;
   transition:background .2s,color .2s;}
 .${NS}-tpl-close:hover{background:var(--pcr-surface-hover);color:var(--pcr-text);}
 /* 页签：草稿箱 / 模板库 */
 .${NS}-lib-tabs{display:flex;align-items:center;gap:6px;padding:0 16px 10px;flex:none;}
 .${NS}-lib-tab{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
-  border:0;border-radius:8px;background:transparent;color:var(--pcr-subtle);
+  border:0;border-radius:var(--ps-r-md);background:transparent;color:var(--pcr-subtle);
   font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
   transition:background .2s,color .2s;}
 .${NS}-lib-tab:hover{background:var(--pcr-surface-hover);color:var(--pcr-text);}
 .${NS}-lib-tab.is-active{color:var(--pcr-accent);
   background:color-mix(in oklab,var(--pcr-accent) 12%,transparent);}
-.${NS}-lib-count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+.${NS}-lib-count{min-width:18px;height:18px;padding:0 5px;border-radius:var(--ps-r-pill);
   display:inline-flex;align-items:center;justify-content:center;
   background:var(--pcr-surface-hover);font-size:11px;font-weight:600;
   font-variant-numeric:tabular-nums;}
@@ -1385,14 +1409,14 @@
 .${NS}-lib-view-body{flex:1;min-height:0;overflow:auto;padding:0 20px 18px;
   font-size:14px;line-height:1.75;color:var(--pcr-text);}
 .${NS}-lib-view-hint{color:var(--pcr-subtle);font-size:13px;}
-.${NS}-lib-card{border:1px solid var(--pcr-border);border-radius:12px;
+.${NS}-lib-card{border:1px solid var(--pcr-border);border-radius:var(--ps-r-lg);
   background:var(--pcr-surface);transition:border-color .2s,background .2s;}
 .${NS}-lib-card:hover{border-color:color-mix(in oklab,var(--pcr-accent) 42%,var(--pcr-border));}
 .${NS}-lib-card.is-open{border-color:var(--pcr-accent);}
 .${NS}-lib-row{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;}
 .${NS}-lib-main{flex:1;min-width:0;display:block;padding:0;border:0;background:transparent;
   color:inherit;font:inherit;text-align:left;cursor:pointer;}
-.${NS}-lib-main:focus-visible{outline:2px solid var(--pcr-accent);outline-offset:2px;border-radius:8px;}
+.${NS}-lib-main:focus-visible{outline:2px solid var(--pcr-accent);outline-offset:2px;border-radius:var(--ps-r-md);}
 .${NS}-lib-name{font-size:15px;font-weight:650;line-height:1.35;color:var(--pcr-text);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .${NS}-lib-meta{margin-top:4px;font-size:12.5px;color:var(--pcr-text);opacity:.72;
@@ -1400,13 +1424,13 @@
 .${NS}-lib-time{margin-top:3px;font-size:11.5px;color:var(--pcr-subtle);
   font-variant-numeric:tabular-nums;}
 .${NS}-lib-acts{flex:none;display:flex;align-items:center;gap:8px;}
-.${NS}-lib-open{height:32px;padding:0 14px;border:1px solid var(--pcr-accent);border-radius:8px;
+.${NS}-lib-open{height:32px;padding:0 14px;border:1px solid var(--pcr-accent);border-radius:var(--ps-r-md);
   background:transparent;color:var(--pcr-accent);font:inherit;font-size:12.5px;font-weight:600;
   cursor:pointer;transition:background .2s,color .2s,transform .18s;}
 .${NS}-lib-open:hover{background:color-mix(in oklab,var(--pcr-accent) 12%,transparent);}
 .${NS}-lib-open:active{transform:scale(.96);}
 .${NS}-lib-icon{width:32px;height:32px;display:grid;place-items:center;padding:0;
-  border:1px solid var(--pcr-border);border-radius:8px;background:transparent;
+  border:1px solid var(--pcr-border);border-radius:var(--ps-r-md);background:transparent;
   color:var(--pcr-subtle);cursor:pointer;
   transition:background .2s,border-color .2s,color .2s,transform .18s;}
 .${NS}-lib-icon svg{width:16px;height:16px;}
@@ -1424,10 +1448,10 @@
 .${NS}-lib-view-body h5,.${NS}-lib-view-body h6{font-size:15px;margin:10px 0 8px;}
 .${NS}-lib-view-body ul,.${NS}-lib-view-body ol{margin:0 0 10px;padding-left:22px;}
 .${NS}-lib-view-body li{margin:3px 0;}
-.${NS}-lib-view-body pre{margin:0 0 10px;padding:10px 12px;border-radius:8px;
+.${NS}-lib-view-body pre{margin:0 0 10px;padding:10px 12px;border-radius:var(--ps-r-md);
   background:var(--pcr-canvas);overflow:auto;font-size:12.5px;}
 .${NS}-lib-view-body code{font-size:13px;}
-.${NS}-lib-view-body img{max-width:100%;height:auto;border-radius:8px;}
+.${NS}-lib-view-body img{max-width:100%;height:auto;border-radius:var(--ps-r-md);}
 .${NS}-lib-view-body blockquote{margin:0 0 10px;padding-left:12px;
   border-left:2px solid var(--pcr-border);color:var(--pcr-subtle);}
 /* 窄屏：列表在上、预览在下 */
@@ -1440,7 +1464,7 @@
 .${NS}-tpl-empty{padding:28px 10px;text-align:center;font-size:13px;color:var(--pcr-subtle);}
 .${NS}-tpl-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;flex:none;
   border-top:1px solid var(--pcr-border);}
-.${NS}-tpl-btn{height:32px;padding:0 14px;border:1px solid var(--pcr-border);border-radius:var(--pcr-r-control);
+.${NS}-tpl-btn{height:32px;padding:0 14px;border:1px solid var(--pcr-border);border-radius:var(--ps-r-md);
   background:var(--pcr-surface);color:var(--pcr-text);font:inherit;font-size:13px;cursor:pointer;
   transition:background .2s,border-color .2s,transform .18s;}
 .${NS}-tpl-btn:hover{background:var(--pcr-surface-hover);}
@@ -1451,18 +1475,19 @@
 .${NS}-tpl-name-dialog{width:min(360px,100%);}
 .${NS}-tpl-name-row{padding:4px 18px 8px;}
 .${NS}-tpl-name-input{width:100%;height:36px;padding:0 10px;border:1px solid var(--pcr-border);
-  border-radius:8px;background:var(--pcr-canvas);color:var(--pcr-text);font:inherit;font-size:14px;
+  border-radius:var(--ps-r-md);background:var(--pcr-canvas);color:var(--pcr-text);font:inherit;font-size:14px;
   outline:none;transition:border-color .22s,background .22s;}
 .${NS}-tpl-name-input:focus{border-color:var(--pcr-accent);background:var(--pcr-surface);}
 
-/* —— 发布前查重（问答帖） —— */
+/* —— 选中问答帖时的搜索提醒 —— */
 .${NS}-dup-modal{width:min(440px,100%);}
-.${NS}-dup-body{padding:2px 18px 6px;font-size:13.5px;line-height:1.7;color:var(--pcr-subtle);}
-.${NS}-dup-tags{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px 2px;}
-.${NS}-dup-tag{height:24px;padding:0 9px;border-radius:999px;display:inline-flex;align-items:center;
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  background:color-mix(in oklab,var(--pcr-accent) 12%,transparent);color:var(--pcr-accent);
-  font-size:12.5px;font-weight:600;}
+.${NS}-dup-body{padding:2px 18px 12px;font-size:13.5px;line-height:1.7;color:var(--pcr-subtle);}
+.${NS}-dup-field{padding:0 18px 8px;}
+.${NS}-dup-input{width:100%;height:36px;padding:0 10px;border:1px solid var(--pcr-border);
+  border-radius:var(--ps-r-md);background:var(--pcr-canvas);color:var(--pcr-text);font:inherit;font-size:13.5px;
+  outline:none;transition:border-color .22s,background .22s;}
+.${NS}-dup-input:focus{border-color:var(--pcr-accent);background:var(--pcr-surface);}
+.${NS}-dup-input::placeholder{color:var(--pcr-subtle);}
 
 @media (prefers-reduced-motion: reduce){
   .${NS}-tpl-modal,.${NS}-slash{animation:none;}
@@ -1474,7 +1499,7 @@
 .${NS}-find-row + .${NS}-find-row{margin-top:6px;}
 .${NS}-find-input,.${NS}-find-repl{flex:1;min-width:0;height:30px;padding:0 9px;font:inherit;font-size:13px;
   color:var(--pcr-text);background:var(--pcr-canvas);border:1px solid var(--pcr-border);
-  border-radius:var(--pcr-r-control);outline:none;
+  border-radius:var(--ps-r-md);outline:none;
   transition:border-color .24s cubic-bezier(.22,1,.36,1),background .24s;}
 .${NS}-find-input:focus,.${NS}-find-repl:focus{border-color:var(--pcr-accent);background:var(--pcr-surface);}
 .${NS}-find-count{flex:none;min-width:44px;text-align:right;font-size:11.5px;color:var(--pcr-subtle);
@@ -1496,10 +1521,10 @@
 
 /* —— 选中浮动菜单 —— */
 .${NS}-float{position:absolute;z-index:10002;display:flex;align-items:center;gap:2px;padding:4px;
-  background:#1f2328;border:1px solid rgba(255,255,255,.12);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);
+  background:#1f2328;border:1px solid rgba(255,255,255,.12);border-radius:var(--ps-r-md);box-shadow:0 8px 24px rgba(0,0,0,.28);
   transform-origin:bottom center;animation:${NS}PopIn .32s cubic-bezier(.16,1,.3,1) both;}
 .${NS}-float button{width:28px;height:28px;border:0;background:transparent;color:#e6e8eb;cursor:pointer;
-  border-radius:6px;font:inherit;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:var(--ps-r-sm);font:inherit;display:inline-flex;align-items:center;justify-content:center;
   transition:background .24s;}
 .${NS}-float button:hover{background:rgba(255,255,255,.16);}
 .${NS}-float .sep{width:1px;height:16px;background:rgba(255,255,255,.2);margin:0 3px;}
@@ -1507,7 +1532,7 @@
 /* —— 轻提示 —— */
 .${NS}-toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(10px);
   background:#1f2328;color:#fff;border:1px solid rgba(255,255,255,.12);font-size:13px;line-height:1.5;max-width:80vw;text-align:center;
-  padding:9px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.24);
+  padding:9px 16px;border-radius:var(--ps-r-md);box-shadow:0 8px 24px rgba(0,0,0,.24);
   opacity:0;pointer-events:none;transition:opacity .32s,transform .32s cubic-bezier(.16,1,.3,1);z-index:10003;}
 .${NS}-toast.is-show{opacity:1;transform:translateX(-50%) translateY(0);}
 .${NS}-hidden{display:none !important;}
@@ -1540,10 +1565,10 @@
 .${NS}-ai-title svg{width:16px;height:16px;flex:none;color:var(--pcr-accent);}
 .${NS}-ai-sub{margin-left:auto;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   font-size:11.5px;color:var(--pcr-subtle);background:var(--pcr-canvas);
-  border:1px solid var(--pcr-border);border-radius:999px;padding:1px 8px;}
+  border:1px solid var(--pcr-border);border-radius:var(--ps-r-pill);padding:1px 8px;}
 .${NS}-ai-x{flex:none;display:inline-flex;align-items:center;justify-content:center;
   width:26px;height:26px;border:0;background:transparent;color:var(--pcr-subtle);
-  border-radius:6px;cursor:pointer;transition:background .22s cubic-bezier(.22,1,.36,1),color .22s;}
+  border-radius:var(--ps-r-sm);cursor:pointer;transition:background .22s cubic-bezier(.22,1,.36,1),color .22s;}
 .${NS}-ai-x:hover{background:var(--pcr-surface-hover);color:var(--pcr-text);}
 .${NS}-ai-x svg{width:15px;height:15px;}
 /* 侧边栏模式：贴靠视口右侧并撑满高度（坐标交给 CSS，取消内联定位） */
@@ -1562,7 +1587,7 @@
 .${NS}-ai-glabel{font-size:11.5px;line-height:26px;color:var(--pcr-subtle);white-space:nowrap;}
 .${NS}-ai-gchips{display:flex;flex-wrap:wrap;gap:6px;}
 .${NS}-ai-chip{border:1px solid var(--pcr-border);background:var(--pcr-surface);color:var(--pcr-text);
-  display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;cursor:pointer;
+  display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:var(--ps-r-pill);cursor:pointer;
   font:inherit;font-size:12.5px;
   transition:background .22s cubic-bezier(.22,1,.36,1),color .22s,border-color .22s,transform .18s;}
 .${NS}-ai-chip:hover{background:var(--pcr-accent-soft);color:var(--pcr-accent);border-color:var(--pcr-accent);}
@@ -1570,17 +1595,17 @@
 .${NS}-ai-custom{flex:none;display:flex;gap:6px;align-items:flex-end;padding:8px 12px 4px;}
 .${NS}-ai-input{flex:1;min-width:0;resize:none;overflow-y:auto;min-height:34px;max-height:96px;
   padding:7px 10px;font:inherit;font-size:13px;line-height:1.5;color:var(--pcr-text);
-  background:var(--pcr-canvas);border:1px solid var(--pcr-border);border-radius:var(--pcr-r-control);outline:none;
+  background:var(--pcr-canvas);border:1px solid var(--pcr-border);border-radius:var(--ps-r-md);outline:none;
   transition:border-color .24s cubic-bezier(.22,1,.36,1),box-shadow .24s;}
 .${NS}-ai-input:focus{border-color:var(--pcr-accent);box-shadow:0 0 0 3px var(--pcr-accent-soft);}
-.${NS}-ai-gen{flex:none;height:34px;padding:0 14px;border:1px solid var(--pcr-accent);border-radius:var(--pcr-r-control);
+.${NS}-ai-gen{flex:none;height:34px;padding:0 14px;border:1px solid var(--pcr-accent);border-radius:var(--ps-r-md);
   background:var(--pcr-accent);color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;
   transition:filter .22s,transform .18s;}
 .${NS}-ai-gen:hover{filter:brightness(1.06);}
 .${NS}-ai-gen:active{transform:scale(.97);}
 .${NS}-ai-gen:disabled,.${NS}-ai-chip:disabled{opacity:.5;cursor:default;filter:none;}
 .${NS}-ai-result{flex:1;min-height:140px;margin:8px 12px 0;border:1px solid var(--pcr-border);
-  border-radius:var(--pcr-r-control);background:var(--pcr-canvas);overflow:auto;}
+  border-radius:var(--ps-r-md);background:var(--pcr-canvas);overflow:auto;}
 .${NS}-ai-out{padding:10px 12px;font-size:13.5px;line-height:1.7;color:var(--pcr-text);word-break:break-word;}
 .${NS}-ai-out>*:first-child{margin-top:0;}
 .${NS}-ai-out>*:last-child{margin-bottom:0;}
@@ -1589,11 +1614,11 @@
 .${NS}-ai-out h3,.${NS}-ai-out h4,.${NS}-ai-out h5,.${NS}-ai-out h6{font-size:14px;margin:9px 0 4px;}
 .${NS}-ai-out ul,.${NS}-ai-out ol{margin:0 0 8px;padding-left:20px;}
 .${NS}-ai-out blockquote{margin:0 0 8px;padding:5px 10px;border-left:3px solid var(--pcr-accent);
-  background:var(--pcr-surface);border-radius:0 var(--pcr-r-control) var(--pcr-r-control) 0;color:var(--pcr-subtle);}
+  background:var(--pcr-surface);border-radius:0 var(--ps-r-xs) var(--ps-r-xs) 0;color:var(--pcr-subtle);}
 .${NS}-ai-out code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;
-  background:var(--pcr-surface);border:1px solid var(--pcr-border);border-radius:4px;padding:0 5px;}
+  background:var(--pcr-surface);border:1px solid var(--pcr-border);border-radius:var(--ps-r-xs);padding:0 5px;}
 .${NS}-ai-out pre{background:var(--pcr-surface);border:1px solid var(--pcr-border);
-  border-radius:var(--pcr-r-control);padding:10px 12px;overflow:auto;}
+  border-radius:var(--ps-r-md);padding:10px 12px;overflow:auto;}
 .${NS}-ai-out pre code{background:none;border:0;padding:0;}
 .${NS}-ai-out table{border-collapse:collapse;margin:0 0 8px;width:100%;font-size:12.5px;}
 .${NS}-ai-out th,.${NS}-ai-out td{border:1px solid var(--pcr-border);padding:5px 8px;text-align:left;}
@@ -1605,7 +1630,7 @@
 .${NS}-ai-tip{color:var(--pcr-subtle);font-size:12.5px;margin-top:4px;}
 .${NS}-ai-note-act{margin-top:10px;display:flex;gap:8px;}
 .${NS}-ai-loading{display:flex;align-items:center;gap:9px;padding:12px;color:var(--pcr-subtle);font-size:13px;}
-.${NS}-ai-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--pcr-accent-soft);
+.${NS}-ai-spin{width:14px;height:14px;border-radius:var(--ps-r-circle);border:2px solid var(--pcr-accent-soft);
   border-top-color:var(--pcr-accent);animation:${NS}AiRot .7s linear infinite;}
 @keyframes ${NS}AiRot{to{transform:rotate(360deg);}}
 .${NS}-ai-caret{display:inline-block;width:2px;height:1em;vertical-align:-2px;margin-left:2px;
@@ -1628,7 +1653,7 @@
 /* Token 胶囊：放在操作栏最左侧，详情进 title */
 .${NS}-ai-usage{
   display:inline-flex;align-items:center;gap:4px;margin-right:auto;align-self:center;
-  padding:1px 8px;border:1px solid var(--pcr-border);border-radius:999px;
+  padding:1px 8px;border:1px solid var(--pcr-border);border-radius:var(--ps-r-pill);
   background:var(--pcr-canvas);color:var(--pcr-subtle);
   font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
@@ -1907,8 +1932,9 @@
   }
 
   function closePopups() {
-    // AI 写作助手是独立窗口：用 :not 排除，空白点击 / 打开其他浮层都不会把它一并收起
-    document.querySelectorAll('.' + NS + '-pop:not(.' + NS + '-ai):not(.' + NS + '-af), .' + NS + '-float').forEach((el) => el.remove());
+    // AI 写作助手 / 公式编辑器是独立窗口：用 :not 排除，空白点击 / 打开其他浮层都不会把它们一并收起
+    // （公式编辑器在分屏态会给页面加让位样式，被外部直接 remove 掉会遗留缩进）
+    document.querySelectorAll('.' + NS + '-pop:not(.' + NS + '-ai):not(.' + NS + '-af):not(.' + NS + '-math), .' + NS + '-float').forEach((el) => el.remove());
     // 斜杠面板复用 .pcr-pop，被统一清掉时必须复位状态，否则下次输入不再触发
     slashEl = null;
     slashState.open = false;
@@ -2506,6 +2532,8 @@
       }
       if (caret != null) syncCaretToTextarea(caret);   // 让站点把内容插入到用户光标处
       btn.click();
+      // 站点表情弹窗是异步挂载的，稍后再把「我的图库」常驻条补进去
+      setTimeout(syncNativeGalleryStrip, 150);
     };
 
     // 已经是源码 / 分屏视图时，原生编辑器可见，直接点击即可：
@@ -2580,6 +2608,62 @@
       }
     }, 200);
     pendingBack = stopSiteInsertWatch;
+  }
+
+  // ============================ 5.3 我的图库（站点表情弹窗） ============================
+
+  /**
+   * 在站点原生表情弹窗里注入「我的图库」常驻条。
+   * 弹窗内容根节点带 shadow-floating 类、内部有 data-testid="emoji-viewport"；
+   * 弹窗由 Vue 管理，加载 / 翻页重渲染可能冲掉注入节点，所以外部轮询会反复补上。
+   */
+  function syncNativeGalleryStrip() {
+    const G = window.PickScribeGallery;
+    if (!G || !editor || !root || !document.body.contains(root)) return;
+    const viewports = document.querySelectorAll('[data-testid="emoji-viewport"]');
+    for (let i = 0; i < viewports.length; i++) {
+      const pop = viewports[i].closest('[class*="shadow-floating"]');
+      if (!pop || pop.querySelector('.pcgp-strip')) continue;
+      const strip = G.createStrip({ onPick: insertGalleryImage });
+      strip.classList.add('pcgp-strip--native');
+      pop.insertBefore(strip, pop.firstChild);
+    }
+  }
+
+  /** 把个人图盘的图片按站点图片引用语法 ![<id>] 写到正文当前光标处 */
+  function insertGalleryImage(id) {
+    if (!textarea || !id) return false;
+    const snippet = '![' + id + ']';
+    const val = textarea.value;
+    let start = textarea.selectionStart;
+    let end = textarea.selectionEnd;
+    if (typeof start !== 'number' || start < 0 || start > val.length) start = val.length;
+    if (typeof end !== 'number' || end < start || end > val.length) end = start;
+    // 写回时走站点受控组件的赋值通道，Vue 才会把新内容收进模型
+    setTextareaValue(val.slice(0, start) + snippet + val.slice(end));
+    try { textarea.setSelectionRange(start + snippet.length, start + snippet.length); } catch (e) { /* noop */ }
+    closeSiteEmojiPop();
+    toast('图片已插入');
+    return true;
+  }
+
+  /** 收起站点原生表情弹窗：先按 Esc 走站点自己的关闭流程，兜底再模拟一次外部按下 */
+  function closeSiteEmojiPop() {
+    const active = document.activeElement;
+    const host = (active && active.closest && active.closest('[class*="shadow-floating"]')) ||
+      document.querySelector('[data-testid="emoji-viewport"]');
+    if (!host) return;
+    try {
+      host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } catch (e) { /* noop */ }
+    setTimeout(() => {
+      try {
+        const ev = typeof PointerEvent === 'function'
+          ? new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0 })
+          : new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+        document.body.dispatchEvent(ev);
+      } catch (e) { /* noop */ }
+    }, 30);
   }
 
   /** 对比插入前后的 Markdown，返回新增片段（start / end / text）；无变化返回 null */
@@ -2682,20 +2766,165 @@
     richToSource();
   }
 
-  /** 插入行内公式 */
+  /** 插入行内公式（打开公式编辑器） */
   function insertInlineMath() {
-    const sel = getSelectedText();
-    insertHtml('<span class="' + NS + '-math-inline">' + escapeHtml(sel || 'a^2+b^2=c^2') + '</span>');
-    richToSource();
+    openMathEditor({ display: false, tex: getSelectedText() });
   }
 
-  /** 插入块级公式 */
+  /** 插入块级公式（打开公式编辑器） */
   function insertBlockMath() {
-    const sel = getSelectedText();
-    insertHtml('<div class="' + NS + '-math-block">' + escapeHtml(sel || 'E = mc^2') + '</div><p><br></p>');
-    richToSource();
+    openMathEditor({ display: true, tex: getSelectedText() });
   }
 
+  // ============================ 5.2 公式编辑器（自研内核） ============================
+  // 内核在 shared/math-kernel.js：负责 TeX 语法树、KaTeX 渲染、语法树与渲染结果的逐项对齐。
+  // 这里只做交互：预览 + 源码 + 符号面板 + 点击定位 + 行内/块级切换。
+  //
+  // 关键约束：TeX 永远是唯一真源，存在 data-tex 上。KaTeX 渲染完成后 textContent 会变成
+  // 「MathML 注解 + 可视层」的叠加文本（实测 67 会变成 67\n67\n67），绝不能再拿它当源码。
+
+  // 面板本体（CSS + 浮动/分屏/拖拽/符号面板）在 shared/math-panel.js，
+  // 编辑页和帖子浮层共用同一套界面；这里只负责「把 TeX 落到自己的编辑器里」。
+
+  /** 内核是否就绪（内容脚本顺序是 katex → 内核 → 面板 → content.js，正常都在） */
+  function mathKernel() {
+    return window.PickScribeMath || null;
+  }
+
+  /** 把编辑区里的公式节点就地渲染成 KaTeX（只处理未渲染过的，避免每次输入全篇重排） */
+  function renderMathInEditor(scope) {
+    const K = mathKernel();
+    const host = scope || editor;
+    if (!K || !host) return;
+    // 统一层负责：取 data-tex → KaTeX 渲染 → 失败降级 → 打共享排版类
+    K.renderScope(host, {
+      selector: '.' + NS + '-math-inline, .' + NS + '-math-block',
+      markAttr: 'data-math-ready',
+      output: 'html',
+      displayByClass: true,
+      before: (el) => {
+        el.setAttribute('contenteditable', 'false');
+        el.classList.add(NS + '-math-rendered');
+      }
+    });
+  }
+
+  /** 从编辑区元素上取回 TeX 原文（渲染后 textContent 不可用） */
+  function mathTexOf(el) {
+    if (!el) return '';
+    const attr = el.getAttribute('data-tex');
+    if (attr != null) return attr;
+    el.setAttribute('data-tex', el.textContent || '');
+    return el.getAttribute('data-tex');
+  }
+
+  /** 构造一个公式元素（未渲染） */
+  function buildMathEl(tex, display) {
+    const el = document.createElement(display ? 'div' : 'span');
+    el.className = display ? NS + '-math-block' : NS + '-math-inline';
+    el.setAttribute('contenteditable', 'false');
+    el.setAttribute('data-tex', tex);
+    return el;
+  }
+
+  /** 在当前光标处插入公式元素，并把光标放到公式后面 */
+  function insertMathElement(tex, display) {
+    if (!editor) return null;
+
+    // 块级：交给浏览器按块级规则插入（会把光标所在段落拆开），
+    // 手动 Range 插入 div 会得到 <p><div></div></p> 这种非法嵌套
+    if (display) {
+      editor.focus();
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) placeCaretAtEnd(editor);
+      insertHtml('<div class="' + NS + '-math-block" contenteditable="false" data-tex="' +
+        escapeAttr(tex) + '" data-math-new="1"></div><p><br></p>');
+      const el = editor.querySelector('.' + NS + '-math-block[data-math-new="1"]');
+      if (!el) return null;
+      el.removeAttribute('data-math-new');
+      renderMathInEditor(el);
+      richToSource();
+      return el;
+    }
+
+    editor.focus();
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) placeCaretAtEnd(editor);
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+
+    const el = buildMathEl(tex, false);
+    range.insertNode(el);
+    renderMathInEditor(el);
+
+    const caret = document.createRange();
+    caret.setStartAfter(el);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+    richToSource();
+    return el;
+  }
+
+  /** 原位替换一条已有公式（块级要处理「整段就是公式」的情况，避免 div 嵌进 p） */
+  function replaceMathElement(target, tex, display) {
+    if (!target || !target.parentNode) return null;
+    const fresh = buildMathEl(tex, display);
+    const parent = target.parentElement;
+    const standalone = parent && parent.tagName === 'P' && parent.childNodes.length === 1;
+    if (display && standalone) {
+      const tail = document.createElement('p');
+      tail.appendChild(document.createElement('br'));
+      parent.parentNode.insertBefore(fresh, parent);
+      parent.parentNode.insertBefore(tail, fresh.nextSibling);
+      parent.remove();
+    } else if (!display && parent && parent.tagName === 'DIV' && parent.childNodes.length === 1) {
+      // 反向：原本独占一段的块级公式改回行内，把 div 换成 span 并补一个文本段落
+      const tail = document.createElement('p');
+      tail.appendChild(document.createElement('br'));
+      parent.parentNode.insertBefore(fresh, parent);
+      parent.parentNode.insertBefore(tail, fresh.nextSibling);
+      parent.remove();
+    } else {
+      target.replaceWith(fresh);
+    }
+    renderMathInEditor(fresh);
+    return fresh;
+  }
+
+  /** 关闭公式编辑器（分屏的话把页面让位一并撤回） */
+  function closeMathEditor() {
+    if (window.PickScribeMathPanel) window.PickScribeMathPanel.close();
+  }
+
+  /**
+   * 打开公式编辑器。
+   * opts.tex      初始 TeX（选中文字 / 已有公式回填）
+   * opts.display  是否块级
+   * opts.target   要编辑的已有公式元素（不传则插入新的）
+   * 面板本体在 shared/math-panel.js（编辑页与帖子浮层共用），这里只提供「提交后落到编辑器」的回调。
+   */
+  function openMathEditor(opts) {
+    const P = window.PickScribeMathPanel;
+    if (!P) { toast('公式面板未加载，请重新加载页面后再试'); return; }
+    const o = opts || {};
+    closePopups();
+    const ok = P.open({
+      tex: o.tex,
+      display: !!o.display,
+      onCommit: (tex, display) => {
+        if (o.target && o.target.parentNode) {
+          replaceMathElement(o.target, tex, display);
+          richToSource();
+          toast('公式已更新');
+          return;
+        }
+        insertMathElement(tex, display);
+        toast('公式已插入');
+      }
+    });
+    if (!ok) toast('公式内核未加载，请重新加载页面后再试');
+  }
   /** 插入表格（弹窗询问行列数，默认 3 行 3 列） */
   function insertTable() {
     const rs = window.prompt('请输入表格行数（不含表头）：', '3');
@@ -4362,6 +4591,19 @@
       richToSource();
     });
 
+    // 公式：点一下已有公式 → 回到公式编辑器（回填原文，保存时原位替换）
+    editor.addEventListener('click', (e) => {
+      const mathEl = e.target.closest && e.target.closest('.' + NS + '-math-inline, .' + NS + '-math-block');
+      if (!mathEl || !editor.contains(mathEl)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openMathEditor({
+        tex: mathTexOf(mathEl),
+        display: mathEl.classList.contains(NS + '-math-block'),
+        target: mathEl
+      });
+    });
+
     // 键盘快捷键兜底（部分浏览器 contenteditable 对 Ctrl+B 等支持不一致）
     editor.addEventListener('keydown', (e) => {
       // 斜杠面板打开时优先接管 ↑↓ / Enter / Esc
@@ -4456,6 +4698,9 @@
       exec('createLink', u);
     }));
     el.appendChild(mk(ICONS.clear, '清除格式', () => exec('removeFormat')));
+    el.appendChild(mk(ICONS.mathInline, '把选中内容变成公式', () => {
+      openMathEditor({ display: false, tex: (window.getSelection() && window.getSelection().toString()) || '' });
+    }));
     return el;
   }
 
@@ -4515,6 +4760,8 @@
     try {
       const html = mdToHtml(textarea.value);
       if (editor.innerHTML !== html) editor.innerHTML = html;
+      // 富文本重建后公式就变回源码文本了，这里补一次就地渲染
+      renderMathInEditor(editor);
     } finally {
       lock = false;
     }
@@ -4889,6 +5136,8 @@
 
     // 用当前 textarea 内容渲染富文本（编辑页会带出已有帖子内容）
     editor.innerHTML = ta.value && ta.value.trim() ? mdToHtml(ta.value) : '';
+    // 编辑已有帖子时，正文里的公式也要就地渲染出来
+    renderMathInEditor(editor);
     lastTaValue = ta.value;
     editorBaselineMd = ta.value;
 
@@ -4896,17 +5145,16 @@
     setMode('rich');
   }
 
-  // ============================ 发布前查重 ============================
-  // 问答帖发布前先问一句「要不要先搜一搜」，避免社区里已经有很多重复提问。
-  // 做法：捕获阶段拦下发布按钮的点击；选「先搜索社区」就带关键词去搜索页（新标签，草稿不丢），
-  // 选「仍然发布」就放行并补发一次点击，走站点原本的提交逻辑。
+  // ============================ 选中问答帖时的搜索提醒 ============================
+  // 站点把帖子类型做成「普通帖 / 问答帖」单选：外层 div[role="radiogroup"][aria-label="帖子类型"]，
+  // 每个选项是 button[role="radio"]，选中态写在 aria-checked / data-state 上（选项文字在 aria-label 里）。
+  // 一旦切到问答帖，就提示善用搜索：弹窗里可以直接输入关键词去搜索社区（新标签打开，草稿不丢），
+  // 也可以点「仍然发布」继续写。按「从非问答变为问答」判断，鼠标、键盘、标签联动都能覆盖，
+  // 进入页面时已有的问答状态不打扰。
 
   let dupMask = null;
   let dupEsc = null;
-  let publishingBypass = false;
-
-  const PUBLISH_LABEL = /^(发布|发表|立即发布|发布帖子|确认发布)$/;
-  const QUESTION_WORDS = ['问答', '提问', '问题'];
+  let kindQaState = null;   // 上一次采样到的类型；null 表示尚未采样，避免进页就弹
   /** 提取关键词时要丢掉的空词 */
   const DUP_STOP = new Set([
     '请问', '求助', '问一下', '大家', '有人', '有没有', '怎么', '如何', '什么', '为什么',
@@ -4921,31 +5169,102 @@
     return !type || type === 'create';
   }
 
-  /** 当前帖子类型是否为问答（站点把类型写在 kind 字段里，值可能是 QUESTION） */
-  function isQuestionPost() {
-    const params = new URLSearchParams(location.search);
-    const fromUrl = (params.get('kind') || '').toUpperCase();
-    if (fromUrl === 'QUESTION') return true;
-    if (fromUrl === 'DISCUSSION') return false;
-
-    const fields = Array.from(document.querySelectorAll('input[name="kind"],select[name="kind"],input[name="topicKind"]'));
-    for (const f of fields) {
-      if ((f.type === 'radio' || f.type === 'checkbox') && !f.checked) continue;
-      if (/question|问答/i.test(String(f.value || ''))) return true;
-    }
-
-    const activeSel = '[aria-selected="true"],[aria-pressed="true"],[aria-checked="true"],' +
-      '[data-state="active"],[data-active="true"],[data-selected="true"],' +
-      '.is-active,.active,.selected';
-    const nodes = Array.from(document.querySelectorAll(activeSel));
-    for (const node of nodes) {
-      if (isOwnNode(node)) continue;
-      const word = (node.textContent || '').replace(/\s+/g, '');
-      if (!word || word.length > 8) continue;
-      if (QUESTION_WORDS.some((w) => word.indexOf(w) !== -1)) return true;
-    }
-    return false;
+  function compactText(el) {
+    return ((el && el.textContent) || '').replace(/\s+/g, '');
   }
+
+  /** 「帖子类型」单选分组：优先 aria-label，其次图例文案 */
+  function findKindGroup() {
+    const marked = document.querySelector('[aria-label="帖子类型"]');
+    if (marked) return marked;
+    const legend = Array.from(document.querySelectorAll('legend'))
+      .find((el) => compactText(el).indexOf('帖子类型') !== -1);
+    return legend ? (legend.closest('fieldset') || legend.parentElement) : null;
+  }
+
+  /** 选项文案：aria-label 优先（站点的按钮选项只有 aria-label，没有内部文字），其次看外层 label */
+  function optionText(el) {
+    if (!el) return '';
+    const aria = el.getAttribute && el.getAttribute('aria-label');
+    if (aria) return aria.replace(/\s+/g, '');
+    const label = el.closest ? el.closest('label') : null;
+    return compactText(label || el);
+  }
+
+  /** 选项是不是「问答帖」：value=QUESTION 或文案含「问答」 */
+  function isQaOption(el) {
+    if (!el) return false;
+    if (/question/i.test(el.getAttribute('value') || '')) return true;
+    return /问答/.test(optionText(el));
+  }
+
+  /** 从点击位置找回所属的单选项（文字可能点在 label 里、按钮外面） */
+  function radioFromClick(target) {
+    const direct = target.closest('[role="radio"]');
+    if (direct) return direct;
+    const label = target.closest('label');
+    return label ? label.querySelector('[role="radio"]') : null;
+  }
+
+  /** 问答类型是否已选中：原生 radio 优先，ARIA 单选按 role=radio 的选中态判断 */
+  function isQuestionKindSelected() {
+    const radios = Array.from(document.querySelectorAll('input[name="topic-kind"]'));
+    if (radios.length) {
+      return radios.some((r) => {
+        if (!r.checked) return false;
+        if (/question/i.test(String(r.value || ''))) return true;
+        return /问答/.test(optionText(r));
+      });
+    }
+
+    // 站点是 button[role="radio"]，而且编辑器可能同时渲染多套（如桌面 / 移动两套布局），
+    // 因此不绑定某一个分组：把所有已选中的单选都看一遍，只要其中一个是问答帖即可。
+    const activeRadios = Array.from(document.querySelectorAll('[role="radio"]')).filter((el) =>
+      el.getAttribute('aria-checked') === 'true' || el.getAttribute('data-state') === 'checked'
+    );
+    if (activeRadios.length) return activeRadios.some(isQaOption);
+
+    // 兜底：分组里找选中项
+    const group = findKindGroup();
+    if (!group) return false;
+    const active = group.querySelector(
+      '[aria-checked="true"],[data-state="checked"],[aria-selected="true"]'
+    );
+    if (active) return isQaOption(active);
+    const checked = group.querySelector('input:checked');
+    return !!checked && /question/i.test(String(checked.value || ''));
+  }
+
+  /** 采样一次类型状态；只有「非问答 → 问答」才弹窗 */
+  function checkKindSelection() {
+    if (!isCreatePage()) { kindQaState = null; return; }
+    const isQa = isQuestionKindSelected();
+    const was = kindQaState;
+    kindQaState = isQa;
+    if (isQa && was === false && !dupMask) openDupDialog();
+  }
+
+  /** 点击 / 键盘改选后，等站点把状态写完再采样；点中问答帖时按「点击意图」兜底弹窗 */
+  function scheduleKindCheck(e) {
+    if (!isEditorPage() || !isCreatePage()) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+    const radio = radioFromClick(target);
+    if (!radio) return;
+    const clickedQa = isQaOption(radio) &&
+      !radio.disabled && radio.getAttribute('aria-disabled') !== 'true';
+    setTimeout(() => {
+      checkKindSelection();
+      // 即使站点状态还没写回 / 没读到，用户点了问答帖也提示一次
+      if (clickedQa && !dupMask) {
+        kindQaState = true;
+        openDupDialog();
+      }
+    }, 0);
+  }
+
+  document.addEventListener('click', scheduleKindCheck, true);
+  document.addEventListener('change', scheduleKindCheck, true);
 
   /** 去掉 Markdown 结构，只留可读文字 */
   function mdPlain(md) {
@@ -4990,8 +5309,13 @@
     }
   }
 
-  function openDupDialog(btn, keywords) {
+  function openDupDialog() {
     closeDupDialog();
+
+    const titleEl = document.querySelector('input[name="title"],input[placeholder*="标题"]');
+    const ta = findTextarea();
+    const keywords = extractKeywords(titleEl ? titleEl.value : '', ta ? ta.value : '');
+
     const mask = document.createElement('div');
     mask.className = NS + '-tpl-mask';
     const modal = document.createElement('div');
@@ -5003,7 +5327,7 @@
     head.className = NS + '-tpl-head';
     const title = document.createElement('div');
     title.className = NS + '-tpl-title';
-    title.textContent = '发布前，先搜一下？';
+    title.textContent = '发布问答贴前，先搜一搜？';
     const close = document.createElement('button');
     close.type = 'button';
     close.className = NS + '-tpl-close';
@@ -5015,23 +5339,19 @@
 
     const body = document.createElement('div');
     body.className = NS + '-dup-body';
-    body.textContent = '社区里可能已经有类似的问题。先用关键词搜一搜，避免重复提问。';
+    body.textContent = '善用搜索：社区里可能已经有类似的问题和答案。输入关键词搜一搜，' +
+      '能更快找到答案，也能避免重复提问。';
 
-    modal.appendChild(head);
-    modal.appendChild(body);
-
-    if (keywords.length) {
-      const tags = document.createElement('div');
-      tags.className = NS + '-dup-tags';
-      keywords.forEach((word) => {
-        const chip = document.createElement('span');
-        chip.className = NS + '-dup-tag';
-        chip.textContent = word;
-        chip.title = word;
-        tags.appendChild(chip);
-      });
-      modal.appendChild(tags);
-    }
+    const field = document.createElement('div');
+    field.className = NS + '-dup-field';
+    const input = document.createElement('input');
+    input.className = NS + '-dup-input';
+    input.type = 'text';
+    input.maxLength = 80;
+    input.placeholder = '输入关键词，回车搜索社区';
+    input.setAttribute('aria-label', '搜索关键词');
+    input.value = keywords.join(' ');
+    field.appendChild(input);
 
     const foot = document.createElement('div');
     foot.className = NS + '-tpl-foot';
@@ -5042,9 +5362,13 @@
     const search = document.createElement('button');
     search.type = 'button';
     search.className = NS + '-tpl-btn is-primary';
-    search.textContent = '先搜索社区';
+    search.textContent = '搜索社区';
     foot.appendChild(keep);
     foot.appendChild(search);
+
+    modal.appendChild(head);
+    modal.appendChild(body);
+    modal.appendChild(field);
     modal.appendChild(foot);
 
     mask.appendChild(modal);
@@ -5060,43 +5384,29 @@
     };
     document.addEventListener('keydown', dupEsc, true);
 
-    const query = keywords.join(' ').slice(0, 60);
-    search.addEventListener('click', () => {
+    const goSearch = () => {
+      const query = input.value.trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (!query) {
+        toast('请输入关键词再搜索');
+        input.focus();
+        return;
+      }
       closeDupDialog();
-      if (!query) { toast('没能提取到关键词，请手动搜索'); return; }
       window.open('/search?q=' + encodeURIComponent(query), '_blank', 'noopener');
+    };
+
+    search.addEventListener('click', goSearch);
+    keep.addEventListener('click', () => closeDupDialog());
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      goSearch();
     });
-    keep.addEventListener('click', () => {
-      closeDupDialog();
-      publishingBypass = true;
-      try { btn.click(); } catch (e) { /* noop */ }
-      setTimeout(() => { publishingBypass = false; }, 0);
-    });
 
-    setTimeout(() => { try { search.focus(); } catch (e) { /* noop */ } }, 30);
+    setTimeout(() => {
+      try { input.focus(); input.select(); } catch (e) { /* noop */ }
+    }, 30);
   }
-
-  /** 捕获阶段拦发布按钮：问答帖先弹窗，其余情况完全放行 */
-  function onPublishClickCapture(e) {
-    if (publishingBypass || dupMask) return;
-    if (!isCreatePage()) return;
-    const target = e.target instanceof Element ? e.target : null;
-    const btn = target && target.closest ? target.closest('button,[role="button"]') : null;
-    if (!btn || isOwnNode(btn)) return;
-    const label = (btn.textContent || '').replace(/\s+/g, '');
-    if (!PUBLISH_LABEL.test(label)) return;
-    if (!isQuestionPost()) return;
-
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const ta = findTextarea();
-    const titleEl = document.querySelector('input[name="title"],input[placeholder*="标题"]');
-    const title = titleEl ? titleEl.value : '';
-    openDupDialog(btn, extractKeywords(title, ta ? ta.value : ''));
-  }
-
-  document.addEventListener('click', onPublishClickCapture, true);
 
   // 页面可能异步渲染，用轮询 + MutationObserver 双保险
   let tries = 0;
@@ -5121,22 +5431,33 @@
   setInterval(() => {
     if (fontOn && isTopFrame() && !document.getElementById(FONT_STYLE_ID)) scheduleFontApply();
     // 离开编辑页：把独立窗口一并收起，避免它跟着 SPA 路由飘到别的页面上
-    if (!isEditorPage()) { if (aiPop) closeAIWriter(); return; }
+    if (!isEditorPage()) {
+      if (aiPop) closeAIWriter();
+      closeDupDialog();
+      closeMathEditor();
+      kindQaState = null;
+      return;
+    }
     // 对方的富文本编辑器可能比我们晚注入：一旦出现，立刻拆掉自己的面板让位
     if (foreignEditorRoot()) {
       if (root) yieldToForeignEditor();
       if (!textarea) textarea = findTextarea();   // 让 open API 的 editor.read 仍可读到正文
       fitEditorViewport();   // 对方的编辑器同样收进视口，保证整页只剩编辑区一条滚动条
+      checkKindSelection();
       return;
     }
     const routeChanged = location.href !== lastHref;
     lastHref = location.href;
-    if (routeChanged) { closeAIWriter(); closeDupDialog(); }   // 编辑页内切换路由（如 新建 / 编辑）时，同样收起
+    if (routeChanged) { closeAIWriter(); closeDupDialog(); closeMathEditor(); kindQaState = null; }   // 编辑页内切换路由（如 新建 / 编辑）时，同样收起
     if (routeChanged || !root || !document.body.contains(root)) mount();
     // 站点会重渲染原生工具栏（尤其是选中 / 失焦时），这里持续把可视化模式下的原生工具栏藏好
     else if (mode === 'rich') keepNativeHidden();
     // 站点原生全屏（源码视图）时隐藏视图切换滑块，退出后恢复
     syncTabsVisibility();
+    // 轮询兜底：键盘操作或标签联动改了帖子类型时，同样能采样到状态变化
+    checkKindSelection();
+    // 站点表情弹窗可能从原生工具栏直接打开，这里持续把「我的图库」常驻条补进去
+    syncNativeGalleryStrip();
   }, 600);
 
   // 常驻看护 2：框架（Vue v-model）可能直接改写 textarea.value 且不派发 input，

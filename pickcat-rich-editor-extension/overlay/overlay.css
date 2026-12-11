@@ -81,8 +81,10 @@ html.pco-lock body {
   opacity: 1;
 }
 
+/* 关闭期间遮罩的淡出时机由脚本按动画倍率精确控制（跟着面板落位才退），
+   这里只保证样式层面不会提前把遮罩抹掉 */
 #pco-root.is-closing .pco-backdrop {
-  opacity: 0;
+  opacity: 1;
 }
 
 /* 设置里关闭「模糊效果」：只留遮罩变暗，不再毛玻璃 */
@@ -130,7 +132,7 @@ html.pco-lock body {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
   box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.72);
   transform: scale(0.97);
   transition: transform 0.24s var(--pco-ease);
@@ -151,7 +153,7 @@ html.pco-lock body {
   height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
   cursor: pointer;
@@ -215,9 +217,126 @@ html.pco-lock body {
   border-radius: 0;
 }
 
+/* -------------------------- 左右分屏 -------------------------- */
+
+/* 分屏时回复侧栏默认收起（把宽度让给两篇正文），
+   需要回复时由操作栏的评论按钮把它作为抽屉拉出来 */
+#pco-root.is-split .pco-side {
+  display: none;
+}
+
+#pco-root.is-split.is-split-side .pco-side {
+  display: flex;
+  flex: 0 0 min(var(--pco-side-w), 44vw);
+}
+
+/* 两栏之间一条分割线；右栏贴着自己的左边界 */
+#pco-root.is-split .pco-panes > .pco-main + .pco-main {
+  border-left: 1px solid var(--pco-border);
+}
+
+/* 焦点栏：顶部一条主色细线。不做缩放 / 透明度变化，避免正文在切焦点时闪动 */
+#pco-root.is-split .pco-main.is-focus::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: color-mix(in oklab, var(--pco-primary) 74%, transparent);
+  pointer-events: none;
+}
+
+/* 分屏时目录整块下线：两篇文章各有自己的标题层级，共用一个竖栏没有意义 */
+#pco-root.is-split .pco-toc,
+#pco-root.is-split .pco-rail [data-act="toc"] {
+  display: none !important;
+}
+
+/* 两栏并排后每栏都变窄，正文两侧留白相应收一收 */
+#pco-root.is-split .pco-scroll {
+  padding: 18px 24px 30px;
+}
+
+/* 第二栏的骨架与正文按自己的加载状态淡入，不被第一栏的 is-loaded 带走 */
+#pco-root.is-split .pco-main[data-pane="b"] .pco-skeleton[data-skel="main"] {
+  opacity: 1;
+}
+
+#pco-root.is-split .pco-main[data-pane="b"].is-loaded .pco-skeleton[data-skel="main"] {
+  opacity: 0;
+}
+
+#pco-root.is-split .pco-main[data-pane="b"] .pco-content {
+  opacity: 0;
+}
+
+#pco-root.is-split .pco-main[data-pane="b"].is-loaded .pco-content {
+  opacity: 1;
+  transform: none;
+}
+
+/* 第二栏加载失败：错误态只出现在这一栏里，不波及整层 */
+#pco-root .pco-main.is-pane-error .pco-skeleton[data-skel="main"] {
+  opacity: 1;
+}
+
+#pco-root .pco-main.is-pane-error .pco-skeleton-lines {
+  display: none;
+}
+
+#pco-root .pco-main.is-pane-error .pco-error--main {
+  display: flex;
+}
+
+/* 第二栏的空态：还没装帖时给一句可操作的话，而不是一片空白 */
+#pco-root .pco-pane-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px;
+  text-align: center;
+  background: var(--pco-bg);
+}
+
+#pco-root .pco-pane-empty[hidden] {
+  display: none;
+}
+
+#pco-root .pco-pane-empty-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ps-r-circle);
+  background: var(--pco-soft);
+  color: var(--pco-dim);
+}
+
+#pco-root .pco-pane-empty strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#pco-root .pco-pane-empty p {
+  max-width: 30ch;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--pco-muted);
+}
+
 #pco-root.is-closing .pco-stage {
-  /* 关闭位移 0.54s：慢于尺寸 0.44s，先收成卡片大小、再滑回卡片 */
-  transition: transform calc(0.54s * var(--pco-dur)) var(--pco-move-close);
+  /* 关闭位移 0.5s；尺寸收缩在 .pco-shell 上另有时长（0.34s），比位移更快：
+     先迅速收成卡片大小，剩下的路程只做短距离滑行，整体落点更干脆 */
+  transition: transform calc(0.5s * var(--pco-dur)) var(--pco-move-close);
 }
 
 /* 松手回弹：低阻尼，比开合更快归位（正在关闭时让位给关闭时序） */
@@ -238,7 +357,7 @@ html.pco-lock body {
   width: 100%;
   height: 100%;
   min-height: 0;
-  border-radius: 22px;
+  border-radius: var(--ps-r-2xl);
   background: var(--pco-bg);
   overflow: hidden;
   box-shadow: var(--pco-shadow);
@@ -276,17 +395,19 @@ html.pco-lock body {
 }
 
 /* 关闭时用平滑收尾的曲线，直接收回卡片大小；
-   尺寸 0.44s 快于位移 0.54s：缩放先到位、位移后跟上。
+   收缩 0.34s 明显短于位移 0.5s：面板在归途前半段就收得差不多，
+   后半段只是一小块滑到卡片位置，动作分成了「收」和「落」两拍，比同步收放更有层次；
    面板的淡出由脚本在位移结束后触发（不走 CSS 延迟）：
    这里若直接写 opacity:0，脚本为了钉住起始帧临时把 transition 设成 none 时，
    会立刻把面板变成全透明，整个退出动画就“看不见”了。 */
 #pco-root.is-closing .pco-shell {
-  transition: transform calc(0.44s * var(--pco-dur)) var(--pco-size-close);
+  transition: transform calc(0.34s * var(--pco-dur)) var(--pco-size-close);
 }
 
-/* 只有上滑松手关闭保留“缩过头再弹回”的手感，按钮 / 空白处关闭不做过冲 */
+/* 只有上滑松手关闭保留“缩过头再弹回”的手感，按钮 / 空白处关闭不做过冲；
+   拖拽时已经缩掉大半，剩余行程短，给 0.42s 让过冲和回弹都能收住 */
 #pco-root.is-closing.is-drag-close .pco-shell {
-  transition: transform calc(0.44s * var(--pco-dur)) var(--pco-size-close-spring);
+  transition: transform calc(0.42s * var(--pco-dur)) var(--pco-size-close-spring);
 }
 
 /* -------------------------- 底部导航横条 -------------------------- */
@@ -324,7 +445,7 @@ html.pco-lock body {
 #pco-root .pco-grabber > span {
   width: 44px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-text) 26%, transparent);
   transition: background 0.18s ease, transform 0.18s ease;
 }
@@ -351,6 +472,24 @@ html.pco-lock body {
 }
 
 /* -------------------------- 左：正文 -------------------------- */
+
+/* 两栏容器：单栏时右栏带 hidden，布局与分屏前完全一致 */
+#pco-root .pco-panes {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+#pco-root .pco-panes > .pco-main {
+  flex: 1 1 0;
+}
+
+/* .pco-main 显式 display:flex 会盖掉浏览器默认的 [hidden] */
+#pco-root .pco-main[hidden] {
+  display: none;
+}
 
 #pco-root .pco-main {
   position: relative;
@@ -382,7 +521,7 @@ html.pco-lock body {
 #pco-root .pco-scroll::-webkit-scrollbar-thumb,
 #pco-root .pco-comments::-webkit-scrollbar-thumb {
   background: var(--pco-border);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
 }
 
 #pco-root .pco-content {
@@ -402,7 +541,7 @@ html.pco-lock body {
 
 #pco-root .pco-cover {
   margin: 2px 0 16px;
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
   overflow: hidden;
   background: var(--pco-soft);
 }
@@ -441,7 +580,7 @@ html.pco-lock body {
   gap: 5px;
   padding: 4px 10px;
   border: 1px solid color-mix(in oklab, var(--pco-primary) 26%, var(--pco-border));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-primary) 8%, var(--pco-bg));
   color: var(--pco-text);
   font: inherit;
@@ -479,7 +618,7 @@ html.pco-lock body {
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   object-fit: cover;
   background: var(--pco-soft);
 }
@@ -510,7 +649,7 @@ html.pco-lock body {
   width: fit-content;
   height: fit-content;
   line-height: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   color: inherit;
   text-decoration: none;
   transition: box-shadow calc(0.18s * var(--pco-dur)), opacity calc(0.18s * var(--pco-dur));
@@ -586,7 +725,7 @@ html.pco-lock body {
 #pco-root .pco-badge img {
   width: 17px;
   height: 17px;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   object-fit: contain;
 }
 
@@ -643,7 +782,7 @@ html.pco-lock body {
 }
 
 #pco-root .pco-md .math::-webkit-scrollbar-thumb {
-  border-radius: 3px;
+  border-radius: var(--ps-r-pill);
   background: var(--pco-line, rgba(127, 127, 127, 0.35));
 }
 
@@ -676,7 +815,7 @@ html.pco-lock body {
   max-width: 100%;
   height: auto;
   margin: 1em 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
 }
 
@@ -702,7 +841,7 @@ html.pco-lock body {
   height: auto;
   margin: 1em 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
   background: #0e1014;
 }
 
@@ -713,7 +852,7 @@ html.pco-lock body {
   height: auto;
   margin: 1em 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
 }
 
 /* ---------------------- 视频门面：点击后才加载真实媒体 ---------------------- */
@@ -727,7 +866,7 @@ html.pco-lock body {
   margin: 1em 0;
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--pco-text) 16%, transparent);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   /* 暗底 + 顶部微光：深色模式下靠边框与渐变保持层次，不依赖固定色 */
   background:
     radial-gradient(120% 120% at 50% 0%,
@@ -793,7 +932,7 @@ html.pco-lock body {
   width: 54px;
   height: 54px;
   padding-left: 3px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: rgba(255, 255, 255, 0.16);
   box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.7),
     inset 0 0 0 1px rgba(255, 255, 255, 0.2);
@@ -832,7 +971,7 @@ html.pco-lock body {
   margin: -13px 0 0 -13px;
   border: 2px solid rgba(255, 255, 255, 0.28);
   border-top-color: #fff;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   animation: pco-media-spin 0.8s linear infinite;
 }
 
@@ -878,7 +1017,7 @@ html.pco-lock body {
   aspect-ratio: 900 / 562;
   height: auto;
   margin: 0;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-soft);
 }
 
@@ -913,7 +1052,7 @@ html.pco-lock body {
   padding: 14px 16px;
   overflow: auto;
   border: 1px solid var(--pco-border);
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   font-size: 13px;
   line-height: 1.65;
@@ -921,7 +1060,7 @@ html.pco-lock body {
 
 #pco-root .pco-md code {
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-soft);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.92em;
@@ -963,7 +1102,7 @@ html.pco-lock body {
 
 #pco-root .pco-tag {
   padding: 4px 11px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: var(--pco-soft);
   color: var(--pco-muted);
   font-size: 12px;
@@ -1055,7 +1194,7 @@ html.pco-lock body {
   margin: 12px 4px 4px;
   padding: 11px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -1094,7 +1233,7 @@ html.pco-lock body {
 #pco-root .pco-comments-loading i {
   width: 13px;
   height: 13px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   border: 2px solid color-mix(in oklab, var(--pco-dim) 32%, transparent);
   border-top-color: var(--pco-primary);
   animation: pco-spin 0.7s linear infinite;
@@ -1109,7 +1248,7 @@ html.pco-lock body {
   gap: 10px;
   padding: 15px 6px 15px 2px;
   border-bottom: 1px solid color-mix(in oklab, var(--pco-border) 62%, transparent);
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   /* 发布定位后的强调用背景 + 描边渐变，不改尺寸也不动 animation，避免入场动画重播 */
   transition: background-color 0.42s ease, box-shadow 0.42s ease;
 }
@@ -1186,7 +1325,7 @@ html.pco-lock body {
 
 #pco-root .pco-md--sm img {
   margin: 0.55em 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
 }
 
 #pco-root .pco-md--sm pre {
@@ -1216,7 +1355,7 @@ html.pco-lock body {
   gap: 4px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   background: transparent;
   color: var(--pco-dim);
   font-family: inherit;
@@ -1275,7 +1414,7 @@ html.pco-lock body {
   margin-right: -4px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pco-dim);
   cursor: pointer;
@@ -1315,14 +1454,14 @@ html.pco-lock body {
   flex: none;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
 }
 
 #pco-root .pco-sort {
   padding: 4px 9px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pco-muted);
   font-family: inherit;
@@ -1352,7 +1491,7 @@ html.pco-lock body {
   height: 27px;
   padding: 0 8px;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-bg);
   color: var(--pco-dim);
   transition: border-color 0.18s ease;
@@ -1389,7 +1528,7 @@ html.pco-lock body {
 
 #pco-root .pco-composer-box {
   border: 1px solid var(--pco-border);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-bg);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -1415,7 +1554,7 @@ html.pco-lock body {
   right: 10px;
   bottom: 3px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--ps-r-pill);
   background-image: linear-gradient(90deg, transparent, var(--pco-primary), transparent);
   background-size: 40% 100%;
   background-repeat: no-repeat;
@@ -1460,7 +1599,7 @@ html.pco-lock body {
   width: 30px;
   height: 30px;
   margin-right: 10px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   overflow: hidden;
   opacity: 0;
   transform: translateX(-6px) scale(0.88);
@@ -1513,7 +1652,7 @@ html.pco-lock body {
   right: 10px;
   bottom: 3px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--ps-r-pill);
   background-image: linear-gradient(90deg, transparent, var(--pco-primary), transparent);
   background-size: 40% 100%;
   background-repeat: no-repeat;
@@ -1536,7 +1675,7 @@ html.pco-lock body {
   align-self: flex-end;
   margin: 0 8px 6px;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-dim) 14%, transparent);
   color: var(--pco-muted);
   font-size: 11px;
@@ -1610,7 +1749,7 @@ html.pco-lock body {
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pco-muted);
   font-family: inherit;
@@ -1671,7 +1810,7 @@ html.pco-lock body {
   max-height: calc(100vh - 16px);
   pointer-events: auto;
   border: 1px solid var(--pco-border);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-bg);
   box-shadow: 0 18px 38px -20px rgba(8, 10, 16, 0.46);
   animation: pco-menu-in 0.18s var(--pco-ease);
@@ -1730,7 +1869,7 @@ html.pco-lock body {
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   color: var(--pco-muted);
   font-size: 13px;
@@ -1761,7 +1900,7 @@ html.pco-lock body {
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pco-muted);
   cursor: pointer;
@@ -1798,7 +1937,7 @@ html.pco-lock body {
   aspect-ratio: 1;
   padding: 3px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   cursor: pointer;
 }
@@ -1814,11 +1953,30 @@ html.pco-lock body {
   display: block;
 }
 
+/* 表情图加载失败：格子换成占位块，面板不会空出一片 */
+#pco-root .pco-emoji-item.is-broken {
+  border: 1px dashed var(--pco-border);
+  background: var(--pco-soft);
+  cursor: default;
+}
+
+#pco-root .pco-emoji-item.is-broken img {
+  display: none;
+}
+
+#pco-root .pco-emoji-item.is-broken::after {
+  content: '';
+  width: 38%;
+  height: 38%;
+  border-radius: var(--ps-r-sm);
+  background: color-mix(in oklab, var(--pco-text) 14%, transparent);
+}
+
 /* 接口失败时退回的 Unicode 常用表情 */
 #pco-root .pco-emoji {
   padding: 5px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   /* 接口失败时的 Unicode 兜底，尺寸与图片表情保持在同一个量级 */
   font-size: 22px;
@@ -1914,7 +2072,7 @@ html.pco-lock body {
   aspect-ratio: 1;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   overflow: hidden;
   cursor: pointer;
@@ -1937,7 +2095,7 @@ html.pco-lock body {
   height: 30px;
   margin-top: 8px;
   border: 1px dashed var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   color: var(--pco-muted);
   font: inherit;
@@ -1979,7 +2137,7 @@ html.pco-lock body {
 #pco-root .pco-image-progress {
   width: 82%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: var(--pco-soft);
   overflow: hidden;
 }
@@ -2011,7 +2169,7 @@ html.pco-lock body {
   height: 30px;
   padding: 0 11px;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   color: var(--pco-text);
   font: inherit;
@@ -2089,7 +2247,7 @@ html.pco-lock body {
   height: 34px;
   padding: 0 13px;
   border: 1px solid var(--pco-border);
-  border-radius: 9px;
+  border-radius: var(--ps-r-sm);
   background: var(--pco-soft);
   color: var(--pco-text);
   font: inherit;
@@ -2124,7 +2282,7 @@ html.pco-lock body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
+  border-radius: var(--ps-r-xl);
   box-shadow: 0 22px 60px -34px rgba(8, 10, 16, 0.5);
 }
 
@@ -2174,7 +2332,7 @@ html.pco-lock body {
   flex: 1;
   padding: 7px 0;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   color: var(--pco-text);
   font-family: inherit;
@@ -2242,7 +2400,7 @@ html.pco-lock body {
 
 #pco-root .pco-ai-out code {
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-soft);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.92em;
@@ -2342,7 +2500,7 @@ html.pco-lock body {
 
 #pco-root .pco-editor code {
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-soft);
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 0.92em;
@@ -2351,7 +2509,7 @@ html.pco-lock body {
 #pco-root .pco-editor pre {
   margin: 0.5em 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   overflow-x: auto;
 }
@@ -2402,7 +2560,7 @@ html.pco-lock body {
 #pco-root .pco-editor img {
   max-width: 100%;
   height: auto;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   vertical-align: middle;
 }
 
@@ -2429,7 +2587,7 @@ html.pco-lock body {
 
 #pco-root .pco-editor .pco-ed-math-inline {
   padding: 0 0.25em;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-soft);
   color: var(--pco-primary);
   font-family: "Cambria Math", "Times New Roman", serif;
@@ -2438,7 +2596,7 @@ html.pco-lock body {
 #pco-root .pco-editor .pco-ed-math-block {
   margin: 0.5em 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   font-family: "Cambria Math", "Times New Roman", serif;
   text-align: center;
@@ -2449,7 +2607,7 @@ html.pco-lock body {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: var(--pco-soft);
   color: var(--pco-primary);
   font-size: 0.92em;
@@ -2474,7 +2632,7 @@ html.pco-lock body {
   width: 13px;
   height: 13px;
   border: 1.5px solid var(--pco-border);
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-bg);
   content: "";
 }
@@ -2619,7 +2777,7 @@ html.pco-lock body {
   height: 34px;
   padding: 0;
   border: 1px solid var(--pco-border);
-  border-radius: 9px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-soft);
   color: var(--pco-muted);
   cursor: pointer;
@@ -2649,7 +2807,7 @@ html.pco-lock body {
   height: 27px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pco-muted);
   font-family: inherit;
@@ -2690,7 +2848,7 @@ html.pco-lock body {
   z-index: 2147483000;
   padding: 8px;
   border: 1px solid var(--pco-border);
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-bg);
   box-shadow: 0 16px 40px -18px rgba(8, 10, 16, 0.45);
   pointer-events: auto;
@@ -2707,7 +2865,7 @@ html.pco-lock body {
   height: 20px;
   padding: 0;
   border: 1px solid rgba(0, 0, 0, 0.16);
-  border-radius: 5px;
+  border-radius: var(--ps-r-xs);
   cursor: pointer;
 }
 
@@ -2736,7 +2894,7 @@ html.pco-lock body {
   flex: none;
   padding: 5px 15px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: var(--pco-primary);
   color: #fff;
   font-family: inherit;
@@ -2788,7 +2946,7 @@ html.pco-lock body {
   gap: 3px;
   padding: 8px 5px;
   border: 1px solid var(--pco-border);
-  border-radius: 15px;
+  border-radius: var(--ps-r-xl);
   background: color-mix(in oklab, var(--pco-bg) 90%, transparent);
   box-shadow: 0 14px 34px -18px rgba(8, 10, 16, 0.42);
   -webkit-backdrop-filter: blur(14px) saturate(1.08);
@@ -2803,7 +2961,7 @@ html.pco-lock body {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   overflow: hidden;
   background: var(--pco-soft);
   transition: opacity 0.18s ease;
@@ -2820,7 +2978,7 @@ html.pco-lock body {
 }
 
 #pco-root .pco-rail-avatar-img.pco-avatar--ph {
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   font-size: 13px;
 }
 
@@ -2839,7 +2997,7 @@ html.pco-lock body {
   width: 34px;
   padding: 5px 0 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   color: var(--pco-muted);
   font-family: inherit;
@@ -2893,10 +3051,10 @@ html.pco-lock body {
   position: absolute;
   right: calc(100% + 8px);
   bottom: 4px;
-  width: 152px;
+  width: 168px;
   padding: 5px;
   border: 1px solid var(--pco-border);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-bg);
   box-shadow: 0 18px 38px -20px rgba(8, 10, 16, 0.46);
   transform-origin: 100% 100%;
@@ -2909,11 +3067,13 @@ html.pco-lock body {
 }
 
 #pco-root .pco-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   color: var(--pco-text);
   font-family: inherit;
@@ -2921,6 +3081,31 @@ html.pco-lock body {
   text-align: left;
   cursor: pointer;
   transition: background 0.16s ease;
+}
+
+/* 菜单图标：和文案同高处对齐，颜色比文案浅一档，hover 时跟上 */
+#pco-root .pco-menu-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  color: var(--pco-muted);
+  transition: color 0.16s ease;
+}
+
+#pco-root .pco-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#pco-root .pco-menu-item:hover .pco-menu-ico,
+#pco-root .pco-menu-item:focus-visible .pco-menu-ico {
+  color: var(--pco-text);
 }
 
 #pco-root .pco-menu-item:hover,
@@ -2935,7 +3120,7 @@ html.pco-lock body {
   z-index: 7;
   width: 168px;
   padding: 5px;  border: 1px solid var(--pco-border);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--pco-bg);
   box-shadow: 0 18px 38px -20px rgba(8, 10, 16, 0.46);
   animation: pco-menu-in 0.18s var(--pco-ease);
@@ -2979,7 +3164,7 @@ html.pco-lock body {
   width: min(420px, 100%);
   max-height: min(76vh, 640px);
   border: 1px solid var(--pco-border);
-  border-radius: 16px;
+  border-radius: var(--ps-r-xl);
   background: var(--pco-bg);
   box-shadow: 0 28px 70px -24px rgba(8, 10, 16, 0.55);
   overflow: hidden;
@@ -3009,7 +3194,7 @@ html.pco-lock body {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--pco-dim);
   cursor: pointer;
@@ -3037,7 +3222,7 @@ html.pco-lock body {
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   color: var(--pco-text);
   font-size: 13px;
   cursor: pointer;
@@ -3059,7 +3244,7 @@ html.pco-lock body {
   margin-top: 10px;
   padding: 8px 10px;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-soft);
   color: var(--pco-text);
   font-family: inherit;
@@ -3089,7 +3274,7 @@ html.pco-lock body {
 #pco-root .pco-dlg-btn {
   padding: 7px 14px;
   border: 1px solid var(--pco-border);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: transparent;
   color: var(--pco-text);
   font-family: inherit;
@@ -3169,7 +3354,7 @@ html.pco-lock body {
   z-index: 9;
   max-width: 76%;
   padding: 8px 16px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: rgba(20, 22, 28, 0.92);
   color: #fff;
   font-size: 12.5px;
@@ -3209,7 +3394,7 @@ html.pco-lock body {
   height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ps-r-md);
   background: color-mix(in oklab, var(--pco-bg) 86%, transparent);
   color: var(--pco-muted);
   cursor: pointer;
@@ -3378,7 +3563,7 @@ html.pco-lock body {
   margin: 0 0 16px;
   padding-bottom: 12px; /* 底栏隐藏时也能给结果区留出下边距 */
   border: 1px solid color-mix(in oklab, var(--pco-primary) 20%, var(--pco-border));
-  border-radius: 14px;
+  border-radius: var(--ps-r-xl);
   background:
     linear-gradient(180deg,
       color-mix(in oklab, var(--pco-primary) 7%, var(--pco-bg)),
@@ -3409,7 +3594,7 @@ html.pco-lock body {
   gap: 6px;
   padding: 7px 12px;
   border: 1px solid color-mix(in oklab, var(--pco-primary) 28%, var(--pco-border));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-primary) 7%, var(--pco-bg));
   color: var(--pco-text);
   font-size: 13px;
@@ -3451,7 +3636,7 @@ html.pco-lock body {
 #pco-root .pco-ai-panel-hint {
   flex: none;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-primary) 11%, transparent);
   color: color-mix(in oklab, var(--pco-primary) 72%, var(--pco-text));
   font-size: 11px;
@@ -3475,7 +3660,7 @@ html.pco-lock body {
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--pco-border);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: color-mix(in oklab, var(--pco-soft) 40%, var(--pco-bg));
   font-size: 13.5px;
   line-height: 1.75;
@@ -3528,7 +3713,7 @@ html.pco-lock body {
 
 #pco-root .pco-ai-panel-out code {
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--ps-r-xs);
   background: var(--pco-soft);
   font-size: 12.5px;
 }
@@ -3548,7 +3733,7 @@ html.pco-lock body {
   align-items: center;
   padding: 6px 12px;
   border: 1px solid var(--pco-border);
-  border-radius: 9px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-bg);
   color: var(--pco-muted);
   font: inherit;
@@ -3602,7 +3787,7 @@ html.pco-lock body {
   height: 38px;
   padding: 0;
   border: 1px solid var(--pco-border);
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: color-mix(in oklab, var(--pco-bg) 88%, transparent);
   color: var(--pco-muted);
   cursor: pointer;
@@ -3673,7 +3858,7 @@ html.pco-lock body {
 
 #pco-root .pco-sk {
   display: block;
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: linear-gradient(
     100deg,
     var(--pco-soft) 30%,
@@ -3694,7 +3879,7 @@ html.pco-lock body {
 #pco-root .pco-sk-avatar {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
 }
 
 #pco-root .pco-sk-avatar--sm {
@@ -3733,7 +3918,7 @@ html.pco-lock body {
   width: 100%;
   height: 176px;
   margin: 18px 0;
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
 }
 
 #pco-root .pco-sk-comment {
@@ -3771,7 +3956,7 @@ html.pco-lock body {
   width: 38px;
   height: 38px;
   margin-bottom: 12px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: var(--pco-soft);
   color: var(--pco-primary);
 }
@@ -3826,7 +4011,7 @@ html.pco-lock body {
   height: 32px;
   padding: 0 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--pco-primary);
   color: #fff;
   font-size: 13px;
@@ -3940,7 +4125,7 @@ html.pco-lock body {
   }
 
   #pco-root .pco-shell {
-    border-radius: 20px;
+    border-radius: var(--ps-r-2xl);
   }
 
   #pco-root .pco-frame {
@@ -4121,7 +4306,7 @@ html.pco-lock body {
   height: 42px;
   padding: 0 18px;
   border: 1px solid var(--pco-border);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: var(--pco-soft);
   color: var(--pco-muted);
   font-family: inherit;
@@ -4199,7 +4384,7 @@ html.pco-lock body {
   height: 44px;
   margin: -22px 0 0 -22px;
   border: 1.5px solid color-mix(in oklab, var(--pco-primary) 55%, transparent);
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: color-mix(in oklab, var(--pco-primary) 9%, transparent);
   opacity: 0;
   transform: scale(0.25);
@@ -4252,5 +4437,581 @@ html.pco-lock body {
   }
   #pco-root .pco-like-big.is-burst {
     animation: none !important;
+  }
+}
+
+/* ============================================================
+   左侧停靠坞（台前调度）
+   浮层最小化后收进左缘的一列卡片：悬停出标题，点击恢复，× 丢弃。
+   刻意不挂在 #pco-root 下 —— 浮层销毁后坞仍在，才能“随时切回来”。
+   颜色全部取站点 --ui-* 令牌，亮 / 暗色自动跟随。
+   ============================================================ */
+
+/* 外层只定位、不移动：抓手要永远钉在左缘不动，移动的是内部 rail。
+   否则滑出后指针就不在抓手上了，坞会来回抖。 */
+#pco-dock {
+  --dock-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dock-dur: 0.36s;
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  /* 永远高于浮层与遮罩：坞是窗口切换器，不需要开合时抬层 / 落层，
+     否则每次开浮层都像「切了一下图层」 */
+  z-index: 2147483601;
+  pointer-events: none;         /* 只让卡片本身可点，不挡页面 */
+}
+
+#pco-dock .pco-dock-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px 10px 8px;
+  /* 不用滚动容器：overflow-y 会把 overflow-x 一起变成裁剪，
+     悬停标题条就露不出来了；卡片数上限 6 张，靠 DOCK_MAX 控制即可 */
+  overflow: visible;
+  /* 收起 / 滑出只动 transform + opacity：合成层动画，不会牵动坞内布局 */
+  will-change: transform;
+  transition: transform var(--dock-dur) var(--dock-ease), opacity 0.2s ease;
+}
+
+/* 浮层开着时：卡片列贴边收起，只露出左缘抓手；悬停 / 键盘聚焦 / 最小化落点期间滑出。
+   这样既不挡正文，又能随时点别的窗口切过去。 */
+/* 收起态只见左缘抓手；图层固定，不再随开合变化 */
+#pco-dock.is-over .pco-dock-rail {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+
+#pco-dock.is-over::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  height: 78px;
+  border-radius: 0 var(--ps-r-md) var(--ps-r-md) 0;
+  background: var(--ui-bg-elevated, #fff);
+  box-shadow: 0 6px 18px -8px rgba(8, 10, 16, 0.5), 0 0 0 1px rgba(23, 24, 28, 0.1);
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+#pco-dock.is-over:hover .pco-dock-rail,
+#pco-dock.is-over:focus-within .pco-dock-rail,
+#pco-dock.is-over.is-pinned .pco-dock-rail {
+  transform: none;
+  opacity: 1;
+}
+
+#pco-dock[hidden] {
+  display: none;
+}
+
+#pco-dock .pco-dock-card {
+  pointer-events: auto;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 76px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ps-r-lg);
+  background: var(--ui-bg-elevated, #fff);
+  /* button 不吃继承的字体与对齐：显式接回站点字体，缩略图才不会变成 Arial 且居中 */
+  font-family: inherit;
+  text-align: left;
+  color: var(--ui-text, #1c1d21);
+  /* 只留一道描边：它贴着缩略图窗口，不再额外投一圈灰影 */
+  box-shadow: 0 0 0 1px rgba(23, 24, 28, 0.14);
+  cursor: pointer;
+  will-change: transform;
+  transition: transform var(--dock-dur) var(--dock-ease), box-shadow 0.3s ease,
+    opacity 0.18s ease;
+}
+
+#pco-dock .pco-dock-card:hover {
+  transform: translateX(4px) scale(1.015);
+  box-shadow: 0 0 0 1px var(--ui-primary, #e5484d);
+}
+
+#pco-dock .pco-dock-card:focus-visible {
+  outline: 2px solid var(--ui-primary, #e5484d);
+  outline-offset: 2px;
+  transform: translateX(4px) scale(1.015);
+}
+
+/* 入场 / 退场：用主卡片做 FLIP 落点时不播入场，避免和浮层收缩抢视觉 */
+#pco-dock .pco-dock-card.is-arriving {
+  animation: pcoDockIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#pco-dock .pco-dock-card.is-leaving {
+  animation: pcoDockOut 0.2s ease both;
+}
+
+#pco-dock .pco-dock-thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--ui-bg-elevated, #fff);
+  /* 缩略图淡入：只做 opacity，避免和收缩动画抢图层 */
+  transition: opacity 0.22s ease;
+}
+
+/* 收缩途中整张卡片（含外框）先不出现：此时浮层正飞向这个位置，
+   落位交接那一刻才整体淡入，避免坞的容器提前「空降」在那 */
+#pco-dock .pco-dock-card.is-shot-hidden {
+  opacity: 0;
+}
+
+/* 窗口缩略图 = 真实浮层窗口的克隆：外层的 id 就是 #pco-root，整套浮层样式照常生效，
+   这里只把它固定到卡片左上角并冻结动效（缩略图不该再动） */
+#pco-dock .pco-dock-shot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+#pco-dock .pco-dock-shot-clone,
+#pco-dock .pco-dock-shot-clone * {
+  animation: none !important;
+  transition: none !important;
+  /* 缩略图内部一律不可交互：点击穿透到卡片本身 */
+  pointer-events: none !important;
+}
+
+/* 缩略图不要投影：外框只由卡片自己的一道描边画，
+   否则缩小的窗口会自带一圈灰影，看起来像"框在包着一个更小的东西"。
+   圆角取和卡片一致（12px），缩略图窗口才和这道描边严丝合缝 */
+#pco-dock .pco-dock-shot-clone .pco-shell,
+#pco-dock .pco-dock-shot-clone .pco-stage,
+#pco-dock .pco-dock-shot-clone .pco-backdrop {
+  box-shadow: none !important;
+}
+
+#pco-dock .pco-dock-shot-clone .pco-shell {
+  border-radius: var(--ps-r-lg) !important;
+}
+
+/* 悬停时从右缘滑出的标题条：不改变卡片尺寸，避免坞内布局抖动 */
+#pco-dock .pco-dock-label {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* 绝对定位默认按卡片的 120px 收缩，这里要脱开这个约束 */
+  width: max-content;
+  max-width: 230px;
+  padding: 7px 11px;
+  border-radius: var(--ps-r-md);
+  background: var(--ui-bg-elevated, #fff);
+  box-shadow: 0 10px 28px -16px rgba(8, 10, 16, 0.5), 0 0 0 1px rgba(23, 24, 28, 0.1);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-6px, -50%);
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#pco-dock .pco-dock-card:hover .pco-dock-label,
+#pco-dock .pco-dock-card:focus-visible .pco-dock-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+#pco-dock .pco-dock-label b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ui-text, #1c1d21);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+#pco-dock .pco-dock-label span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ui-text-dimmed, #8a8b92);
+}
+
+#pco-dock .pco-dock-x {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ps-r-circle);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ui-text-muted, #65666d);
+  background: var(--ui-bg-elevated, #fff);
+  box-shadow: 0 2px 8px -2px rgba(8, 10, 16, 0.4), 0 0 0 1px rgba(23, 24, 28, 0.1);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+#pco-dock .pco-dock-card:hover .pco-dock-x,
+#pco-dock .pco-dock-card:focus-visible .pco-dock-x {
+  opacity: 1;
+  transform: none;
+}
+
+#pco-dock .pco-dock-x:hover {
+  color: var(--ui-primary, #e5484d);
+}
+
+/* 切换窗口时的旧窗口替身：整窗克隆钉在原位，缩进坞卡片后自毁。
+   盖在浮层之上，交接那一帧移除，新窗口就从卡片位置接着展开。 */
+.pco-switch-ghost {
+  position: fixed;
+  z-index: 2147483645;
+  overflow: hidden;
+  border-radius: var(--ps-r-lg);
+  background: var(--ui-bg-elevated, #fff);
+  box-shadow: 0 40px 90px -40px rgba(6, 8, 12, 0.62);
+  pointer-events: none;
+  will-change: transform;
+  /* 必须钉在左上角：替身是按「左上角位移 + 等比缩小」算落点的，
+     默认 50% 50% 会绕着中心缩，最后停在坞卡片的右下角 */
+  transform-origin: top left;
+}
+
+@keyframes pcoDockIn {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pcoDockOut {
+  to {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.86);
+  }
+}
+
+/* 窄屏：标题条会盖住正文，直接不显示，卡片本身仍可点 */
+@media (max-width: 720px) {
+  #pco-dock .pco-dock-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pco-dock .pco-dock-card,
+  #pco-dock .pco-dock-label,
+  #pco-dock .pco-dock-x {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   分享为图片：临时浮层（#pco-share-root）
+   挂在 body 上，浮层与原生帖子页共用；贴着按钮弹出，不遮全屏、不打断阅读。
+   ============================================================ */
+
+#pco-share-root {
+  --psp-bg: var(--ui-bg-elevated, #ffffff);
+  --psp-text: var(--ui-text, #1c1d21);
+  --psp-muted: var(--ui-text-muted, #65666d);
+  --psp-dim: var(--ui-text-dimmed, #8a8b92);
+  --psp-border: var(--ui-border, rgba(23, 24, 28, 0.12));
+  --psp-soft: var(--ui-bg-accented, rgba(23, 24, 28, 0.05));
+  --psp-primary: var(--ui-primary, #e5484d);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  pointer-events: none;
+}
+
+#pco-share-root .psp {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: 336px;
+  max-height: min(560px, calc(100vh - 32px));
+  border: 1px solid var(--psp-border);
+  border-radius: var(--ps-r-xl);
+  background: var(--psp-bg);
+  color: var(--psp-text);
+  box-shadow: 0 24px 64px -20px rgba(6, 8, 12, 0.55), 0 2px 8px rgba(6, 8, 12, 0.12);
+  font: 400 13px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transform-origin: 0 0;
+  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#pco-share-root .psp[hidden] {
+  display: none;
+}
+
+#pco-share-root .psp.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+#pco-share-root .psp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 8px 10px 14px;
+  border-bottom: 1px solid var(--psp-border);
+}
+
+#pco-share-root .psp-head b {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#pco-share-root .psp-head span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--psp-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+#pco-share-root .psp-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ps-r-circle);
+  background: transparent;
+  color: var(--psp-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+#pco-share-root .psp-x:hover {
+  background: var(--psp-soft);
+  color: var(--psp-text);
+}
+
+#pco-share-root .psp-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--psp-border);
+}
+
+#pco-share-root .psp-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--psp-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#pco-share-root .psp-tabs {
+  display: flex;
+  gap: 4px;
+  flex: none;
+  padding: 9px 12px 0;
+}
+
+#pco-share-root .psp-tab {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ps-r-pill);
+  background: transparent;
+  color: var(--psp-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+#pco-share-root .psp-tab:hover {
+  background: var(--psp-soft);
+}
+
+#pco-share-root .psp-tab[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--psp-primary) 34%, transparent);
+  background: color-mix(in oklab, var(--psp-primary) 10%, transparent);
+  color: var(--psp-primary);
+  font-weight: 600;
+}
+
+#pco-share-root .psp-tab:focus-visible,
+#pco-share-root .psp-btn:focus-visible {
+  outline: 2px solid var(--psp-primary);
+  outline-offset: 2px;
+}
+
+#pco-share-root .psp-body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: 268px;
+  margin: 8px 12px 0;
+  padding: 8px;
+  border-radius: var(--ps-r-md);
+  background: var(--psp-soft);
+  overflow: auto;
+}
+
+#pco-share-root .psp-body.is-busy {
+  align-items: center;
+}
+
+#pco-share-root .psp-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--ps-r-sm);
+  box-shadow: 0 10px 24px -16px rgba(4, 6, 10, 0.6);
+}
+
+#pco-share-root .psp-img[hidden] {
+  display: none;
+}
+
+#pco-share-root .psp-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--psp-muted);
+  font-size: 12px;
+}
+
+#pco-share-root .psp-loading[hidden] {
+  display: none;
+}
+
+#pco-share-root .psp-loading i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in oklab, var(--psp-text) 18%, transparent);
+  border-top-color: var(--psp-primary);
+  border-radius: var(--ps-r-circle);
+  animation: psp-spin 0.72s linear infinite;
+}
+
+@keyframes psp-spin {
+  to { transform: rotate(360deg); }
+}
+
+#pco-share-root .psp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px;
+}
+
+#pco-share-root .psp-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--psp-border);
+  border-radius: var(--ps-r-pill);
+  background: var(--psp-soft);
+  color: var(--psp-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, filter 0.15s ease;
+}
+
+#pco-share-root .psp-btn:hover {
+  background: color-mix(in oklab, var(--psp-text) 9%, transparent);
+}
+
+#pco-share-root .psp-btn--sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+#pco-share-root .psp-btn.is-primary {
+  border-color: transparent;
+  background: var(--psp-primary);
+  color: #fff;
+}
+
+#pco-share-root .psp-btn.is-primary:hover {
+  filter: brightness(1.05);
+}
+
+/* 原生帖子页的轻提示容器（没有浮层根节点时使用） */
+
+#pco-toast-root {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  z-index: 2147483641;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+#pco-toast-root .pco-toast {
+  padding: 8px 16px;
+  border-radius: var(--ps-r-pill);
+  background: rgba(24, 26, 32, 0.92);
+  color: #fff;
+  font: 500 13px/1.4 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#pco-toast-root .pco-toast--err {
+  background: rgba(198, 40, 46, 0.94);
+}
+
+#pco-toast-root .pco-toast.is-show {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pco-share-root .psp,
+  #pco-toast-root .pco-toast {
+    transition: none !important;
   }
 }

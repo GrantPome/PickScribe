@@ -29,6 +29,9 @@
   inherits: false;
   initial-value: 55%;
 }
+/* 高光颜色：浅色模式用黑色高光，深色模式用白色高光 */
+:root { --glass-glow-rgb: 0, 0, 0; --glass-glow-strength: .6; }
+html.dark { --glass-glow-rgb: 255, 255, 255; --glass-glow-strength: 1; }
 
 /* ============================ 1. 令牌 ============================ */
 
@@ -130,7 +133,7 @@ html.pcs-search.pcs-empty img[src*="search-decoration"] {
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   color: inherit;
   text-decoration: none;
   transition: color 0.16s ease, background-color 0.16s ease;
@@ -244,11 +247,11 @@ html[data-theme="dark"] .pcs-logo-light {
   height: 56px;
   padding: 0 8px 0 24px;
   border: 1px solid rgba(15, 20, 30, 0.08);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: rgba(255, 255, 255, var(--pcn-glass-alpha, 0.42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-      rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-      rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+      rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
       rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
     rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
@@ -336,7 +339,7 @@ html.dark .pcs-input::placeholder {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--pcs-dim);
   cursor: pointer;
@@ -380,7 +383,7 @@ html.dark .pcs-input::placeholder {
   height: 34px;
   padding: 0 12px;
   border: 1px solid color-mix(in oklab, var(--pcs-border) 80%, transparent);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pcs-bg) 55%, transparent);
   box-shadow: 0 6px 16px -10px rgba(15, 20, 30, 0.22);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
@@ -462,7 +465,7 @@ html.pcs-empty .pcs-empty-hint {
   z-index: 60;
   padding: 12px;
   border: 1px solid var(--pcs-border);
-  border-radius: 10px;
+  border-radius: var(--ps-r-lg);
   background: var(--ui-bg-elevated, var(--pcs-bg));
   box-shadow: var(--pcs-shadow);
 }
@@ -498,7 +501,7 @@ html.pcs-empty .pcs-empty-hint {
   height: 30px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: color-mix(in oklab, var(--pcs-text) 9%, transparent);
   color: var(--pcs-muted);
   font: inherit;
@@ -526,7 +529,7 @@ html.pcs-empty .pcs-empty-hint {
   flex: none;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--pcs-dim);
   font: inherit;
@@ -776,11 +779,11 @@ form.pcs-searchtab-orig {
   height: 40px;
   padding: 0 6px 0 18px;
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
     rgba(255, 255, 255, 0) var(--glass-spread, 55%));
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
@@ -827,7 +830,7 @@ html.dark .pcs-searchtab-text {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   color: var(--ui-text-muted, #77777d);
 }
 

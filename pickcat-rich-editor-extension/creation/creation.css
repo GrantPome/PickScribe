@@ -22,7 +22,7 @@ section[aria-label="创作"].pcc-ready {
   height: 24px;
   padding: 0;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text-muted, #767676);
   cursor: pointer;
@@ -63,7 +63,7 @@ html[data-pcw-editing="1"] .pcc-add {
   box-sizing: border-box;
   min-height: 48px;
   padding: 0 12px;
-  border-radius: var(--ui-radius, 8px);
+  border-radius: var(--ps-r-md);
   background: var(--ui-card-translucent, var(--ui-bg-muted, #f5f5f7));
   color: var(--ui-text, #222222);
   text-decoration: none;
@@ -87,7 +87,7 @@ html[data-pcw-editing="1"] .pcc-add {
   width: 28px;
   height: 28px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: var(--ui-bg-muted, #f2f2f4);
 }
 
@@ -134,7 +134,7 @@ html[data-pcw-editing="1"] .pcc-add {
   max-width: calc(100vw - 16px);
   padding: 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text, #222222);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
@@ -185,7 +185,7 @@ html[data-pcw-editing="1"] .pcc-add {
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-input, var(--ui-bg-muted, #f7f7f8));
   color: var(--ui-text, #222222);
   font: inherit;
@@ -231,7 +231,7 @@ html[data-pcw-editing="1"] .pcc-add {
 .pcc-btn {
   padding: 5px 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text, #222222);
   font: inherit;

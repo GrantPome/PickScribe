@@ -73,6 +73,7 @@ async function load() {
   $('aiReply').checked = c.aiReply !== false;
   $('aiFormat').checked = c.aiFormat !== false;
   $('aiWriter').checked = c.aiWriter !== false;
+  $('aiModerate').checked = c.aiModerate !== false;
   syncAiSwitches();
 }
 
@@ -81,6 +82,12 @@ function syncAiSwitches() {
   const on = $('aiEnabled').checked;
   $('aiSubSwitches').classList.toggle('is-off', !on);
   $('aiSubSwitches').querySelectorAll('input').forEach((el) => { el.disabled = !on; });
+  // 「AI 内容预警」已移到屏蔽管理分区，跟着总开关一起置灰
+  const blockAi = $('blockAiSwitches');
+  if (blockAi) {
+    blockAi.classList.toggle('is-off', !on);
+    blockAi.querySelectorAll('input').forEach((el) => { el.disabled = !on; });
+  }
 }
 
 // ============================ 读写表单 ============================
@@ -106,7 +113,8 @@ function readForm() {
     aiChat: $('aiChat').checked,
     aiReply: $('aiReply').checked,
     aiFormat: $('aiFormat').checked,
-    aiWriter: $('aiWriter').checked
+    aiWriter: $('aiWriter').checked,
+    aiModerate: $('aiModerate').checked
   };
 }
 
@@ -182,6 +190,8 @@ $('provider').addEventListener('change', (e) => {
 });
 
 $('aiEnabled').addEventListener('change', syncAiSwitches);
+// 「AI 内容预警」已移到屏蔽管理分区，单独绑定自动保存
+$('aiModerate').addEventListener('change', scheduleAiSave);
 
 $('toggleKey').addEventListener('click', () => {
   const el = $('apiKey');
@@ -307,7 +317,7 @@ $('userPrompt').placeholder = DEFAULT_USER_PROMPT;
  * 模糊与背景缩放默认开启，保存时保留配置里的其他字段。
  */
 const OVERLAY_KEY = 'pco_config';
-const OVERLAY_DEFAULTS = { enabled: true, composerTools: false, blur: true, pageScale: true, animSpeed: 1, cardTilt: true, openTilt: true, fullscreen: true };
+const OVERLAY_DEFAULTS = { enabled: true, composerTools: false, blur: true, pageScale: true, animSpeed: 1, cardTilt: true, openTilt: true, fullscreen: true, dock: true, dockAutoHide: true };
 
 let overlayCfg = { ...OVERLAY_DEFAULTS };
 
@@ -324,13 +334,18 @@ function normalizeOverlay(raw) {
     cardTilt: c.cardTilt !== false,
     openTilt: c.openTilt !== false,
     // 浮层默认全屏，用户手动退出后由浮层写回 false；这里只负责保留，避免保存设置时丢掉
-    fullscreen: c.fullscreen !== false
+    fullscreen: c.fullscreen !== false,
+    // 帖子坞默认开启；自动隐藏 = 浮层打开时贴边收起，悬停滑出
+    dock: c.dock !== false,
+    dockAutoHide: c.dockAutoHide !== false
   };
 }
 
 function paintOverlay() {
   $('overlayEnabled').checked = overlayCfg.enabled;
   $('overlayComposerTools').checked = overlayCfg.composerTools;
+  $('overlayDock').checked = overlayCfg.dock;
+  $('overlayDockAutoHide').checked = overlayCfg.dockAutoHide;
   $('overlayBlur').checked = overlayCfg.blur;
   $('overlayPageScale').checked = overlayCfg.pageScale;
   $('overlayAnimSpeed').value = String(overlayCfg.animSpeed);
@@ -338,6 +353,9 @@ function paintOverlay() {
   $('overlayOpenTilt').checked = overlayCfg.openTilt;
   // 其余开关依附于浮窗本身，未启用时置灰，避免误以为已经生效
   $('overlayComposerTools').disabled = !overlayCfg.enabled;
+  $('overlayDock').disabled = !overlayCfg.enabled;
+  // 「自动隐藏」依附于帖子坞：坞关了就没有收不收起这回事
+  $('overlayDockAutoHide').disabled = !overlayCfg.enabled || !overlayCfg.dock;
   $('overlayBlur').disabled = !overlayCfg.enabled;
   $('overlayPageScale').disabled = !overlayCfg.enabled;
   $('overlayAnimSpeed').disabled = !overlayCfg.enabled;
@@ -369,6 +387,20 @@ $('overlayComposerTools').addEventListener('change', (e) => {
   saveOverlay(
     { composerTools: e.target.checked },
     e.target.checked ? '已开启回复框工具条，聚焦输入框时展开' : '已隐藏回复框工具条'
+  );
+});
+
+$('overlayDock').addEventListener('change', (e) => {
+  saveOverlay(
+    { dock: e.target.checked },
+    e.target.checked ? '已开启帖子坞，最小化后停在左缘' : '已关闭帖子坞，最小化按钮一并隐藏'
+  );
+});
+
+$('overlayDockAutoHide').addEventListener('change', (e) => {
+  saveOverlay(
+    { dockAutoHide: e.target.checked },
+    e.target.checked ? '浮层打开时帖子坞自动贴边收起' : '帖子坞常驻展开，当窗口切换器用'
   );
 });
 
@@ -588,6 +620,57 @@ function parseKeywordList(text) {
     .slice(0, 50);
 }
 
+/** 指定人名单 → 数组：同样支持换行 / 逗号 / 顿号 / 分号分隔 */
+function parseActorList(text) {
+  return String(text || '')
+    .split(/[\n,，、;；]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 100);
+}
+
+/** 已静音对话：标题 + 取消按钮，用 DOM 构建避免标题里的特殊字符被当作 HTML */
+function paintMutedTopics() {
+  const host = $('mutedTopicsList');
+  if (!host) return;
+  host.textContent = '';
+  const list = Array.isArray(notifyCfg.mutedTopics) ? notifyCfg.mutedTopics : [];
+  if (!list.length) {
+    const empty = document.createElement('p');
+    empty.className = 'note';
+    empty.textContent = '还没有静音任何对话。';
+    host.appendChild(empty);
+    return;
+  }
+  list.slice().reverse().forEach((topic) => {
+    const row = document.createElement('div');
+    row.className = 'notify-muted-row';
+
+    const title = document.createElement('span');
+    title.className = 'notify-muted-title';
+    title.textContent = topic.title || ('对话 ' + topic.id);
+    title.title = topic.title || topic.id;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn sm';
+    btn.textContent = '取消静音';
+    btn.addEventListener('click', () => { unmuteTopic(topic.id); });
+
+    row.appendChild(title);
+    row.appendChild(btn);
+    host.appendChild(row);
+  });
+}
+
+/** 取消某条对话的静音：仅从静音列表移除，不影响站点讨论与未读 */
+async function unmuteTopic(id) {
+  notifyCfg.mutedTopics = (notifyCfg.mutedTopics || [])
+    .filter((topic) => String(topic && topic.id) !== String(id));
+  await saveNotify();
+  paintMutedTopics();
+}
+
 function paintNotify() {
   $('notifyEnabled').checked = notifyCfg.enabled;
   $('notifyInterval').value = String(notifyCfg.intervalMinutes);
@@ -599,6 +682,11 @@ function paintNotify() {
   });
   const kwEl = $('notifyKeywords');
   if (kwEl) kwEl.value = (notifyCfg.keywords || []).join('\n');
+  $('notifyOnlyMention').checked = notifyCfg.onlyMention === true;
+  $('notifyBlockWater').checked = notifyCfg.blockWater === true;
+  const actorEl = $('notifyAllowActors');
+  if (actorEl) actorEl.value = (notifyCfg.allowActors || []).join('\n');
+  paintMutedTopics();
 }
 
 async function saveNotify() {
@@ -640,6 +728,21 @@ $('notifyKeywords').addEventListener('change', (e) => {
   saveNotify();
 });
 
+$('notifyOnlyMention').addEventListener('change', (e) => {
+  notifyCfg.onlyMention = e.target.checked;
+  saveNotify();
+});
+
+$('notifyBlockWater').addEventListener('change', (e) => {
+  notifyCfg.blockWater = e.target.checked;
+  saveNotify();
+});
+
+$('notifyAllowActors').addEventListener('change', (e) => {
+  notifyCfg.allowActors = parseActorList(e.target.value);
+  saveNotify();
+});
+
 $('notifyTest').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'notify-test' }, () => void chrome.runtime.lastError);
   setStatus('已请求发送测试通知，若没弹出请检查系统通知权限', 'ok');
@@ -654,12 +757,68 @@ async function loadNotify() {
     ...saved,
     hosts: { ...NOTIFY_DEFAULTS.hosts, ...(saved.hosts || {}) },
     types: { ...NOTIFY_DEFAULTS.types, ...(saved.types || {}) },
-    keywords: Array.isArray(saved.keywords) ? saved.keywords : []
+    keywords: Array.isArray(saved.keywords) ? saved.keywords : [],
+    allowActors: Array.isArray(saved.allowActors) ? saved.allowActors.map(String).filter(Boolean) : [],
+    onlyMention: saved.onlyMention === true,
+    blockWater: saved.blockWater === true,
+    mutedTopics: Array.isArray(saved.mutedTopics)
+      ? saved.mutedTopics.map((t) => (t && typeof t === 'object'
+        ? { id: String(t.id || ''), title: String(t.title || ''), at: Number(t.at) || 0 }
+        : { id: String(t || ''), title: '', at: 0 }
+      )).filter((t) => t.id)
+      : []
   };
   paintNotify();
 }
 
 loadNotify().catch((e) => setStatus('读取站内通知设置失败：' + e.message, 'err'));
+
+// ============================ 屏蔽管理：信息流屏蔽规则 ============================
+
+/** 与 feed/content.js 的 FILTER_KEY 保持一致 */
+const FEED_FILTER_KEY = 'pcf_filter';
+let feedFilterCfg = { keywords: [], authors: [], lowQuality: false };
+
+/** 读取并回填信息流屏蔽规则（关键词 / 作者 / 隐藏低质量） */
+function paintFeedFilter(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  feedFilterCfg = {
+    keywords: Array.isArray(c.keywords) ? c.keywords.map(String).filter(Boolean).slice(0, 100) : [],
+    authors: Array.isArray(c.authors) ? c.authors.map(String).filter(Boolean).slice(0, 100) : [],
+    lowQuality: c.lowQuality === true
+  };
+  const kw = $('pcfFilterKeywords');
+  const au = $('pcfFilterAuthors');
+  const low = $('pcfFilterLowQuality');
+  if (kw) kw.value = feedFilterCfg.keywords.join('\n');
+  if (au) au.value = feedFilterCfg.authors.join('\n');
+  if (low) low.checked = feedFilterCfg.lowQuality;
+}
+
+async function loadFeedFilter() {
+  const raw = await chrome.storage.local.get(FEED_FILTER_KEY);
+  paintFeedFilter(raw[FEED_FILTER_KEY]);
+}
+
+async function saveFeedFilter() {
+  const next = {
+    keywords: parseKeywordList($('pcfFilterKeywords').value),
+    authors: parseActorList($('pcfFilterAuthors').value),
+    lowQuality: $('pcfFilterLowQuality').checked
+  };
+  feedFilterCfg = next;
+  try {
+    await chrome.storage.local.set({ [FEED_FILTER_KEY]: next });
+    setStatus('已保存屏蔽规则', 'ok');
+  } catch (e) {
+    setStatus('保存屏蔽规则失败：' + e.message, 'err');
+  }
+}
+
+$('pcfFilterKeywords').addEventListener('change', saveFeedFilter);
+$('pcfFilterAuthors').addEventListener('change', saveFeedFilter);
+$('pcfFilterLowQuality').addEventListener('change', saveFeedFilter);
+loadFeedFilter().catch((e) => setStatus('读取屏蔽规则失败：' + e.message, 'err'));
 
 // ============================ 站点外观：字体（即时生效） ============================
 
@@ -722,6 +881,9 @@ const TOPBAR_SHADE_DEFAULTS = { opacity: 6, blur: 46 };
 const TOPBAR_SHADE_LIMITS = { opacity: [0, 10], blur: [10, 80] };
 /** 键 pcr_topbar_bottombar：帖子详情页底部操作栏使用顶栏同款毛玻璃分组，默认开启 */
 const TOPBAR_BOTTOMBAR_KEY = 'pcr_topbar_bottombar';
+/** 键 pcr_topbar_material：组件材质，glass = 质感通透，flat = 扁平 */
+const TOPBAR_MATERIAL_KEY = 'pcr_topbar_material';
+const TOPBAR_MATERIAL_DEFAULT = 'glass';
 const TOPBAR_DEFAULTS_MARKER_KEY = 'pcr_topbar_defaults_v2';
 const TOPBAR_ZONES = ['left', 'center', 'right'];
 const TOPBAR_LAYOUT_DEFAULTS = { forum: 'center', works: 'center', search: 'center', create: 'center' };
@@ -971,6 +1133,39 @@ function normalizeTopbarGlass(raw) {
   };
 }
 
+/** 顶栏组件材质：接受 glass / glass-flat / flat，异常值回落到当前默认 */
+function normalizeTopbarMaterial(raw) {
+  if (raw === 'flat') return 'flat';
+  if (raw === 'glass-flat') return 'glass-flat';
+  return TOPBAR_MATERIAL_DEFAULT;
+}
+
+/** 同步材质卡片、根类名与滑杆可用状态 */
+function applyTopbarMaterial() {
+  const flat = topbarMaterial === 'flat';
+  const root = document.documentElement;
+  root.classList.toggle('pcn-flat', flat);
+  root.classList.toggle('pcn-glass-flat', topbarMaterial === 'glass-flat');
+
+  const picker = $('topbarMaterialPicker');
+  if (picker) {
+    picker.querySelectorAll('.material-card').forEach((card) => {
+      const active = card.dataset.material === topbarMaterial;
+      card.classList.toggle('is-active', active);
+      card.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  }
+
+  // 扁平模式不消费透明度/模糊参数，直接禁用整组滑杆，避免误解
+  const shadeBox = document.querySelector('.tbp-shade');
+  if (shadeBox) {
+    shadeBox.classList.toggle('is-off', flat);
+    shadeBox.querySelectorAll('input, button').forEach((el) => {
+      el.disabled = flat;
+    });
+  }
+}
+
 /** 同步毛玻璃滑杆与预览变量，拖动时即时反映 */
 function applyTopbarGlass() {
   // 写到根节点：设置页顶栏的搜索框与主题按钮跟随「顶栏组件」设置
@@ -1017,6 +1212,7 @@ function applyTopbarShade() {
 let topbarLayout = { ...TOPBAR_LAYOUT_DEFAULTS };
 let topbarGlass = { ...TOPBAR_GLASS_DEFAULTS };
 let topbarShade = { ...TOPBAR_SHADE_DEFAULTS };
+let topbarMaterial = TOPBAR_MATERIAL_DEFAULT;
 let topbarItemModes = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 let topbarItemModesFallback = { ...TOPBAR_ITEM_MODE_DEFAULTS };
 /** 预览状态：normal = 滚动后（LOGO 显示），hero = 首屏（LOGO 隐藏，左侧组件贴最左） */
@@ -1082,7 +1278,7 @@ async function loadAppearance() {
     HOME_HERO_BRAND_KEY, BADGE_MENU_KEY,
     BADGE_SOUND_KEY, TOPBAR_MODE_KEY,
     TOPBAR_ITEM_MODE_KEY, TOPBAR_LAYOUT_KEY, TOPBAR_GLASS_KEY, TOPBAR_SHADE_KEY, TOPBAR_DEFAULTS_MARKER_KEY,
-    TOPBAR_BOTTOMBAR_KEY
+    TOPBAR_BOTTOMBAR_KEY, TOPBAR_MATERIAL_KEY
   ]);
 
   // 旧版全局状态显式存在时才作为缺省值，否则使用新版每项默认
@@ -1106,6 +1302,8 @@ async function loadAppearance() {
   applyTopbarGlass();
   topbarShade = normalizeTopbarShade(raw[TOPBAR_SHADE_KEY]);
   applyTopbarShade();
+  topbarMaterial = normalizeTopbarMaterial(raw[TOPBAR_MATERIAL_KEY]);
+  applyTopbarMaterial();
   $('topbarPostBottombar').checked = raw[TOPBAR_BOTTOMBAR_KEY] !== false;
 
   if (migratedLayout || !raw[TOPBAR_DEFAULTS_MARKER_KEY]) {
@@ -1266,6 +1464,19 @@ $('topbarPostBottombar').addEventListener('change', async (e) => {
   setStatus(e.target.checked ? '已启用帖子底部操作栏样式' : '已恢复帖子底部原生样式', 'ok');
 });
 
+// 组件材质卡片：点击后立即切换预览与站点顶栏
+$('topbarMaterialPicker').addEventListener('click', async (e) => {
+  const card = e.target.closest('.material-card');
+  if (!card) return;
+  const next = normalizeTopbarMaterial(card.dataset.material);
+  if (next === topbarMaterial) return;
+  topbarMaterial = next;
+  applyTopbarMaterial();
+  await chrome.storage.local.set({ [TOPBAR_MATERIAL_KEY]: topbarMaterial });
+  setStatus(next === 'flat' ? '已切换为扁平材质'
+    : next === 'glass-flat' ? '已切换为扁平通透材质' : '已切换为质感通透材质', 'ok');
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes[HOME_HERO_KEY]) {
@@ -1302,6 +1513,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[TOPBAR_SHADE_KEY]) {
     topbarShade = normalizeTopbarShade(changes[TOPBAR_SHADE_KEY].newValue);
     applyTopbarShade();
+  }
+  if (changes[TOPBAR_MATERIAL_KEY]) {
+    topbarMaterial = normalizeTopbarMaterial(changes[TOPBAR_MATERIAL_KEY].newValue);
+    applyTopbarMaterial();
   }
 });
 
@@ -2778,7 +2993,11 @@ function ovNormalizeNotify(saved) {
     ...s,
     hosts: { ...NOTIFY_DEFAULTS.hosts, ...(s.hosts || {}) },
     types: { ...NOTIFY_DEFAULTS.types, ...(s.types || {}) },
-    keywords: Array.isArray(s.keywords) ? s.keywords : []
+    keywords: Array.isArray(s.keywords) ? s.keywords : [],
+    allowActors: Array.isArray(s.allowActors) ? s.allowActors : [],
+    onlyMention: s.onlyMention === true,
+    blockWater: s.blockWater === true,
+    mutedTopics: Array.isArray(s.mutedTopics) ? s.mutedTopics : []
   };
 }
 
@@ -2866,6 +3085,7 @@ async function renderOverview() {
 
   // 每个模块的一句话现状
   ovSetDesc('overlay', '回复框工具条' + (overlay.composerTools ? '开' : '关')
+    + ' · 帖子坞' + (overlay.dock ? '开' : '关')
     + ' · 毛玻璃' + (overlay.blur ? '开' : '关')
     + ' · 背景缩放' + (overlay.pageScale ? '开' : '关'));
 
@@ -2880,10 +3100,10 @@ async function renderOverview() {
   const hostCount = (notify.hosts.pickcat !== false ? 1 : 0) + (notify.hosts.cdsq !== false ? 1 : 0);
   ovSetDesc('notify', '每 ' + notify.intervalMinutes + ' 分钟 · 监听 ' + hostCount + ' 个站点');
 
-  const aiSub = ['enabled', 'aiAuto', 'aiChat', 'aiReply', 'aiFormat', 'aiWriter']
+  const aiSub = ['enabled', 'aiAuto', 'aiChat', 'aiReply', 'aiFormat', 'aiWriter', 'aiModerate']
     .filter((k) => ai[k] !== false).length;
   ovSetDesc('ai', getProvider(ai.provider).name + ' · ' + (ai.model || '未填模型')
-    + ' · 子功能 ' + aiSub + '/6');
+    + ' · 子功能 ' + aiSub + '/7');
 
   ovSetDesc('api', '读取帖子' + (perms.readPost ? '开' : '关')
     + ' · 读取编辑器' + (perms.readEditor ? '开' : '关')

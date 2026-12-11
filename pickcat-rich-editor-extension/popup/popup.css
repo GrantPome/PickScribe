@@ -1,4 +1,5 @@
 @import url("../shared/fonts.css");
+@import url("../shared/ui-tokens.css");
 
 
 :root {
@@ -49,13 +50,13 @@ body {
 .switch { position: relative; display: inline-flex; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch .track {
-  width: 38px; height: 22px; border-radius: 999px;
+  width: 38px; height: 22px; border-radius: var(--ps-r-pill);
   background: var(--border); display: inline-block; position: relative;
   transition: background .3s cubic-bezier(.22,1,.36,1);
 }
 .switch .knob {
   position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
-  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22);
+  border-radius: var(--ps-r-circle); background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22);
   transition: transform .38s cubic-bezier(.32,1.4,.4,1);
 }
 .switch input:checked + .track { background: var(--accent); }
@@ -67,7 +68,7 @@ body {
 
 .model-select {
   flex: 1; min-width: 0; padding: 5px 8px;
-  border: 1px solid var(--border); border-radius: 7px;
+  border: 1px solid var(--border); border-radius: var(--ps-r-sm);
   background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px;
   transition: border-color .26s cubic-bezier(.22,1,.36,1);
 }
@@ -78,7 +79,7 @@ body {
 .foot { margin-top: 12px; }
 .btn {
   width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
-  border-radius: 8px; padding: 7px 0; font: inherit; font-size: 13px; cursor: pointer;
+  border-radius: var(--ps-r-md); padding: 7px 0; font: inherit; font-size: 13px; cursor: pointer;
   transition: background .26s cubic-bezier(.22,1,.36,1), transform .12s ease;
 }
 .btn:hover { background: var(--accent-soft); }

@@ -118,7 +118,7 @@
   width: 30px;
   height: 28px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--ui-text-muted, #767676);
 }
@@ -137,7 +137,7 @@
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: rgba(120, 120, 128, 0.12);
   color: var(--ui-text-muted, #767676);
   font: inherit;
@@ -197,7 +197,7 @@
   max-height: 62vh;
   padding: 6px;
   overflow: hidden auto;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-elevated, #ffffff);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.05),
@@ -230,7 +230,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -285,7 +285,7 @@
   min-height: 0;
   padding: 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-elevated, #ffffff);
   overflow: hidden;
   isolation: isolate;
@@ -363,7 +363,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: var(--ui-bg-elevated, #ffffff);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
   color: var(--ui-text-muted, #767676);
@@ -429,7 +429,7 @@
   height: 7px;
   border-right: 2px solid rgba(var(--pcw-tint, 250, 50, 45), 0.55);
   border-bottom: 2px solid rgba(var(--pcw-tint, 250, 50, 45), 0.55);
-  border-radius: 0 0 2px 0;
+  border-radius: 0 0 var(--ps-r-xs) 0;
 }
 
 .pcw-resize:focus-visible {
@@ -452,7 +452,7 @@
 }
 
 .pcw-card-body::-webkit-scrollbar-thumb {
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: rgba(120, 120, 128, 0.28);
 }
 
@@ -509,7 +509,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--ui-text-dimmed, #999999);
   cursor: pointer;
@@ -534,7 +534,7 @@
   height: 26px;
   padding: 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: rgba(120, 120, 128, 0.13);
   color: var(--ui-text, #222222);
   font: inherit;
@@ -557,7 +557,7 @@
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: rgba(250, 50, 45, 0.12);
   color: var(--ui-primary, #fa322d);
   font: inherit;
@@ -708,7 +708,7 @@
   right: -20px;
   width: 84px;
   height: 84px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: radial-gradient(circle,
     rgba(255, 216, 110, 0.95),
     rgba(255, 196, 64, 0.42) 44%,
@@ -720,7 +720,7 @@
   content: '';
   position: absolute;
   inset: -18px;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: repeating-conic-gradient(rgba(255, 206, 84, 0.5) 0 5deg, transparent 5deg 26deg);
   -webkit-mask: radial-gradient(circle, transparent 40%, #000 46% 62%, transparent 68%);
   mask: radial-gradient(circle, transparent 40%, #000 46% 62%, transparent 68%);
@@ -732,7 +732,7 @@
   left: 0;
   width: 52px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: rgba(255, 255, 255, 0.82);
   box-shadow:
     10px -7px 0 -1px rgba(255, 255, 255, 0.92),
@@ -757,7 +757,7 @@
   top: -20px;
   width: 1.5px;
   height: var(--h, 10px);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: linear-gradient(180deg,
     rgba(110, 160, 230, 0),
     rgba(96, 150, 226, 0.85));
@@ -772,7 +772,7 @@
   top: -12px;
   width: var(--s, 3px);
   height: var(--s, 3px);
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: rgba(128, 170, 228, 0.9);
   opacity: var(--o, 0.8);
   animation: pcw-snow-drop var(--d, 9s) linear infinite;
@@ -980,7 +980,7 @@
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--ui-text-dimmed, #999999);
   cursor: pointer;
@@ -1120,7 +1120,7 @@
   height: 17px;
   padding: 0;
   border: 1.5px solid rgba(120, 120, 128, 0.45);
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: #ffffff;
   cursor: pointer;
@@ -1168,7 +1168,7 @@
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: transparent;
   color: var(--ui-text-dimmed, #999999);
   cursor: pointer;
@@ -1252,7 +1252,7 @@
 .pcw-chip {
   flex: 0 0 auto;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background: rgba(250, 50, 45, 0.12);
   color: var(--ui-primary, #fa322d);
   font-size: 12px;
@@ -1345,7 +1345,7 @@
   order: -1;
   padding: 18px 12px;
   border: 1px dashed rgba(120, 120, 128, 0.28);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   color: var(--ui-text-muted, #767676);
   font-size: 12.5px;
   margin-bottom: 10px !important;
@@ -1370,7 +1370,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text-muted, #767676);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
@@ -1406,7 +1406,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ps-r-circle);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text-muted, #767676);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
@@ -1434,7 +1434,7 @@
 .pcw-host.is-editing .pcw-rail-site {
   outline: 1px dashed rgba(250, 50, 45, 0.5);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: var(--ps-r-xs);
   cursor: grab;
 }
 
@@ -1469,7 +1469,7 @@
 }
 
 .pcw-heat-cell {
-  border-radius: 3px;
+  border-radius: var(--ps-r-xs);
   background: rgba(120, 120, 128, 0.12);
 }
 

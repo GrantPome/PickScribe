@@ -29,6 +29,9 @@
   inherits: false;
   initial-value: 55%;
 }
+/* 高光颜色：浅色模式用黑色高光，深色模式用白色高光 */
+:root { --glass-glow-rgb: 0, 0, 0; --glass-glow-strength: .6; }
+html.dark { --glass-glow-rgb: 255, 255, 255; --glass-glow-strength: 1; }
 
 /* ============================ 1. 位置容器 ============================ */
 
@@ -149,7 +152,7 @@ header.pcn-header .pcn-search-toggle {
   height: 40px;
   padding: 0 16px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--ui-text-muted, #5f6875);
   font: inherit;
@@ -301,7 +304,7 @@ html.pcn-post-page:not(.dark) header.pcn-header {
 header.pcn-header .pcn-slot > .pcn-forum,
 header.pcn-header .pcn-slot > .pcn-works {
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14)) !important;
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -318,7 +321,7 @@ header.pcn-header .pcn-slot > .pcn-works:hover {
 header.pcn-header .pcn-search,
 header[role="banner"] form[role="search"] {
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -339,7 +342,7 @@ html.dark header[role="banner"] form[role="search"] input::placeholder {
 
 header.pcn-header .pcn-search-toggle {
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   box-shadow: var(--pcn-glass-shadow, 0 12px 34px rgba(15, 20, 30, 0.14));
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -382,8 +385,8 @@ header.pcn-header .pcn-right :where(a, button, [role="button"]),
 header.pcn-header .pcn-create,
 header.pcn-header .pcs-searchtab {
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
     rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
     rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
@@ -398,7 +401,7 @@ header.pcn-header .pcn-nav {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--pcn-glass-border);
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg);
   box-shadow: var(--pcn-glass-shadow);
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -414,7 +417,7 @@ header.pcn-header .pcn-nav > a {
   height: 34px;
   padding: 0 12px !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: var(--ps-r-pill) !important;
   background-color: transparent !important;
   box-shadow: none !important;
   color: var(--pcn-seg-fg) !important;
@@ -438,7 +441,7 @@ header.pcn-header[data-pcn-works-mode="icon"] .pcn-nav > .pcn-works {
 /* 创作 / 通知 / 头像等右侧控件：与论坛、搜索同款毛玻璃胶囊 */
 header.pcn-header .pcn-right :where(a, button, [role="button"]) {
   border: 1px solid var(--pcn-glass-border) !important;
-  border-radius: 999px !important;
+  border-radius: var(--ps-r-pill) !important;
   background-color: var(--pcn-glass-bg) !important;
   box-shadow: var(--pcn-glass-shadow) !important;
   -webkit-backdrop-filter: blur(var(--pcn-glass-blur, 10px)) saturate(1.2);
@@ -476,6 +479,121 @@ header.pcn-header[data-pcn-search-mode="text"] .pcs-searchtab-ico {
   display: none;
 }
 
+/* ============================ 4.1 扁平材质 ============================ */
+
+/* 只在扁平模式下定义表面变量，确保关闭时内联样式能回落到毛玻璃 */
+html.pcn-flat {
+  --pcn-flat-bg: var(--ui-bg-elevated, #fff);
+  --pcn-flat-bg-hover: color-mix(in oklab, var(--ui-bg-elevated, #fff) 92%, var(--ui-text, #1c1c1e) 8%);
+  --pcn-flat-border: var(--ui-border, rgba(15, 20, 30, 0.08));
+  --pcn-flat-fg: var(--ui-text, #1c1c1e);
+  --pcn-flat-shadow: none;
+  --pcn-flat-filter: none;
+  --pcn-flat-create-bg: var(--ui-primary, #fa322d);
+  --pcn-flat-create-bg-hover: var(--ui-primary-hover, #d92b27);
+  --pcn-flat-create-fg: #fff;
+  --pcn-flat-create-border: transparent;
+}
+
+html.dark.pcn-flat {
+  --pcn-flat-bg: var(--ui-bg-elevated, #232326);
+  --pcn-flat-bg-hover: color-mix(in oklab, var(--ui-bg-elevated, #232326) 88%, #fff 12%);
+  --pcn-flat-border: var(--ui-border, rgba(255, 255, 255, 0.12));
+  --pcn-flat-fg: var(--ui-text, #f5f5f7);
+}
+
+/* 扁平模式：去掉背景模糊、镜面渐变与投影，统一成纯色表面。
+   创作按钮的主色强调保留，避免和普通胶囊混在一起。 */
+html.pcn-flat header.pcn-header .pcn-slot > .pcn-forum,
+html.pcn-flat header.pcn-header .pcn-slot > .pcn-works,
+html.pcn-flat header.pcn-header .pcn-search,
+html.pcn-flat header.pcn-header .pcn-search-toggle,
+html.pcn-flat header.pcn-header .pcn-right :where(a, button, [role="button"]),
+html.pcn-flat header.pcn-header .pcs-searchtab,
+html.pcn-flat header.pcn-header .pcn-nav,
+html.pcn-flat header[role="banner"] form[role="search"],
+html.pcn-flat body [data-slot="list"].bg-input,
+html.pcn-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child,
+html.pcn-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  background-color: var(--pcn-flat-bg) !important;
+  background-image: none !important;
+  border-color: var(--pcn-flat-border) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--pcn-flat-fg) !important;
+}
+
+/* 扁平模式仍保留轻微悬停反馈，但不再有高光移动 */
+html.pcn-flat header.pcn-header .pcn-slot > .pcn-forum:hover,
+html.pcn-flat header.pcn-header .pcn-slot > .pcn-works:hover,
+html.pcn-flat header.pcn-header .pcn-search-toggle:hover,
+html.pcn-flat header.pcn-header .pcn-right :where(a, button, [role="button"]):hover,
+html.pcn-flat header.pcn-header .pcs-searchtab:hover {
+  background-color: var(--pcn-flat-bg-hover) !important;
+}
+
+/* 创作按钮在扁平模式下使用实心主色 */
+html.pcn-flat header.pcn-header .pcn-create {
+  background-color: var(--pcn-flat-create-bg) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--pcn-flat-create-fg) !important;
+}
+
+html.pcn-flat header.pcn-header .pcn-create:hover {
+  background-color: var(--pcn-flat-create-bg-hover) !important;
+}
+
+/* 扁平分段器：选中项保留淡红底，但去掉玻璃容器的高光 */
+html.pcn-flat header.pcn-header .pcn-nav > a[aria-current="page"] {
+  box-shadow: none !important;
+}
+
+/* ============================ 4.2 扁平通透材质 ============================ */
+
+/* 保留玻璃的透明、模糊与高光，只去掉投影 / 内阴影。
+   内联样式通过 --pcn-flat-shadow: none 同步关闭，避免创作按钮等仍带阴影。 */
+html.pcn-glass-flat {
+  --pcn-flat-shadow: none;
+}
+
+html.pcn-glass-flat header.pcn-header .pcn-slot > .pcn-forum,
+html.pcn-glass-flat header.pcn-header .pcn-slot > .pcn-works,
+html.pcn-glass-flat header.pcn-header .pcn-search,
+html.pcn-glass-flat header.pcn-header .pcn-search-toggle,
+html.pcn-glass-flat header.pcn-header .pcn-right :where(a, button, [role="button"]),
+html.pcn-glass-flat header.pcn-header .pcn-create,
+html.pcn-glass-flat header.pcn-header .pcs-searchtab,
+html.pcn-glass-flat header.pcn-header .pcn-nav,
+html.pcn-glass-flat header[role="banner"] form[role="search"],
+html.pcn-glass-flat body [data-slot="list"].bg-input,
+html.pcn-glass-flat body [data-slot="list"].bg-input [data-slot="trigger"],
+html.pcn-glass-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child,
+html.pcn-glass-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  box-shadow: none !important;
+}
+
+/* 扁平通透：背景只保留指针高光，去掉上缘内阴影渐变层（含深色模式的白色内阴影） */
+html.pcn-glass-flat header.pcn-header .pcn-nav,
+html.pcn-glass-flat header.pcn-header .pcn-slot > .pcn-forum,
+html.pcn-glass-flat header.pcn-header .pcn-slot > .pcn-works,
+html.pcn-glass-flat header.pcn-header .pcn-search,
+html.pcn-glass-flat header.pcn-header .pcn-search-toggle,
+html.pcn-glass-flat header.pcn-header .pcn-right :where(a, button, [role="button"]),
+html.pcn-glass-flat header.pcn-header .pcn-create,
+html.pcn-glass-flat header.pcn-header .pcs-searchtab,
+html.pcn-glass-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child,
+html.pcn-glass-flat.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+  background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(255, 255, 255, 0) var(--glass-spread, 55%)) !important;
+}
+
 /* ============================ 5. 站点切换器：顶栏分段样式 ============================ */
 
 /* 站点的 pill 型 Tabs（个人主页「帖子 / 回复」、关系筛选、收藏分类等）统一成顶栏分段控制器：
@@ -485,11 +603,11 @@ html body [data-slot="list"].bg-input {
   padding: 2px !important;
   min-height: 40px;
   border: 1px solid rgba(15, 20, 30, 0.08) !important;
-  border-radius: 999px !important;
+  border-radius: var(--ps-r-pill) !important;
   background-color: rgba(255, 255, 255, 0.42) !important;
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
     rgba(255, 255, 255, 0) var(--glass-spread, 55%)) !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
@@ -506,7 +624,7 @@ html.dark body [data-slot="list"].bg-input {
 html body [data-slot="list"].bg-input [data-slot="trigger"] {
   min-height: 34px;
   padding: 0 12px !important;
-  border-radius: 999px !important;
+  border-radius: var(--ps-r-pill) !important;
   color: var(--ui-text-muted, #5f6875) !important;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -539,7 +657,7 @@ html.dark body [data-slot="list"].bg-input [data-slot="trigger"][data-state="act
 
 /* 部分 Tabs 实现把选中底画在触发按钮的 ::before 上 */
 html body [data-slot="list"].bg-input [data-slot="trigger"][data-state="active"]::before {
-  border-radius: 999px !important;
+  border-radius: var(--ps-r-pill) !important;
   background-color: color-mix(in srgb, var(--ui-primary, #fa322d) 12%, transparent) !important;
   box-shadow: none !important;
 }
@@ -566,11 +684,11 @@ html.pcn-post-bottombar div[aria-label="帖子底部操作"] {
 html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:first-child,
 html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
   border: 1px solid var(--pcn-glass-border, rgba(15, 20, 30, 0.08));
-  border-radius: 999px;
+  border-radius: var(--ps-r-pill);
   background-color: var(--pcn-glass-bg, rgba(255, 255, 255, 0.42));
   background-image: radial-gradient(circle at var(--glass-glow-x, 50%) var(--glass-glow-y, 50%),
-    rgba(255, 255, 255, calc(0.15 * var(--glass-glow, 0))) 0%,
-    rgba(255, 255, 255, calc(0.05 * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.15 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) 0%,
+    rgba(var(--glass-glow-rgb, 0, 0, 0), calc(0.05 * var(--glass-glow-strength, .6) * var(--glass-glow, 0))) calc(var(--glass-spread, 55%) * 0.6),
     rgba(255, 255, 255, 0) var(--glass-spread, 55%)),
     linear-gradient(180deg,
     rgba(var(--pcn-shade-color, 0, 0, 0), calc(var(--pcn-shade-opacity, 0.1) * var(--pcn-shade-strength, 1) * var(--glass-shade, 1))) 0%,
@@ -607,20 +725,21 @@ html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
 /* 组内按钮不再各自带底，悬停时用淡底 + 品牌红 */
 html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child :where(button, [role="button"]) {
   height: 36px !important;
-  border-radius: 999px !important;
+  padding: 0 8px !important;
+  border-radius: var(--ps-r-pill) !important;
   background-color: transparent !important;
   box-shadow: none !important;
   color: var(--ui-text-muted, #5f6875) !important;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-/* 注入的「返回顶部」：与组内其它图标按钮同尺寸 */
+/* 注入的「返回顶部」：与组内其它图标按钮同尺寸，左右内边距保持一致 */
 html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child > .pcn-bottombar-top {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  padding: 0 !important;
+  width: auto;
+  padding: 0 8px !important;
   border: 0;
   cursor: pointer;
 }
@@ -670,8 +789,7 @@ header.pcn-header .pcn-create,
 header.pcn-header .pcs-searchtab,
 header.pcn-header .pcn-nav,
 header[role="banner"] form[role="search"],
-html body [data-slot="list"].bg-input,
-html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child {
+html body [data-slot="list"].bg-input {
   transform-origin: center;
   transition: background-color .22s ease, color .16s ease, box-shadow .22s ease,
               --glass-shade .22s ease,
@@ -690,8 +808,7 @@ header.pcn-header .pcn-create:hover,
 header.pcn-header .pcs-searchtab:hover,
 header.pcn-header .pcn-nav:hover,
 header[role="banner"] form[role="search"]:hover,
-html body [data-slot="list"].bg-input:hover,
-html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child:hover {
+html body [data-slot="list"].bg-input:hover {
   --glass-glow: 1;
   --glass-spread: 55%;
 }
@@ -705,8 +822,7 @@ header.pcn-header .pcs-searchtab:active,
 header.pcn-header .pcn-search:has(input:active),
 header[role="banner"] form[role="search"]:has(input:active),
 header.pcn-header .pcn-nav:has(> a:active),
-html body [data-slot="list"].bg-input:has([data-slot="trigger"]:active),
-html.pcn-post-bottombar div[aria-label="帖子底部操作"] > div:last-child:has(:active) {
+html body [data-slot="list"].bg-input:has([data-slot="trigger"]:active) {
   --glass-shade: 0;
   --glass-glow: 0;
   --glass-spread: 170%;

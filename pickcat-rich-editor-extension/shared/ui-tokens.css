@@ -1,0 +1,105 @@
+/**
+ * PickScribe 统一设计令牌 —— 圆角刻度 + 控件交互状态
+ *
+ * 全插件（站点注入模块、设置页、扩展弹窗、引导、浮层、授权弹窗、工牌）
+ * 只允许使用以下 6 档圆角 + 胶囊 / 圆形两种形状：
+ *
+ *   xs   4px   内联代码、微标签、色块、滚动条、进度条等小元素
+ *   sm   6px   紧凑控件：小按钮、图标按钮、菜单项、输入框
+ *   md   8px   标准控件：按钮、输入框、分段项、卡片内元素
+ *   lg  12px   面板与容器：弹层、卡片、图片/媒体容器
+ *   xl  16px   大面板：对话框、AI 面板、全屏编辑器
+ *   2xl 20px   浮层外壳、引导大卡、工牌等大尺寸表面
+ *   pill       胶囊（顶栏、搜索、标签、分段控制器）
+ *   circle     圆形（头像、圆形图标按钮、开关滑块、分页圆点）
+ *
+ * 交互状态只统一「反馈方式」，不改动各控件既定的尺寸、间距与布局：
+ *   · 键盘 focus-visible 统一使用主题色 2px 焦点环；
+ *   · 按下统一使用轻微缩放，不使用上下位移；
+ *   · 禁用统一降低不透明度并显示不可点击光标。
+ *
+ * 令牌由第一个 content_scripts 条目在 document_start 注入到所有目标页面，
+ * 扩展页面（设置页 / 弹窗）通过 @import 引入，保证取值完全一致。
+ */
+
+:root {
+  --ps-r-xs: 4px;
+  --ps-r-sm: 6px;
+  --ps-r-md: 8px;
+  --ps-r-lg: 12px;
+  --ps-r-xl: 16px;
+  --ps-r-2xl: 20px;
+  --ps-r-pill: 999px;
+  --ps-r-circle: 50%;
+}
+
+/* 插件自有界面的根节点：只在这些范围内接管交互状态，避免影响站点原生控件 */
+:where(
+  #pco-root, #pco-share-root, #pco-dock, #pco-toast-root,
+  #pcr-consent-root, #pcr-badge-root, #pcg-root, #pcx-root,
+  #pcrr-panel, .pcrr-tools, .pcrr-toast,
+  .pcr-root, .pcai-card, .pcw-rail-widget, .pcw-rail-head, .pcw-add-menu, .pcw-site-handle,
+  header.pcn-header, .pcn-hero-search, .pcn-hero-hint,
+  #pcf-toggle, #pcf-filter-pop, .pcf-filter-note,
+  .pcc-add, .pcc-pop, .pcc-link,
+  .pcs-form, .pcs-filter, .pcs-history, .pcs-searchtab,
+  body.ps-ui
+) :where(button, [role="button"], a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--ui-primary, #fa322d) 68%, transparent);
+  outline-offset: 2px;
+}
+
+:where(
+  #pco-root, #pco-share-root, #pco-dock, #pco-toast-root,
+  #pcr-consent-root, #pcr-badge-root, #pcg-root, #pcx-root,
+  #pcrr-panel, .pcrr-tools, .pcrr-toast,
+  .pcr-root, .pcai-card, .pcw-rail-widget, .pcw-rail-head, .pcw-add-menu, .pcw-site-handle,
+  header.pcn-header, .pcn-hero-search, .pcn-hero-hint,
+  #pcf-toggle, #pcf-filter-pop, .pcf-filter-note,
+  .pcc-add, .pcc-pop, .pcc-link,
+  .pcs-form, .pcs-filter, .pcs-history, .pcs-searchtab,
+  body.ps-ui
+) :where(button, [role="button"], a[href]) {
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease,
+    box-shadow .16s ease, transform .16s ease;
+}
+
+:where(
+  #pco-root, #pco-share-root, #pco-dock, #pco-toast-root,
+  #pcr-consent-root, #pcr-badge-root, #pcg-root, #pcx-root,
+  #pcrr-panel, .pcrr-tools, .pcrr-toast,
+  .pcr-root, .pcai-card, .pcw-rail-widget, .pcw-rail-head, .pcw-add-menu, .pcw-site-handle,
+  header.pcn-header, .pcn-hero-search, .pcn-hero-hint,
+  #pcf-toggle, #pcf-filter-pop, .pcf-filter-note,
+  .pcc-add, .pcc-pop, .pcc-link,
+  .pcs-form, .pcs-filter, .pcs-history, .pcs-searchtab,
+  body.ps-ui
+) :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(.97);
+}
+
+:where(
+  #pco-root, #pco-share-root, #pco-dock, #pco-toast-root,
+  #pcr-consent-root, #pcr-badge-root, #pcg-root, #pcx-root,
+  #pcrr-panel, .pcrr-tools, .pcrr-toast,
+  .pcr-root, .pcai-card, .pcw-rail-widget, .pcw-rail-head, .pcw-add-menu, .pcw-site-handle,
+  header.pcn-header, .pcn-hero-search, .pcn-hero-hint,
+  #pcf-toggle, #pcf-filter-pop, .pcf-filter-note,
+  .pcc-add, .pcc-pop, .pcc-link,
+  .pcs-form, .pcs-filter, .pcs-history, .pcs-searchtab,
+  body.ps-ui
+) :where(button, [role="button"], a[href]):disabled,
+:where(
+  #pco-root, #pco-share-root, #pco-dock, #pco-toast-root,
+  #pcr-consent-root, #pcr-badge-root, #pcg-root, #pcx-root,
+  #pcrr-panel, .pcrr-tools, .pcrr-toast,
+  .pcr-root, .pcai-card, .pcw-rail-widget, .pcw-rail-head, .pcw-add-menu, .pcw-site-handle,
+  header.pcn-header, .pcn-hero-search, .pcn-hero-hint,
+  #pcf-toggle, #pcf-filter-pop, .pcf-filter-note,
+  .pcc-add, .pcc-pop, .pcc-link,
+  .pcs-form, .pcs-filter, .pcs-history, .pcs-searchtab,
+  body.ps-ui
+) :where([aria-disabled="true"]) {
+  opacity: .5;
+  cursor: not-allowed;
+}

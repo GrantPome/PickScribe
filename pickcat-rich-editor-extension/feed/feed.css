@@ -62,7 +62,7 @@ section[aria-label$="帖子"].pcf-grid > :not(article[data-slot="root"]):not(:ha
   gap: 2px;
   padding: 2px;
   margin-left: 2px;
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-muted, #f2f2f4);
 }
 
@@ -74,7 +74,7 @@ section[aria-label$="帖子"].pcf-grid > :not(article[data-slot="root"]):not(:ha
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--ui-text-muted, #767676);
   cursor: pointer;
@@ -144,7 +144,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   gap: 12px;
   padding: 8px 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-muted, #f2f2f4);
   color: var(--ui-text-muted, #767676);
   font-size: 13px;
@@ -155,7 +155,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   flex: none;
   padding: 4px 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text-highlighted, #111111);
   font: inherit;
@@ -185,7 +185,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   max-width: calc(100vw - 16px);
   padding: 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 12px;
+  border-radius: var(--ps-r-lg);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text, #222222);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
@@ -214,7 +214,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   height: 24px;
   padding: 0;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 6px;
+  border-radius: var(--ps-r-sm);
   background: transparent;
   color: var(--ui-text-muted, #767676);
   font: inherit;
@@ -260,7 +260,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   min-height: 54px;
   padding: 6px 10px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 8px;
+  border-radius: var(--ps-r-md);
   background: var(--ui-bg-input, transparent);
   color: var(--ui-text, #222222);
   font: inherit;
@@ -274,6 +274,82 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   border-color: var(--ui-primary, #fa322d);
 }
 
+/* 「隐藏低质量帖子」：单个布尔项使用滑块开关 */
+.pcf-fp-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.pcf-fp-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ui-text, #222222);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.pcf-fp-check-text em {
+  font-style: normal;
+  color: var(--ui-text-dimmed, #999999);
+  font-size: 11.5px;
+}
+
+.pcf-fp-check.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pcf-fp-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  margin: 1px 0 0;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: 999px;
+  background: var(--ui-bg-input, #f2f2f3);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.pcf-fp-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.18s ease;
+}
+
+.pcf-fp-switch:checked {
+  background: var(--ui-primary, #fa322d);
+  border-color: var(--ui-primary, #fa322d);
+}
+
+.pcf-fp-switch:checked::after {
+  transform: translateX(14px);
+}
+
+.pcf-fp-switch:focus-visible {
+  outline: 2px solid var(--ui-primary, #fa322d);
+  outline-offset: 2px;
+}
+
+.pcf-fp-switch:disabled {
+  cursor: default;
+}
+
 .pcf-fp-foot {
   display: flex;
   justify-content: flex-end;
@@ -284,7 +360,7 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
 .pcf-fp-btn {
   padding: 5px 12px;
   border: 1px solid var(--ui-border, #e5e5e8);
-  border-radius: 7px;
+  border-radius: var(--ps-r-sm);
   background: var(--ui-bg-elevated, #ffffff);
   color: var(--ui-text, #222222);
   font: inherit;
@@ -322,6 +398,170 @@ section[aria-label$="帖子"].pcf-grid > *:has(> article.pcf-filtered) {
   .pcf-filter-note-btn,
   .pcf-fp-close,
   .pcf-fp-btn {
+    transition: none;
+  }
+}
+
+/* ---------- 5. AI 内容预警 ---------- */
+
+/* 命中预警的卡片作为遮罩定位容器；只加类名，不改站点结构 */
+article[data-slot="root"].pcf-ai-flagged {
+  position: relative;
+}
+
+/* 模糊遮罩：AI 只提示，不直接隐藏；点击才显示正文 */
+.pcf-ai-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(10px) saturate(0.9);
+  backdrop-filter: blur(10px) saturate(0.9);
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+
+.pcf-ai-mask[hidden] {
+  display: none !important;
+}
+
+html.dark .pcf-ai-mask,
+[data-theme="dark"] .pcf-ai-mask {
+  background: rgba(18, 20, 26, 0.55);
+}
+
+/* 浏览器不支持背景模糊时退化为近乎不透明的底，避免预警形同虚设 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .pcf-ai-mask {
+    background: var(--ui-bg-elevated, #ffffff);
+    opacity: 0.96;
+  }
+}
+
+.pcf-ai-mask-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 12px 16px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: var(--ps-r-lg, 14px);
+  background: var(--ui-bg-elevated, #ffffff);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  text-align: center;
+  transition: border-color 0.18s ease;
+}
+
+.pcf-ai-mask:hover .pcf-ai-mask-inner {
+  border-color: var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+}
+
+.pcf-ai-chip {
+  color: var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.pcf-ai-reason {
+  color: var(--ui-text-muted, #767676);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pcf-ai-hint {
+  color: var(--ui-text-dimmed, #999999);
+  font-size: 11.5px;
+}
+
+.pcf-ai-mask[data-risk="flame"],
+.pcf-ai-tag[data-risk="flame"] {
+  --pcf-ai-accent: #e8590c;
+}
+
+.pcf-ai-mask[data-risk="spam"],
+.pcf-ai-tag[data-risk="spam"] {
+  --pcf-ai-accent: #7048e8;
+}
+
+.pcf-ai-mask[data-risk="low"],
+.pcf-ai-tag[data-risk="low"] {
+  --pcf-ai-accent: #5f6875;
+}
+
+html.dark .pcf-ai-mask[data-risk="flame"],
+[data-theme="dark"] .pcf-ai-mask[data-risk="flame"],
+html.dark .pcf-ai-tag[data-risk="flame"],
+[data-theme="dark"] .pcf-ai-tag[data-risk="flame"] {
+  --pcf-ai-accent: #ff922b;
+}
+
+html.dark .pcf-ai-mask[data-risk="spam"],
+[data-theme="dark"] .pcf-ai-mask[data-risk="spam"],
+html.dark .pcf-ai-tag[data-risk="spam"],
+[data-theme="dark"] .pcf-ai-tag[data-risk="spam"] {
+  --pcf-ai-accent: #9775fa;
+}
+
+html.dark .pcf-ai-mask[data-risk="low"],
+[data-theme="dark"] .pcf-ai-mask[data-risk="low"],
+html.dark .pcf-ai-tag[data-risk="low"],
+[data-theme="dark"] .pcf-ai-tag[data-risk="low"] {
+  --pcf-ai-accent: #adb5bd;
+}
+
+.pcf-ai-mask:focus-visible {
+  outline: 2px solid var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+  outline-offset: -2px;
+}
+
+/* 已查看后的角标：点击可重新模糊 */
+.pcf-ai-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 7;
+  padding: 3px 9px;
+  border: 1px solid var(--ui-border, #e5e5e8);
+  border-radius: var(--ps-r-pill, 999px);
+  background: var(--ui-bg-elevated, #ffffff);
+  color: var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.pcf-ai-tag:hover {
+  border-color: var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+}
+
+.pcf-ai-tag:focus-visible {
+  outline: 2px solid var(--pcf-ai-accent, var(--ui-primary, #fa322d));
+  outline-offset: 1px;
+}
+
+.pcf-ai-tag[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcf-ai-mask,
+  .pcf-ai-mask-inner,
+  .pcf-ai-tag,
+  .pcf-fp-switch,
+  .pcf-fp-switch::after {
     transition: none;
   }
 }
