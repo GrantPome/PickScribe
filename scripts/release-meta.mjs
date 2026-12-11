@@ -40,11 +40,21 @@ if (tag) {
   }
 }
 
-// CHANGELOG 标题候选：4.4.0 / 4.3.0 SP6（对应 manifest 4.3.0.6）
-const parts = version.split('.').map(Number);
-const candidates = [version];
-if (parts.length === 4 && parts[3] > 0) {
-  candidates.push(`${parts[0]}.${parts[1]}.${parts[2]} SP${parts[3]}`);
+// CHANGELOG 标题里的版本：4.4.0 / 4.3.0 SP6（对应 manifest 4.3.0.6）。
+// 标题与版本号统一补成 4 段精确比较，避免 4.5.0 误命中「4.5.0 SP1」的段落。
+function versionParts(text) {
+  const m = /(\d+(?:\.\d+){1,3})(?:\s*SP(\d+))?/i.exec(String(text || ''));
+  if (!m) return null;
+  const next = m[1].split('.').map(Number);
+  while (next.length < 4) next.push(0);
+  if (m[2]) next[3] = Number(m[2]);
+  return next;
+}
+
+function headingMatches(line, target) {
+  const heading = versionParts(line);
+  const want = versionParts(target);
+  return !!heading && !!want && heading.every((n, i) => n === want[i]);
 }
 
 const changelogPath = path.join(root, 'CHANGELOG.md');
@@ -60,7 +70,7 @@ const lines = changelog.split(/\r?\n/);
 let body = '';
 for (let i = 0; i < lines.length; i += 1) {
   if (!/^##\s+/.test(lines[i])) continue;
-  if (!candidates.some((c) => lines[i].includes(c))) continue;
+  if (!headingMatches(lines[i], version)) continue;
 
   let end = i + 1;
   while (end < lines.length && !/^##\s+/.test(lines[end])) end += 1;
@@ -69,7 +79,7 @@ for (let i = 0; i < lines.length; i += 1) {
 }
 
 if (!body) {
-  console.error('CHANGELOG.md 未找到版本 ' + version + ' 的段落（候选：' + candidates.join(' / ') + '）');
+  console.error('CHANGELOG.md 未找到版本 ' + version + ' 的段落');
   process.exit(1);
 }
 

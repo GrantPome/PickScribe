@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PickScribe 安装包下载</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-actions">
+        <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换主题" disabled>
+          <span class="theme-dot" aria-hidden="true"></span>
+          <span id="theme-label">主题</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="download-title">
+        <img class="hero-logo" src="./assets/icon128.png" alt="PickScribe" width="56" height="56">
+        <h1 id="download-title">安装包已准备好<br>只差最后几步</h1>
+        <p class="hero-lede">下载前会核对文件大小与 SHA-256，确认完整后再交给播放器保存。</p>
+        <p class="hero-meta">
+          <span id="version-badge">读取中…</span>
+          <span class="meta-dot" aria-hidden="true">·</span>
+          <span id="meta-size">—</span>
+        </p>
+
+        <div class="hero-actions">
+          <button id="download-button" class="primary-button" type="button" disabled>下载安装包</button>
+        </div>
+
+        <div class="hero-progress">
+          <div id="progress" class="progress" hidden>
+            <div id="progress-bar" class="progress-bar"></div>
+          </div>
+          <p id="download-status" class="status" role="status" aria-live="polite">正在读取安装包信息…</p>
+          <p id="last-download" class="last-download" hidden></p>
+        </div>
+      </section>
+
+      <section class="steps" aria-label="安装步骤">
+        <article class="step step-1">
+          <span class="step-label">STEP 1</span>
+          <h2>解压</h2>
+          <p>把 ZIP 解压到任意文件夹，解压后应能看到 manifest.json。</p>
+          <p class="step-hint">保持 ZIP 完整，不要在线预览</p>
+          <div class="step-visual">
+            <div class="file-chip">
+              <span class="zip-badge">ZIP</span>
+              <span id="step-file-name" class="file-chip-name">安装包</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="step step-2">
+          <span class="step-label">STEP 2</span>
+          <h2>开启开发者模式</h2>
+          <p>打开 chrome://extensions/，在右上角打开「开发者模式」。</p>
+          <p class="step-hint">Edge 使用 edge://extensions/</p>
+          <div class="step-visual">
+            <div class="mock-panel">
+              <span class="mock-label">开发者模式</span>
+              <span class="mock-switch" aria-hidden="true"><i></i></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="step step-3">
+          <span class="step-label">STEP 3</span>
+          <h2>加载扩展</h2>
+          <p>点击「加载已解压的扩展程序」，选择第 1 步解压出的文件夹。</p>
+          <p class="step-hint">更新时重复这三步即可</p>
+          <div class="step-visual">
+            <div class="mock-action">加载已解压的扩展程序</div>
+          </div>
+        </article>
+      </section>
+
+      <section class="changelog-card" aria-labelledby="changelog-title">
+        <div class="section-head">
+          <h2 id="changelog-title">本次更新</h2>
+          <span id="changelog-version" class="pill">—</span>
+        </div>
+        <div id="changelog" class="changelog">
+          <p class="muted">正在读取更新内容…</p>
+        </div>
+      </section>
+
+      <details class="checksum">
+        <summary>查看文件信息与校验值</summary>
+        <dl class="checksum-grid">
+          <div>
+            <dt>版本</dt>
+            <dd id="meta-version">—</dd>
+          </div>
+          <div>
+            <dt>文件大小</dt>
+            <dd id="meta-size-bytes">—</dd>
+          </div>
+          <div class="checksum-full">
+            <dt>文件名</dt>
+            <dd id="meta-file" class="mono">—</dd>
+          </div>
+          <div class="checksum-full">
+            <dt>SHA-256</dt>
+            <dd id="meta-sha" class="mono hash">—</dd>
+          </div>
+        </dl>
+      </details>
+    </main>
+
+    <footer class="footer">
+      <span>页面内置校验：下载前核对大小与 SHA-256，校验失败不会导出文件。</span>
+    </footer>
+  </div>
+
+  <div id="confirm" class="dialog-backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">校验通过，开始保存？</h3>
+      <p id="confirm-desc"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="ghost-button" type="button">取消</button>
+        <button id="confirm-ok" class="primary-button" type="button">保存安装包</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
