@@ -36,9 +36,10 @@
    * 欢迎流程版本：升到这里就重播一次欢迎卡（含首屏粒子与打字动画）。
    * 完成（结束或跳过）后把版本写进记录，之后打开站点不再出现；
    * 没走完就关掉页面，下次打开会重新出卡。
-   * 4.3.0 加入隐私说明屏：已完成旧版本的老用户只补看这一屏，不重播整段流程。
+   * 4.3.0 加入隐私说明屏、4.7.0 加入「还原与迁移」屏：已完成旧版本的老用户
+   * 只补看比自己所看版本更新的屏（各屏的 addedIn），不重播整段流程。
    */
-  const WELCOME_VERSION = '4.3.0';
+  const WELCOME_VERSION = '4.7.0';
   const KEY_STATE = 'pco_guide';
   const KEY_HINTS = 'pco_guide_hints';
   const KEY_CFG = 'pco_config';
@@ -95,14 +96,23 @@
 
   /**
    * 欢迎流程：一屏一个类别，只讲本类别的能力。
-   * 顺序固定为 欢迎 → 刷帖与阅读 → 发帖与回复 → AI 能力 → 站内通知 → 外观与动效 → 顶部导航与首屏 → 隐私说明 → 准备就绪。
+   * 顺序固定为 欢迎 → 还原与迁移 → 刷帖与阅读 → 发帖与回复 → AI 能力 → 站内通知 → 外观与动效 → 顶部导航与首屏 → 隐私说明 → 准备就绪。
    * 添加 / 删除类别时只改这个数组：屏数、进度点与「结束」判断都会跟着变。
+   * addedIn 是该屏加入时的流程版本，老用户升级后按它判断要补看哪几屏。
    */
   const WELCOME_FLOW = [
     {
       kind: 'welcome',
       title: '欢迎使用 PickScribe',
       sub: '体验、阅读、发帖、回复和 AI 全面优化，灵动无缝动画，写作所见即所得'
+    },
+    {
+      // 换设备 / 重装 / 从 MAX 过来时，在引导里就能把设置带回来，不用跳去设置页
+      kind: 'transfer',
+      icon: 'transfer',
+      addedIn: '4.7.0',
+      title: '还原与迁移',
+      lead: '换设备、重装，或从 <em class="pcg-lead-mark">其他插件</em> 过来，都可以把调好的设置直接带回来，不用重配一遍。'
     },
     {
       kind: 'feature',
@@ -183,6 +193,7 @@
     {
       kind: 'privacy',
       icon: 'shield',
+      addedIn: '4.3.0',
       title: '我们非常注重您的隐私',
       groups: [
         {
@@ -216,9 +227,29 @@
     }
   ];
 
-  /** 隐私说明屏：老用户补看时只播这一屏 */
-  const PRIVACY_SCREEN = WELCOME_FLOW.find((screen) => screen.kind === 'privacy') || null;
-  /** 本次实际播放的流程：默认整段；privacyOnly 时只含隐私说明屏 */
+  /** 版本比较：只比较前三段数字，够区分流程版本 */
+  function versionGt(a, b) {
+    const pa = String(a || '').split('.');
+    const pb = String(b || '').split('.');
+    for (let i = 0; i < 3; i += 1) {
+      const x = Number(pa[i]) || 0;
+      const y = Number(pb[i]) || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+
+  /**
+   * 老用户升级后只补看新增的屏：按各屏的 addedIn 与已完成的 welcomeVer 比对。
+   * 没有完成记录（新装）时走完整流程；比对不出新屏时退回完整流程。
+   */
+  function welcomeFlowFor(seenVer) {
+    if (!seenVer) return WELCOME_FLOW;
+    const added = WELCOME_FLOW.filter((screen) => screen.addedIn && versionGt(screen.addedIn, seenVer));
+    return added.length ? added : WELCOME_FLOW;
+  }
+
+  /** 本次实际播放的流程：默认整段；补看时为新增屏的子集 */
   let welcomeFlow = WELCOME_FLOW;
 
   // ============ 引导内的快捷配置：与设置页共用同一份 chrome.storage.local ============
@@ -268,6 +299,212 @@
     'pcr_toolbar_style',
     'pcr_creation_links'
   ];
+
+  /**
+   * 从 PICKCAT Plus Pro Max 迁移：与 shared/max-migrate.js 的 MIGRATE_GROUPS 保持同步。
+   * 引导脚本为经典脚本无法 import，这里保留同一份分组、识别顺序与合并规则，改键时两处一起改。
+   */
+  const MIGRATE_FORMAT = 'pickscribe-max-migrate';
+  const MIGRATE_GROUPS = [
+    {
+      id: 'ai',
+      label: 'AI 与服务商',
+      keys: ['pcai_config']
+    },
+    {
+      id: 'overlay',
+      label: '帖子浮层与刷帖体验',
+      keys: ['pco_config']
+    },
+    {
+      id: 'notify',
+      label: '站内通知',
+      keys: ['pco_notify']
+    },
+    {
+      id: 'appearance',
+      label: '站点外观',
+      keys: [
+        'pcr_harmony_font',
+        'pcr_font_mode',
+        'pcr_custom_font',
+        'pcr_image_zoom',
+        'pcr_badge_menu',
+        'pcr_badge_swing_sound',
+        'pco_theme'
+      ]
+    },
+    {
+      id: 'layout',
+      label: '布局与栏位',
+      keys: ['pcr_feed_layout', 'pcr_toolbar_style', 'pcw_board']
+    },
+    {
+      id: 'misc',
+      label: '搜索与联动',
+      keys: ['pcs_settings', 'pcr_plus_link', 'pcr_api_perms']
+    }
+  ];
+
+  /** MAX 独有、PickScribe 没有对应功能的键：只用于预览里说明跳过了什么 */
+  const MAX_ONLY_LABELS = {
+    pcr_g2_radius: '全站圆角',
+    pcr_g2_radius_size: '圆角尺寸',
+    pcr_level_radar8: '八维等级雷达',
+    pcr_home: '起始页磁贴',
+    pcs_zoom_transition: '搜索缩放过渡',
+    pcr_aero_ui: '类 Windows 7 外观',
+    pcr_luma_skin: '墨染江湖外观',
+    pcr_luma_cursor: '鼠标球',
+    pcr_luma_cursor_follow: '鼠标球跟随',
+    pcr_badge_streak: '工牌小鱼干挂件',
+    pco_ai_hidden: 'AI 面板收起状态',
+    pco_toc_open: '文章目录展开状态',
+    pcai_collapsed: 'AI 面板收起状态',
+    pcai_wide: 'AI 面板宽度'
+  };
+
+  function isPlainObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  /** 把各种导出形态还原成「存储键 → 值」的原始对象，识别顺序与 shared/max-migrate.js 一致 */
+  function migrateSource(data) {
+    if (data.format === MIGRATE_FORMAT && isPlainObject(data.storage)) {
+      return { source: 'MAX 完整设置', raw: data.storage };
+    }
+    if (isPlainObject(data.appearance)) {
+      return { source: 'MAX 外观布局', raw: data.appearance };
+    }
+    if (isPlainObject(data.storage)) {
+      return { source: 'MAX 存储转储', raw: data.storage };
+    }
+    if (isPlainObject(data.config)) {
+      // MAX「导出配置」：{ version, config, cache }，缓存不进迁移
+      return { source: 'MAX AI 配置', raw: { pcai_config: data.config } };
+    }
+    const known = MIGRATE_GROUPS.reduce((acc, group) => acc.concat(group.keys), []);
+    if (known.some((key) => Object.prototype.hasOwnProperty.call(data, key))) {
+      return { source: '设置键清单', raw: data };
+    }
+    return null;
+  }
+
+  /** 迁移预览里的「已跳过」：MAX 独有项按可读名称归纳 */
+  function migrateSkipped(raw, settings) {
+    const names = [];
+    Object.keys(raw).forEach((key) => {
+      if (Object.prototype.hasOwnProperty.call(settings, key)) return;
+      if (/^pickcat/.test(key)) {
+        if (names.indexOf('PICKCAT Plus 外观与 Dock') < 0) names.push('PICKCAT Plus 外观与 Dock');
+        return;
+      }
+      const label = MAX_ONLY_LABELS[key];
+      if (label && names.indexOf(label) < 0) names.push(label);
+    });
+    return names;
+  }
+
+  /**
+   * 解析选中的文件或粘贴的内容，返回可直接执行的方案：
+   *   { kind: 'restore' | 'migrate', source, settings, count, groups, skipped }
+   * 认不出格式时抛出带中文说明的错误，供界面直接展示。
+   */
+  function parseTransferText(text) {
+    let data;
+    try {
+      data = JSON.parse(String(text || '').trim());
+    } catch (e) {
+      throw new Error('不是有效的 JSON 文本');
+    }
+    if (!isPlainObject(data)) throw new Error('内容不是对象结构');
+
+    // PickScribe 自己的设置备份：与设置页「恢复备份」同一套校验，整值覆盖
+    if (data.type === RESTORE_TYPE) {
+      const settings = parseRestoreSettings(text);
+      return {
+        kind: 'restore',
+        source: 'PickScribe 设置备份',
+        settings,
+        count: Object.keys(settings).length,
+        groups: [],
+        skipped: [],
+        warnings: []
+      };
+    }
+
+    const resolved = migrateSource(data);
+    if (!resolved) {
+      throw new Error('无法识别这份内容：请用设置页导出的备份文件，或 MAX 导出的配置 / 完整存储');
+    }
+
+    const settings = {};
+    MIGRATE_GROUPS.forEach((group) => {
+      group.keys.forEach((key) => {
+        if (!Object.prototype.hasOwnProperty.call(resolved.raw, key)) return;
+        const value = resolved.raw[key];
+        // null 在 MAX 外观包里表示「跟随默认」，空对象等同于没设置
+        if (value === undefined || value === null) return;
+        if (isPlainObject(value) && !Object.keys(value).length) return;
+        settings[key] = value;
+      });
+    });
+
+    const groups = MIGRATE_GROUPS
+      .map((group) => ({
+        id: group.id,
+        label: group.label,
+        keys: group.keys.filter((key) => Object.prototype.hasOwnProperty.call(settings, key))
+      }))
+      .filter((group) => group.keys.length);
+
+    if (!groups.length) throw new Error('这份导出里没有 PickScribe 支持的设置项');
+
+    // 字体文件存在扩展本地库，导出里只有描述符，迁移后要重传一次
+    const warnings = [];
+    if (Object.prototype.hasOwnProperty.call(settings, 'pcr_custom_font')) {
+      warnings.push('自定义字体文件不随迁移导入，迁移后需在「站点外观」重新上传');
+    }
+
+    return {
+      kind: 'migrate',
+      source: resolved.source,
+      settings,
+      count: Object.keys(settings).length,
+      groups,
+      skipped: migrateSkipped(resolved.raw, settings),
+      warnings
+    };
+  }
+
+  /**
+   * 写入还原 / 迁移结果：还原整值覆盖，迁移只写勾选的分组；
+   * 同名键两边都是对象时做一层合并，避免 MAX 的旧结构把 PickScribe 新增字段抹掉。
+   */
+  async function applyTransfer(plan, groupIds) {
+    if (plan.kind === 'restore') {
+      await storageSet(plan.settings);
+      return Object.keys(plan.settings).length;
+    }
+    const ids = Array.isArray(groupIds) ? groupIds : [];
+    const keys = MIGRATE_GROUPS
+      .filter((group) => ids.indexOf(group.id) >= 0)
+      .reduce((acc, group) => acc.concat(group.keys), [])
+      .filter((key) => Object.prototype.hasOwnProperty.call(plan.settings, key));
+    if (!keys.length) return 0;
+
+    const current = await storageGet(keys);
+    const patch = {};
+    keys.forEach((key) => {
+      const oldValue = current[key];
+      const newValue = plan.settings[key];
+      patch[key] = isPlainObject(oldValue) && isPlainObject(newValue)
+        ? Object.assign({}, oldValue, newValue)
+        : newValue;
+    });
+    await storageSet(patch);
+    return keys.length;
+  }
 
   /** 服务商预设：只用于引导里的下拉与默认地址，真实配置仍写回 pcai_config */
   const AI_PROVIDERS = [
@@ -496,6 +733,9 @@
     sliders: '<path d="M4 8h9"/><path d="M17 8h3"/><circle cx="15" cy="8" r="2"/><path d="M4 16h4"/><path d="M12 16h8"/><circle cx="10" cy="16" r="2"/>',
     reduce: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
     shield: '<path d="M12 3.5 5 6.4v5.3c0 4.3 2.9 7.9 7 9.6 4.1-1.7 7-5.3 7-9.6V6.4L12 3.5Z"/><path d="m9.4 12.2 1.8 1.8 3.4-3.6"/>',
+    transfer: '<path d="M4 8.5h12"/><path d="m12.5 5 3.5 3.5-3.5 3.5"/><path d="M20 15.5H8"/><path d="m11.5 12-3.5 3.5 3.5 3.5"/>',
+    cat: '<path d="M4.3 3.6 5 10.6c0 4.4 3.1 7.5 7 7.5s7-3.1 7-7.5l.7-7-4.5 3.1H8.8L4.3 3.6Z"/><path d="m9.6 11.6 2.4 4.6 2.4-4.6"/>',
+    puzzle: '<path d="M9.6 4.6a2.4 2.4 0 0 1 4.8 0c0 .9-.4 1.4-.4 1.9 0 .6.5 1.1 1.1 1.1h2.6c.8 0 1.4.6 1.4 1.4v2.4c0 .6.5 1.1 1.1 1.1.5 0 1-.4 1.9-.4a2.4 2.4 0 0 1 0 4.8c-.9 0-1.4-.4-1.9-.4-.6 0-1.1.5-1.1 1.1v2.4c0 .8-.6 1.4-1.4 1.4h-2.6c-.6 0-1.1-.5-1.1-1.1 0-.5.4-1 .4-1.9a2.4 2.4 0 0 0-4.8 0c0 .9.4 1.4.4 1.9 0 .6-.5 1.1-1.1 1.1H5.7c-.8 0-1.4-.6-1.4-1.4v-2.4c0-.6.5-1.1 1.1-1.1.5 0 1 .4 1.9.4a2.4 2.4 0 0 0 0-4.8c-.9 0-1.4.4-1.9.4-.6 0-1.1-.5-1.1-1.1V9c0-.8.6-1.4 1.4-1.4h2.6c.6 0 1.1-.5 1.1-1.1 0-.5-.4-1-.4-1.9Z"/>',
     replay: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V10h5.5"/>'
   };
 
@@ -625,7 +865,7 @@
       done: [],
       welcomeDone: false,
       welcomeVer: '',       // 已完成的欢迎流程版本，与 WELCOME_VERSION 比对
-      privacyOnly: false,   // 只补看隐私说明屏（老用户升级后走这条）
+      partial: false,       // 只补看新增的屏（老用户升级后走这条）
       skipped: false,
       skippedAt: 0,
       replay: false,
@@ -773,10 +1013,9 @@
             '<div class="pcg-screen-main">' +
               '<h2 class="pcg-welcome-title">' + screen.title + '</h2>' +
               '<p class="pcg-welcome-sub">' + screen.sub + '</p>' +
-              // 首屏专属：新设备或重装后可直接从备份文件带回全部设置
+              // 首屏专属：点一下跳到「还原与迁移」屏，在引导里就能把设置带回来
               '<div class="pcg-welcome-restore">' +
-                '<button type="button" class="pcg-restore" data-role="restore">已有设置备份？从备份恢复</button>' +
-                '<input type="file" data-role="restore-file" accept=".json,application/json" hidden />' +
+                '<button type="button" class="pcg-restore" data-role="restore">已有设置备份，或从 MAX 迁移？</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -820,6 +1059,55 @@
                 '<span class="pcg-priv-box" aria-hidden="true"></span>' +
                 '<span class="pcg-priv-confirm-text">' + screen.confirm + '</span>' +
               '</label>' +
+            '</div>' +
+          '</div>' +
+        '</section>';
+      }
+
+      // 还原与迁移屏：先选入口（恢复旧数据 / 从其他插件迁移），再在卡片里选文件或粘贴
+      if (screen.kind === 'transfer') {
+        return head +
+          '<div class="pcg-screen-body">' +
+            '<span class="pcg-cat-ico">' + drawIcon(screen.icon) + '</span>' +
+            '<div class="pcg-screen-main">' +
+              '<h2 class="pcg-screen-title">' + screen.title + '</h2>' +
+              '<p class="pcg-screen-lead">' + screen.lead + '</p>' +
+              '<div class="pcg-config pcg-transfer" data-role="transfer">' +
+                '<div class="pcg-transfer-choices" data-role="transfer-choices">' +
+                  '<button type="button" class="pcg-choice" data-choice="restore">' +
+                    '<span class="pcg-choice-ico">' + svgIcon('cat') + '</span>' +
+                    '<span class="pcg-choice-main">' +
+                      '<span class="pcg-choice-title">从 Scribe 中恢复</span>' +
+                      '<span class="pcg-choice-sub">从 PickScribe 中的旧版数据中恢复</span>' +
+                    '</span>' +
+                  '</button>' +
+                  '<button type="button" class="pcg-choice" data-choice="migrate">' +
+                    '<span class="pcg-choice-ico">' + svgIcon('puzzle') + '</span>' +
+                    '<span class="pcg-choice-main">' +
+                      '<span class="pcg-choice-title">从其他插件迁移</span>' +
+                      '<span class="pcg-choice-sub">支持各类含 Scribe 的融合插件</span>' +
+                    '</span>' +
+                  '</button>' +
+                '</div>' +
+                '<div class="pcg-transfer-stage" data-role="transfer-stage" hidden>' +
+                  '<div class="pcg-transfer-head">' +
+                    '<button type="button" class="pcg-transfer-back" data-role="transfer-back">重新选择</button>' +
+                    '<span class="pcg-transfer-mode" data-role="transfer-mode"></span>' +
+                  '</div>' +
+                  '<div class="pcg-transfer-pick">' +
+                    '<button type="button" class="pcg-cfg-btn" data-role="transfer-file">选择文件</button>' +
+                    '<span class="pcg-cfg-status" data-role="transfer-hint"></span>' +
+                  '</div>' +
+                  '<input type="file" data-role="transfer-input" accept=".json,application/json" hidden />' +
+                  '<textarea class="pcg-transfer-paste" data-role="transfer-paste" rows="2" spellcheck="false" ' +
+                    'placeholder="也可以把导出的 JSON 粘贴到这里"></textarea>' +
+                  '<div class="pcg-transfer-actions">' +
+                    '<button type="button" class="pcg-cfg-btn" data-role="transfer-read">读取设置</button>' +
+                    '<span class="pcg-cfg-status" data-role="transfer-status">还没读取内容</span>' +
+                  '</div>' +
+                  '<div class="pcg-transfer-plan" data-role="transfer-plan" hidden></div>' +
+                '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</section>';
@@ -1160,6 +1448,186 @@
       aiState.model = modelInput.value.trim();
       patchAi({ model: aiState.model });
     });
+  }
+
+  /**
+   * 「还原与迁移」屏：先选入口（恢复旧版数据 / 从其他插件迁移），
+   * 再选文件或粘贴 → 读取预览 → 按类勾选 → 写入。
+   * 全部在卡片里完成，不跳设置页；写入后立刻回填本卡上的快捷配置，
+   * 后面的屏直接按新设置显示（与设置页共用同一份 chrome.storage.local）。
+   */
+  function bindTransfer(modal) {
+    const host = modal.querySelector('[data-role="transfer"]');
+    if (!host) return;
+    const choicesEl = host.querySelector('[data-role="transfer-choices"]');
+    const stageEl = host.querySelector('[data-role="transfer-stage"]');
+    const backBtn = host.querySelector('[data-role="transfer-back"]');
+    const modeEl = host.querySelector('[data-role="transfer-mode"]');
+    const fileInput = host.querySelector('[data-role="transfer-input"]');
+    const pickBtn = host.querySelector('[data-role="transfer-file"]');
+    const hintEl = host.querySelector('[data-role="transfer-hint"]');
+    const pasteEl = host.querySelector('[data-role="transfer-paste"]');
+    const readBtn = host.querySelector('[data-role="transfer-read"]');
+    const statusEl = host.querySelector('[data-role="transfer-status"]');
+    const planEl = host.querySelector('[data-role="transfer-plan"]');
+    const choiceBtns = choicesEl ? choicesEl.querySelectorAll('[data-choice]') : [];
+    let plan = null;
+    /** 当前入口：restore（PickScribe 旧数据）或 migrate（含 Scribe 的融合插件） */
+    let mode = '';
+
+    const MODES = {
+      restore: {
+        name: '从 Scribe 中恢复',
+        hint: '选 PickScribe 的备份文件，或粘贴备份内容'
+      },
+      migrate: {
+        name: '从其他插件迁移',
+        hint: '选 MAX 的导出文件，或粘贴导出的 JSON'
+      }
+    };
+
+    const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
+
+    function clearPlan() {
+      plan = null;
+      planEl.hidden = true;
+      planEl.innerHTML = '';
+    }
+
+    /** 切换入口：选完入口才展开文件 / 粘贴区，可随时「重新选择」 */
+    function setMode(next) {
+      mode = next || '';
+      clearPlan();
+      choicesEl.hidden = !!mode;
+      stageEl.hidden = !mode;
+      if (mode) {
+        modeEl.textContent = MODES[mode].name;
+        hintEl.textContent = MODES[mode].hint;
+        pasteEl.value = '';
+        setStatus('还没读取内容');
+        try { pickBtn.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+      } else {
+        setStatus('还没读取内容');
+        if (choiceBtns[0]) {
+          try { choiceBtns[0].focus({ preventScroll: true }); } catch (e) { /* noop */ }
+        }
+      }
+      syncScreensOverflow();
+    }
+
+    /** 预览：来源与项数；迁移时按分组勾选，还原只说明覆盖范围 */
+    function renderPlan(next) {
+      plan = next;
+      const parts = [];
+      parts.push('<p class="pcg-plan-head"><b>' + next.source + '</b>' +
+        '<span>' + next.count + ' 项设置</span></p>');
+
+      if (next.kind === 'migrate') {
+        parts.push('<div class="pcg-plan-list">' +
+          next.groups.map((group) =>
+            '<label class="pcg-plan-item">' +
+              '<input type="checkbox" data-group="' + group.id + '" checked />' +
+              '<span class="pcg-plan-name">' + group.label + '<em>' + group.keys.length + ' 项</em></span>' +
+            '</label>').join('') +
+        '</div>' +
+        '<p class="pcg-config-note">只写入选中的分组；同名项按字段合并，本机新增的设置不会丢。</p>');
+      } else {
+        parts.push('<p class="pcg-config-note">同名设置项会被备份里的值整份覆盖，备份里没有的项保持不动。</p>');
+      }
+
+      if (next.skipped.length) {
+        parts.push('<p class="pcg-config-note">已跳过 MAX 独有项：' + next.skipped.join('、') + '</p>');
+      }
+      (next.warnings || []).forEach((text) => {
+        parts.push('<p class="pcg-config-note">' + text + '</p>');
+      });
+
+      parts.push('<div class="pcg-transfer-actions">' +
+        '<button type="button" class="pcg-cfg-btn pcg-cfg-btn--primary" data-role="transfer-apply">' +
+          (next.kind === 'restore' ? '还原这些设置' : '迁移选中的分组') +
+        '</button>' +
+      '</div>');
+
+      planEl.innerHTML = parts.join('');
+      planEl.hidden = false;
+      planEl.querySelector('[data-role="transfer-apply"]').addEventListener('click', apply);
+      syncScreensOverflow();
+    }
+
+    async function apply() {
+      if (!plan) return;
+      const btn = planEl.querySelector('[data-role="transfer-apply"]');
+      const ids = [];
+      if (plan.kind === 'migrate') {
+        const boxes = planEl.querySelectorAll('[data-group]');
+        for (let i = 0; i < boxes.length; i += 1) {
+          if (boxes[i].checked) ids.push(boxes[i].getAttribute('data-group'));
+        }
+        if (!ids.length) { setStatus('请至少选中一组再迁移'); return; }
+      }
+      if (btn) btn.disabled = true;
+      setStatus('正在写入…');
+      const word = plan.kind === 'restore' ? '还原' : '迁移';
+      try {
+        const count = await applyTransfer(plan, ids);
+        // 与设置页同一份存储键：回填引导里的快捷配置，后面的屏立刻按新值显示
+        await bindWelcomeConfig(modal);
+        setStatus('已' + word + ' ' + count + ' 项设置');
+        showGateToast('已' + word + ' ' + count + ' 项设置，后面的屏会按新设置显示');
+        if (btn) btn.textContent = '已' + word;
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        setStatus(err && err.message ? err.message : '写入失败，请重试');
+      }
+      syncScreensOverflow();
+    }
+
+    function readText(text, from) {
+      if (!String(text || '').trim()) {
+        clearPlan();
+        setStatus(mode === 'restore' ? '先选备份文件，或把备份内容粘贴进来'
+          : '先选导出文件，或把导出的 JSON 粘贴进来');
+        return;
+      }
+      try {
+        const next = parseTransferText(text);
+        // 内容类型与所选入口不一致时点明该走哪个入口，避免在错误的入口里反复试
+        if (next.kind !== mode) {
+          throw new Error(next.kind === 'restore'
+            ? '这是 PickScribe 的备份，请改用「从 Scribe 中恢复」'
+            : '这是其他插件的导出，请改用「从其他插件迁移」');
+        }
+        renderPlan(next);
+        setStatus((from ? from + '：' : '') + '已读取，确认后写入');
+      } catch (err) {
+        clearPlan();
+        setStatus(err && err.message ? err.message : '内容无法识别');
+      }
+    }
+
+    pickBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      try {
+        readText(await file.text(), file.name);
+      } catch (err) {
+        clearPlan();
+        setStatus('文件读不出来，换个文件试试');
+      }
+    });
+    readBtn.addEventListener('click', () => readText(pasteEl.value, ''));
+    // 改了粘贴内容，旧的预览与按钮就不再对应当前内容
+    pasteEl.addEventListener('input', () => {
+      if (plan) clearPlan();
+      setStatus('改完点「读取设置」');
+    });
+
+    for (let i = 0; i < choiceBtns.length; i += 1) {
+      choiceBtns[i].addEventListener('click', () => setMode(choiceBtns[i].getAttribute('data-choice')));
+    }
+    backBtn.addEventListener('click', () => setMode(''));
   }
 
   // ---------- 落点：站点「分享你的想法」输入框 ----------
@@ -1697,8 +2165,8 @@
   function showWelcome() {
     ensureRoot();
     if (welcomeEl) return;
-    // 老用户（已完成过旧版本流程）只补看隐私说明屏，不重播整段欢迎流程
-    welcomeFlow = state.privacyOnly && PRIVACY_SCREEN ? [PRIVACY_SCREEN] : WELCOME_FLOW;
+    // 老用户（已完成过旧版本流程）只补看新增的屏，不重播整段欢迎流程
+    welcomeFlow = state.partial ? welcomeFlowFor(state.welcomeVer) : WELCOME_FLOW;
     const scrim = h('div', 'pcg-scrim');
     const modal = h('div', 'pcg-modal');
     modal.setAttribute('role', 'dialog');
@@ -1762,25 +2230,15 @@
         replayWelcomeIntro(modal);
       });
     }
-    // 首屏的「从备份恢复」：选文件后整值覆盖设置，并回填引导里的快捷配置
+    // 首屏的「已有设置备份，或从 MAX 迁移？」：直接跳到「还原与迁移」屏，动作都在卡里完成
     const restoreBtn = modal.querySelector('[data-role="restore"]');
-    const restoreFile = modal.querySelector('[data-role="restore-file"]');
-    if (restoreBtn && restoreFile) {
-      restoreBtn.addEventListener('click', () => restoreFile.click());
-      restoreFile.addEventListener('change', async () => {
-        const file = restoreFile.files && restoreFile.files[0];
-        restoreFile.value = '';
-        if (!file) return;
-        try {
-          const settings = parseRestoreSettings(await file.text());
-          await storageSet(settings);
-          await bindWelcomeConfig(modal);
-          showGateToast('设置已恢复，可继续下一步');
-        } catch (err) {
-          showGateToast(err && err.message ? err.message : '恢复失败：文件格式不正确');
-        }
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', () => {
+        const index = welcomeFlow.findIndex((screen) => screen.kind === 'transfer');
+        if (index > 0) setWelcomeScreen(index);
       });
     }
+    bindTransfer(modal);
 
     scrim.appendChild(modal);
     root.appendChild(scrim);
@@ -2599,7 +3057,7 @@
       restoreShareBox();
       state.welcomeDone = true;
       state.welcomeVer = WELCOME_VERSION;
-      state.privacyOnly = false;   // 补看结束（含跳过），下次不再单独弹隐私页
+      state.partial = false;   // 补看结束（含跳过），下次不再单独弹新增屏
       if (state.state !== 'done') state.state = 'waiting';
       persist();
       // 欢迎流程结束（结束 / 跳过）后才允许往下走
@@ -3183,9 +3641,10 @@
 
     // 欢迎流程版本门：4.0.0 起，打开插件后先走一遍新手引导；
     // 记录里已经是当前版本（说明走完了）就不再出卡，没走完下次打开继续出。
-    // 老用户（有旧版本完成记录）只补看新增的隐私说明屏；全新安装走完整流程。
+    // 老用户（有旧版本完成记录）只补看新增的屏；全新安装走完整流程。
     if (state.welcomeVer !== WELCOME_VERSION) {
-      state.privacyOnly = !!state.welcomeVer && !!PRIVACY_SCREEN;
+      const next = welcomeFlowFor(state.welcomeVer);
+      state.partial = !!state.welcomeVer && next !== WELCOME_FLOW;
       state.welcomeDone = false;
       persist();
     }

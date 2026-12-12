@@ -10,6 +10,7 @@ import {
 } from '../shared/constants.js';
 import { getConfig, setConfig, clearCache, exportAll, importAll, getUsageStats, clearUsageStats } from '../shared/storage.js';
 import { buildSettingsBackup, parseSettingsBackup, applySettingsBackup } from '../shared/backup.js';
+import { parseMaxExport, applyMaxMigration, MAX_EXPORT_SCRIPT } from '../shared/max-migrate.js';
 import { chat, estimateTokens, estimateMessagesTokens } from '../background/llm-client.js';
 import { isNewer } from '../shared/version.js';
 
@@ -317,7 +318,18 @@ $('userPrompt').placeholder = DEFAULT_USER_PROMPT;
  * 模糊与背景缩放默认开启，保存时保留配置里的其他字段。
  */
 const OVERLAY_KEY = 'pco_config';
-const OVERLAY_DEFAULTS = { enabled: true, composerTools: false, blur: true, pageScale: true, animSpeed: 1, cardTilt: true, openTilt: true, fullscreen: true, dock: true, dockAutoHide: true };
+const OVERLAY_DEFAULTS = { enabled: true, composerTools: false, blur: true, pageScale: true, animSpeed: 1, cardTilt: true, openTilt: true, fullscreen: true, dock: true, dockAutoHide: true, glassOpacity: 55, glassBlur: 5 };
+
+/** 浮层玻璃参数：浓度 10–100（%），模糊 0–40（px） */
+function clampGlassOpacity(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(100, Math.max(10, Math.round(n))) : 55;
+}
+
+function clampGlassBlur(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(40, Math.max(0, Math.round(n))) : 5;
+}
 
 let overlayCfg = { ...OVERLAY_DEFAULTS };
 
@@ -337,7 +349,9 @@ function normalizeOverlay(raw) {
     fullscreen: c.fullscreen !== false,
     // 帖子坞默认开启；自动隐藏 = 浮层打开时贴边收起，悬停滑出
     dock: c.dock !== false,
-    dockAutoHide: c.dockAutoHide !== false
+    dockAutoHide: c.dockAutoHide !== false,
+    glassOpacity: clampGlassOpacity(c.glassOpacity),
+    glassBlur: clampGlassBlur(c.glassBlur)
   };
 }
 
@@ -351,6 +365,10 @@ function paintOverlay() {
   $('overlayAnimSpeed').value = String(overlayCfg.animSpeed);
   $('overlayCardTilt').checked = overlayCfg.cardTilt;
   $('overlayOpenTilt').checked = overlayCfg.openTilt;
+  $('overlayGlassOpacity').value = String(overlayCfg.glassOpacity);
+  $('overlayGlassOpacityValue').textContent = overlayCfg.glassOpacity + '%';
+  $('overlayGlassBlur').value = String(overlayCfg.glassBlur);
+  $('overlayGlassBlurValue').textContent = overlayCfg.glassBlur + 'px';
   // 其余开关依附于浮窗本身，未启用时置灰，避免误以为已经生效
   $('overlayComposerTools').disabled = !overlayCfg.enabled;
   $('overlayDock').disabled = !overlayCfg.enabled;
@@ -406,6 +424,22 @@ $('overlayDockAutoHide').addEventListener('change', (e) => {
 
 $('overlayBlur').addEventListener('change', (e) => {
   saveOverlay({ blur: e.target.checked }, e.target.checked ? '已开启遮罩模糊效果' : '已关闭遮罩模糊效果');
+});
+
+// 玻璃不透明度 / 模糊：拖动时实时回显，松手保存
+$('overlayGlassOpacity').addEventListener('input', (e) => {
+  $('overlayGlassOpacityValue').textContent = clampGlassOpacity(e.target.value) + '%';
+});
+$('overlayGlassOpacity').addEventListener('change', (e) => {
+  const value = clampGlassOpacity(e.target.value);
+  saveOverlay({ glassOpacity: value }, '浮层玻璃浓度已调整为 ' + value + '%');
+});
+$('overlayGlassBlur').addEventListener('input', (e) => {
+  $('overlayGlassBlurValue').textContent = clampGlassBlur(e.target.value) + 'px';
+});
+$('overlayGlassBlur').addEventListener('change', (e) => {
+  const value = clampGlassBlur(e.target.value);
+  saveOverlay({ glassBlur: value }, '浮层玻璃模糊已调整为 ' + value + 'px');
 });
 
 $('overlayPageScale').addEventListener('change', (e) => {
@@ -2166,6 +2200,135 @@ $('backupFile').addEventListener('change', async (e) => {
     setTimeout(() => location.reload(), 600);
   } catch (err) {
     setStatus('恢复失败：' + (err && err.message ? err.message : err), 'err');
+  }
+});
+
+// ============================ 从 MAX 迁移 ============================
+
+/** 当前解析出的迁移方案：null 表示还没有可预览的内容 */
+let migratePlan = null;
+
+function clearMigrate() {
+  migratePlan = null;
+  $('migrateGroups').innerHTML = '';
+  $('migratePreview').hidden = true;
+  $('migrateSource').textContent = '';
+  $('migrateSkipped').textContent = '';
+  $('migratePasteWrap').hidden = true;
+  $('migratePasteText').value = '';
+  $('migrateApply').disabled = false;
+}
+
+function fmtMigrateTime(iso) {
+  const n = Date.parse(String(iso || ''));
+  return Number.isFinite(n) ? new Date(n).toLocaleString('zh-CN') : '';
+}
+
+function renderMigratePlan(plan) {
+  migratePlan = plan;
+
+  $('migrateCount').textContent = String(plan.groups.reduce((acc, g) => acc + g.keys.length, 0));
+
+  const meta = ['来源：' + plan.source];
+  const when = fmtMigrateTime(plan.exportedAt);
+  if (when) meta.push('导出于 ' + when);
+  $('migrateSource').textContent = meta.join(' · ');
+
+  const wrap = $('migrateGroups');
+  wrap.innerHTML = '';
+  plan.groups.forEach((group) => {
+    const label = document.createElement('label');
+    label.className = 'field switch-row migrate-group';
+
+    const text = document.createElement('span');
+    text.textContent = group.label;
+    const note = document.createElement('em');
+    note.textContent = group.note + ' · ' + group.keys.length + ' 项';
+    text.appendChild(note);
+
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = true;
+    box.value = group.id;
+    box.setAttribute('aria-label', group.label);
+
+    label.appendChild(text);
+    label.appendChild(box);
+    wrap.appendChild(label);
+  });
+
+  const skipped = plan.skipped.length
+    ? '已跳过 ' + plan.skipped.length + ' 类 MAX 专属设置：' + plan.skipped.join('、') + '（PickScribe 没有对应功能）'
+    : '';
+  $('migrateSkipped').textContent = [skipped].concat(plan.warnings).filter(Boolean).join('；');
+
+  $('migratePasteWrap').hidden = true;
+  $('migratePreview').hidden = false;
+  $('migrateApply').disabled = false;
+}
+
+$('migrateScript').textContent = MAX_EXPORT_SCRIPT;
+
+$('migratePick').addEventListener('click', () => $('migrateFile').click());
+
+$('migratePasteToggle').addEventListener('click', () => {
+  const wrap = $('migratePasteWrap');
+  wrap.hidden = !wrap.hidden;
+  if (!wrap.hidden) $('migratePasteText').focus();
+});
+
+$('migrateCopyScript').addEventListener('click', (e) => copyApiText(MAX_EXPORT_SCRIPT, e.currentTarget));
+
+$('migrateFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    renderMigratePlan(parseMaxExport(await file.text()));
+    setStatus('已解析导出内容，请确认要迁移的类别', 'ok');
+  } catch (err) {
+    clearMigrate();
+    setStatus('解析失败：' + (err && err.message ? err.message : err), 'err');
+  }
+});
+
+$('migratePasteParse').addEventListener('click', () => {
+  try {
+    renderMigratePlan(parseMaxExport($('migratePasteText').value));
+    setStatus('已解析导出内容，请确认要迁移的类别', 'ok');
+  } catch (err) {
+    setStatus('解析失败：' + (err && err.message ? err.message : err), 'err');
+  }
+});
+
+$('migratePasteCancel').addEventListener('click', () => {
+  $('migratePasteWrap').hidden = true;
+  $('migratePasteText').value = '';
+});
+
+$('migrateCancel').addEventListener('click', () => {
+  clearMigrate();
+  setStatus('已取消迁移', '');
+});
+
+$('migrateApply').addEventListener('click', async () => {
+  if (!migratePlan) return;
+  const ids = Array.from($('migrateGroups').querySelectorAll('input[type="checkbox"]'))
+    .filter((box) => box.checked)
+    .map((box) => box.value);
+  if (!ids.length) {
+    setStatus('请至少勾选一类要迁移的设置', 'err');
+    return;
+  }
+  const btn = $('migrateApply');
+  btn.disabled = true;
+  try {
+    const n = await applyMaxMigration(migratePlan.settings, ids);
+    setStatus('已从 MAX 迁移 ' + n + ' 项设置，正在刷新界面…', 'ok');
+    setTimeout(() => location.reload(), 700);
+  } catch (err) {
+    btn.disabled = false;
+    setStatus('迁移失败：' + (err && err.message ? err.message : err), 'err');
   }
 });
 

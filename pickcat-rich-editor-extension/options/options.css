@@ -2441,3 +2441,52 @@ a.btn svg { width: 15px; height: 15px; flex: none; }
   .update-meta { grid-template-columns: 1fr; }
   .update-actions { justify-content: flex-end; }
 }
+
+/* 浮层玻璃参数滑块：轨道与圆点跟随主题主色，不再用浏览器默认蓝 */
+.field > input[type="range"] {
+  width: 100%;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+
+.field > input[type="range"]:hover,
+.field > input[type="range"]:focus {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.field > input[type="range"]:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+/* ============================ 从 MAX 迁移 ============================ */
+
+/* 预览的类别行：左侧名称 + 换行说明，右侧勾选框，沿用设置页左文右操作规范 */
+.migrate-group > span em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ui-text-dimmed);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 粘贴导出 JSON 的输入区：等宽字体，方便核对内容 */
+.migrate-paste textarea {
+  min-height: 96px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+

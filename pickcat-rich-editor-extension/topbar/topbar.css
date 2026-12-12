@@ -830,3 +830,17 @@ html body [data-slot="list"].bg-input:has([data-slot="trigger"]:active) {
   transform: scale(.96);
 }
 
+/* ============================ 站点下拉菜单：背景模糊 ============================ */
+
+/* 头像菜单、帖子「更多」等下拉由 Radix 渲染到 body 上，站点默认是纯色 popover 底。
+   这里补一层半透明 + 背景模糊，与顶栏、浮层的玻璃语言保持一致；
+   底色跟随站点 --popover，浅色 / 深色主题自动切换。 */
+body [data-slot="dropdown-menu-content"],
+body [data-slot="popover-content"],
+body [data-slot="select-content"],
+body [data-radix-menu-content] {
+  background-color: color-mix(in srgb, var(--popover, var(--ui-bg-elevated, #ffffff)) 78%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+

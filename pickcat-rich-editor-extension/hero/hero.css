@@ -164,11 +164,13 @@ html.dark .pcn-hero::before {
   display: block;
   width: clamp(210px, 22vw, 280px);
   line-height: 0;
+  color: var(--ui-text, #1f1f23);
   filter: drop-shadow(0 12px 28px rgba(15, 20, 30, .10));
   transition: transform .2s ease;
 }
 
 html.dark .pcn-hero-logo {
+  color: #f4f4f5;
   filter: drop-shadow(0 12px 28px rgba(0, 0, 0, .5));
 }
 
@@ -176,24 +178,12 @@ html.dark .pcn-hero-logo {
   transform: translateY(-1px);
 }
 
-.pcn-hero-logo img {
+.pcn-hero-logo img,
+.pcn-hero-logo svg {
   display: block;
   width: 100%;
   height: auto;
   object-fit: contain;
-}
-
-/* 选择器要压过上面的 .pcn-hero-logo img { display: block } */
-.pcn-hero-logo .pcn-hero-logo-dark {
-  display: none;
-}
-
-html.dark .pcn-hero-logo .pcn-hero-logo-light {
-  display: none;
-}
-
-html.dark .pcn-hero-logo .pcn-hero-logo-dark {
-  display: block;
 }
 
 /* 文字品牌：衬线字体，精致一点；只随页面自然滚动，不参与缩放动画 */
@@ -427,7 +417,8 @@ html.dark .pcn-hero-hint:hover {
   transform: none !important;
 }
 
-.pcn-hero-logo.pcn-flying img {
+.pcn-hero-logo.pcn-flying img,
+.pcn-hero-logo.pcn-flying svg {
   width: 100%;
   height: 100%;
   object-fit: contain;

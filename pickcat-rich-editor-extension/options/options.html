@@ -525,6 +525,14 @@
             <span>遮罩使用背景模糊 <em class="desc">（毛玻璃）</em></span>
             <input type="checkbox" id="overlayBlur" />
           </label>
+          <label class="field">
+            <span>浮层玻璃浓度 <b id="overlayGlassOpacityValue">55%</b></span>
+            <input type="range" id="overlayGlassOpacity" min="10" max="100" step="1" value="55" />
+          </label>
+          <label class="field">
+            <span>浮层玻璃模糊 <b id="overlayGlassBlurValue">5px</b></span>
+            <input type="range" id="overlayGlassBlur" min="0" max="40" step="1" value="5" />
+          </label>
           <label class="field switch-row">
             <span>打开浮层时背景页面同步缩放</span>
             <input type="checkbox" id="overlayPageScale" />
@@ -1022,7 +1030,7 @@
       <section class="card" id="sec-update">
         <div class="card-head">
           <h2>更新与备份</h2>
-          <p>检查并安装新版本，导出或恢复全部设置项。</p>
+          <p>检查并安装新版本，导出或恢复全部设置项，或从 MAX 迁移配置。</p>
         </div>
 
         <div class="update-panel" id="update">
@@ -1088,6 +1096,51 @@
             </div>
           </div>
           <input type="file" id="backupFile" accept=".json,application/json" hidden />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="update-panel" id="migrate">
+          <div class="update-top">
+            <div class="update-title-wrap">
+              <p class="update-title">从 MAX 迁移</p>
+              <p class="note">读取 PICKCAT Plus Pro Max 的导出文件，把能对上的设置搬到本扩展。支持 MAX 的「导出配置」「导出外观布局」，以及用下方脚本导出的完整设置；解析后先预览、逐类勾选再写入。</p>
+            </div>
+            <div class="update-actions">
+              <button class="btn" type="button" id="migratePick">选择 MAX 导出文件</button>
+              <button class="btn" type="button" id="migratePasteToggle">粘贴完整导出</button>
+            </div>
+          </div>
+          <input type="file" id="migrateFile" accept=".json,application/json" hidden />
+
+          <div class="update-block migrate-paste" id="migratePasteWrap" hidden>
+            <p class="update-block-title">第一步：在 MAX 里导出完整设置</p>
+            <p class="note">打开 MAX 设置页，按 F12 打开控制台，粘贴下面的脚本并回车：设置会复制到剪贴板；复制失败时会打印在控制台，手动复制即可。</p>
+            <pre class="api-snippet" id="migrateScript"></pre>
+            <div class="api-actions">
+              <button class="btn" type="button" id="migrateCopyScript">复制脚本</button>
+            </div>
+            <p class="update-block-title">第二步：粘贴导出的 JSON</p>
+            <label class="field">
+              <span>导出的 JSON<em>粘贴后点「解析」，先预览可迁移的类别</em></span>
+              <textarea id="migratePasteText" rows="6" spellcheck="false" placeholder='{"format":"pickscribe-max-migrate", ...}'></textarea>
+            </label>
+            <div class="api-actions">
+              <button class="btn" type="button" id="migratePasteCancel">取消</button>
+              <button class="btn primary" type="button" id="migratePasteParse">解析</button>
+            </div>
+          </div>
+
+          <div class="update-block migrate-preview" id="migratePreview" hidden>
+            <p class="update-block-title">可迁移 <strong id="migrateCount">0</strong> 项设置</p>
+            <p class="note" id="migrateSource"></p>
+            <div class="checks" id="migrateGroups"></div>
+            <p class="note" id="migrateSkipped"></p>
+            <div class="api-actions">
+              <button class="btn" type="button" id="migrateCancel">取消</button>
+              <button class="btn primary" type="button" id="migrateApply">开始迁移</button>
+            </div>
+          </div>
         </div>
 
         <div class="divider"></div>

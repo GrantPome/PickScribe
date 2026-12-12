@@ -185,6 +185,7 @@ html.pcs-search.pcs-empty .pcs-hero {
 .pcs-logo {
   display: block;
   width: clamp(190px, 22vw, 286px);
+  color: var(--pcs-text);
   text-decoration: none;
   transition: opacity 0.2s ease;
 }
@@ -193,41 +194,10 @@ html.pcs-search.pcs-empty .pcs-hero {
   opacity: 0.86;
 }
 
-.pcs-logo-img {
+.pcs-logo-svg {
   display: block;
   width: 100%;
   height: auto;
-  object-fit: contain;
-}
-
-.pcs-logo-dark {
-  display: none;
-}
-
-html.dark .pcs-logo-dark,
-html[data-theme="dark"] .pcs-logo-dark {
-  display: block;
-}
-
-html.dark .pcs-logo-light,
-html[data-theme="dark"] .pcs-logo-light {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html[data-theme="system"] .pcs-logo-dark { display: block; }
-  html[data-theme="system"] .pcs-logo-light { display: none; }
-}
-
-/* 图片加载失败时退回文字品牌，避免破图 */
-.pcs-logo-broken::after {
-  content: 'PICKCAT';
-  display: block;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-align: center;
-  color: var(--pcs-text);
 }
 
 /* ---- 大搜索框（外层包一层，作为搜索记录面板的定位容器） ---- */

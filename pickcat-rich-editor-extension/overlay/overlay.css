@@ -24,6 +24,7 @@
   /* 动画时长倍率：由设置项写入（= 1 / 速度），>1 更慢；核心时长都乘以它 */
   --pco-dur: 1;
   --pco-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 玻璃材质统一参数见下方各控件规则：底色 54%、边框 46% 白、22px 模糊 */
   /* 位移与尺寸分开推进：位移的牵引力强于尺寸；
      过冲收小一点，避免打开时浮层"长太大再弹回"的视觉跳变 */
   --pco-move: cubic-bezier(0.16, 1.02, 0.32, 1);
@@ -45,8 +46,9 @@
   padding: 32px;
   /* 打开动画的 3D 倾斜回正：透视放在 root，stage 加 preserve-3d，
      让 shell 的缩放也参与 3D 空间，透视 1400px 让倾角更明显 */
-  perspective: 1400px;
-  perspective-origin: 50% 50%;
+  /* 透视只在开合动画期间启用（见 .is-animating 规则）：常驻会创建 3D 上下文，
+     使后代的 backdrop-filter 采样不到页面内容，玻璃模糊失效 */
+  /* 根节点不设透视，避免 3D 上下文让后代的 backdrop-filter 采不到背景 */
   color: var(--pco-text);
   font-size: 14px;
   line-height: 1.5;
@@ -72,13 +74,18 @@ html.pco-lock body {
   background: rgba(10, 12, 16, 0.44);
   opacity: 0;
   pointer-events: auto;
-  transition: opacity calc(0.24s * var(--pco-dur)) ease;
-  -webkit-backdrop-filter: blur(7px) saturate(1.06);
-  backdrop-filter: blur(7px) saturate(1.06);
+  /* 模糊半径与透明度一起渐入，打开时背景是"逐步糊开"而不是突然变糊 */
+  transition: opacity calc(0.24s * var(--pco-dur)) ease,
+    backdrop-filter calc(0.34s * var(--pco-dur)) ease,
+    -webkit-backdrop-filter calc(0.34s * var(--pco-dur)) ease;
+  -webkit-backdrop-filter: blur(0px) saturate(1.06);
+  backdrop-filter: blur(0px) saturate(1.06);
 }
 
 #pco-root.is-open .pco-backdrop {
   opacity: 1;
+  -webkit-backdrop-filter: blur(7px) saturate(1.06);
+  backdrop-filter: blur(7px) saturate(1.06);
 }
 
 /* 关闭期间遮罩的淡出时机由脚本按动画倍率精确控制（跟着面板落位才退），
@@ -92,6 +99,9 @@ html.pco-lock body {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* 「遮罩模糊」开关只作用于 .pco-backdrop，不牵连玻璃控件：
+   操作栏 / 胶囊 / 按钮始终保留自己的半透明与模糊 */
 
 /* -------------------------- 正文图片大图 -------------------------- */
 
@@ -179,7 +189,7 @@ html.pco-lock body {
   height: min(82vh, 820px);
   min-height: 460px;
   transform-origin: 50% 50%;
-  transform-style: preserve-3d;
+  transform-style: flat;
   transition: transform calc(0.52s * var(--pco-dur)) var(--pco-move),
     width calc(0.3s * var(--pco-dur)) var(--pco-ease),
     height calc(0.3s * var(--pco-dur)) var(--pco-ease);
@@ -219,78 +229,258 @@ html.pco-lock body {
 
 /* -------------------------- 左右分屏 -------------------------- */
 
-/* 分屏时回复侧栏默认收起（把宽度让给两篇正文），
-   需要回复时由操作栏的评论按钮把它作为抽屉拉出来 */
-#pco-root.is-split .pco-side {
-  display: none;
+/* 分屏是两块独立的浮层：当前这篇靠右、第二篇靠左，中间留一条缝；
+   全屏时缝收成 0，两块贴紧成整屏 */
+#pco-root.is-split {
+  --pco-split-gap: 12px;
 }
 
-#pco-root.is-split.is-split-side .pco-side {
-  display: flex;
-  flex: 0 0 min(var(--pco-side-w), 44vw);
+#pco-root.is-full.is-split {
+  --pco-split-gap: 0px;
 }
 
-/* 抽屉态下回复区只剩一条窄栏：标题让到窗口按钮下面一行，别和它们挤在一起 */
-#pco-root.is-split.is-split-side .pco-side-head {
-  padding: 54px 16px 10px;
+/* 外壳在分屏时退成透明容器：背景、圆角、投影都交给两块面板自己 */
+#pco-root.is-split .pco-shell {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 
-/* 两栏之间一条分割线；右栏贴着自己的左边界 */
-#pco-root.is-split .pco-panes > .pco-main + .pco-main {
+/* row-reverse：DOM 里的 a 栏（当前这篇）落到右侧，b 栏（第二个页面）在左 */
+#pco-root.is-split .pco-panes {
+  flex-direction: row-reverse;
+  gap: var(--pco-split-gap);
+}
+
+#pco-root.is-split .pco-panes > .pco-main {
+  width: calc((100% - var(--pco-split-gap)) / 2);
+  border-radius: var(--ps-r-2xl);
+  background: var(--pco-bg);
+  box-shadow: 0 26px 66px -30px rgba(8, 10, 16, 0.46),
+    0 8px 20px -14px rgba(8, 10, 16, 0.24),
+    0 0 0 1px var(--pco-border);
+}
+
+#pco-root.is-full.is-split .pco-panes > .pco-main {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 全屏两块贴在一起：中间用一条线分开 */
+#pco-root.is-full.is-split .pco-main[data-pane="a"] {
   border-left: 1px solid var(--pco-border);
+}
+
+/* 分屏第一步（等第二个页面）：背景不压暗、不模糊，页面还能滚能点 */
+#pco-root.is-split-wait .pco-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: opacity calc(0.18s * var(--pco-dur)) ease;
+}
+
+/* 等待第二篇时左栏不是一块面板，而是一块"待填"的空位：
+   背景透明，让背后的信息流透出来直接挑；只留一圈虚线引导 */
+#pco-root.is-split-wait .pco-main[data-pane="b"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 空位不接管指针：点击 / 滚轮直接落到背后的信息流上，只有 ✕ 例外 */
+#pco-root.is-split-wait .pco-shell {
+  pointer-events: none;
+}
+
+#pco-root.is-split-wait .pco-main[data-pane="a"],
+#pco-root.is-split-wait .pco-rail,
+#pco-root.is-split-wait .pco-actions,
+#pco-root.is-split-wait .pco-grabber,
+#pco-root.is-split-wait .pco-pane-empty-x {
+  pointer-events: auto;
 }
 
 /* 焦点栏：顶部一条主色细线。不做缩放 / 透明度变化，避免正文在切焦点时闪动 */
 #pco-root.is-split .pco-main.is-focus::before {
   content: '';
   position: absolute;
-  z-index: 5;
+  z-index: 7;
   top: 0;
-  right: 0;
-  left: 0;
+  right: 14px;
+  left: 14px;
   height: 2px;
+  border-radius: 0 0 2px 2px;
   background: color-mix(in oklab, var(--pco-primary) 74%, transparent);
   pointer-events: none;
 }
 
-/* 分屏时目录整块下线：两篇文章各有自己的标题层级，共用一个竖栏没有意义 */
-#pco-root.is-split .pco-toc,
-#pco-root.is-split .pco-rail [data-act="toc"] {
-  display: none !important;
+/* 分屏时每栏的回复区都是这一栏自己的抽屉：从右缘滑出，盖在正文上 */
+#pco-root.is-split .pco-side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  /* 低于操作栏：抽屉拉出时，操作栏的按钮不能被盖住（还要靠它收起） */
+  z-index: 4;
+  width: min(var(--pco-side-w), 100%);
+  flex: none;
+  transform: translateX(101%);
+  visibility: hidden;
+  box-shadow: -24px 0 60px -34px rgba(8, 10, 16, 0.55);
+  transition: transform calc(0.3s * var(--pco-dur)) var(--pco-ease),
+    visibility 0s linear calc(0.3s * var(--pco-dur));
 }
 
-/* 两栏并排后每栏都变窄，正文两侧留白相应收一收 */
+#pco-root.is-split .pco-main.is-side .pco-side {
+  transform: none;
+  visibility: visible;
+  transition: transform calc(0.3s * var(--pco-dur)) var(--pco-ease), visibility 0s;
+}
+
+/* 栏够宽、目录又没占着地方时，回复区也从抽屉改回并排占宽：
+   宽度从 0 展开，关闭时收回 0，正文始终有自己的位置 */
+#pco-root.is-split .pco-main.is-roomy-side:not(.is-toc) .pco-side {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  width: 0;
+  flex: none;
+  overflow: hidden;
+  transform: none;
+  visibility: visible;
+  border-left: 1px solid var(--pco-border);
+  box-shadow: none;
+  transition: width calc(0.3s * var(--pco-dur)) var(--pco-ease);
+}
+
+#pco-root.is-split .pco-main.is-roomy-side:not(.is-toc).is-side .pco-side {
+  width: min(var(--pco-side-w), 50%);
+}
+
+/* 窗口按钮浮在焦点栏右上角：这一栏的回复头整体下移一行，别被按钮压住 */
+/* 分屏也把「全部回复」放回与窗口按钮同一行：按钮收成 28px 后右侧只需让 200px */
+#pco-root.is-split .pco-side-head {
+  padding: 16px 16px 10px;
+}
+
+#pco-root.is-split .pco-main.is-focus .pco-side-head {
+  padding-right: 200px;
+}
+
+/* 评论区只占 1/3 时宽度放不下「全部回复 + 窗口按钮」同一行：
+   标题退回按钮下方一行，避免被压成零宽 */
+#pco-root.is-split .pco-main.is-roomy-side .pco-side-head {
+  padding: 52px 14px 10px;
+}
+
+/* 焦点栏的标题也让开右上角的窗口按钮（数值见下方 is-split 段） */
+
+/* 操作栏浮在每栏右缘：两栏的抽屉右边都留一条空带，内容不要压在按钮下面 */
+#pco-root.is-split .pco-side-tools,
+#pco-root.is-split .pco-comments,
+#pco-root.is-split .pco-composer {
+  padding-right: 60px;
+}
+
+#pco-root.is-split .pco-side-tools {
+  padding: 6px 12px;
+}
+
+#pco-root.is-split .pco-comments {
+  padding: 2px 14px 14px 16px;
+}
+
+#pco-root.is-split .pco-composer {
+  padding: 8px 12px 10px 14px;
+}
+
+/* 两栏并排后每栏都变窄，正文两侧留白相应收一收（多留一点给正文） */
 #pco-root.is-split .pco-scroll {
-  padding: 18px 24px 30px;
+  padding: 16px 18px 28px;
 }
 
-/* 分屏时回复侧栏收起，操作栏不能还停在「正文与回复之间」，改贴浮层右缘 */
+/* 两栏各有自己的操作栏，各自贴着本栏右缘；窗口按钮仍是一套、跟着焦点栏 */
 #pco-root.is-split .pco-rail {
   right: 10px;
   transform: translate(0, -50%);
 }
 
-#pco-root.is-split.is-split-side .pco-rail {
-  right: var(--pco-side-w);
-  transform: translate(50%, -50%);
+/* 等待第二个页面时左栏还是空位，不显示操作栏 */
+#pco-root.is-split-wait .pco-main[data-pane="b"] .pco-rail {
+  display: none;
 }
 
-/* 第二栏的骨架与正文按自己的加载状态淡入，不被第一栏的 is-loaded 带走 */
-#pco-root.is-split .pco-main[data-pane="b"] .pco-skeleton[data-skel="main"] {
-  opacity: 1;
+/* 不再启用透视 / 3D 舞台：两者都会建立 3D 渲染上下文，
+   使后代的 backdrop-filter 采样不到背景，玻璃模糊整体失效 */
+
+/* 分屏时窗口操作栏收成一条玻璃胶囊，横浮在两栏中缝的正上方：
+   整条都落在面板之外，背后是原站点页面，毛玻璃才有内容可模糊 */
+#pco-root.is-split .pco-actions {
+  top: 0;
+  right: auto;
+  left: 50%;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in oklab, #ffffff 46%, var(--pco-border));
+  border-radius: var(--ps-r-pill);
+  background: color-mix(in oklab, var(--pco-bg) 54%, transparent);
+  box-shadow: 0 16px 38px -18px rgba(8, 10, 16, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(8, 10, 16, 0.06);
+  transform: translate(-50%, -100%);
+  margin-top: -8px;
 }
 
-#pco-root.is-split .pco-main[data-pane="b"].is-loaded .pco-skeleton[data-skel="main"] {
+/* 全屏时分屏贴着视口顶边，胶囊没有外置空间：回到面板内顶部，避免被裁 */
+#pco-root.is-full.is-split .pco-actions {
+  top: 10px;
+  transform: translateX(-50%);
+  margin-top: 0;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn:hover {
+  background: color-mix(in oklab, var(--pco-text) 8%, transparent);
+}
+
+/* 关闭按钮在玻璃胶囊里仍保留一点主色底，方便一眼找到 */
+#pco-root.is-split .pco-actions .pco-icon-btn--close {
+  background: color-mix(in oklab, var(--pco-primary) 12%, transparent);
+}
+
+/* 胶囊悬在面板外，正文不用再为它下移 */
+#pco-root.is-split .pco-scroll {
+  padding-top: 16px;
+}
+
+#pco-root.is-split .pco-main.is-focus .pco-title-row {
+  margin-right: 0;
+}
+
+/* 评论区并排占宽时，窗口按钮压在评论区上方，正文标题不再让位 */
+#pco-root.is-split .pco-main.is-roomy-side.is-side .pco-title-row {
+  margin-right: 0;
+}
+
+/* 分屏时两栏都窄，目录再收一档，正文不至于被压成一条 */
+/* 分屏时目录是覆盖式抽屉，两栏都窄，抽屉宽度也跟着收一档 */
+#pco-root.is-split .pco-toc {
+  --pco-toc-w: min(220px, 78%);
+}
+
+/* 等待第二个页面时左栏是空位：把加载骨架藏起来，别挡住背后的原站点卡片 */
+#pco-root.is-split-wait .pco-main[data-pane="b"] .pco-skeleton {
   opacity: 0;
-}
-
-#pco-root.is-split .pco-main[data-pane="b"] .pco-content {
-  opacity: 0;
-}
-
-#pco-root.is-split .pco-main[data-pane="b"].is-loaded .pco-content {
-  opacity: 1;
-  transform: none;
 }
 
 /* 第二栏加载失败：错误态只出现在这一栏里，不波及整层 */
@@ -306,46 +496,95 @@ html.pco-lock body {
   display: flex;
 }
 
-/* 第二栏的空态：还没装帖时给一句可操作的话，而不是一片空白 */
+/* 第二栏的空态：一张虚线占位卡，提示去哪儿挑第二个页面 */
+/* 待填区：只圈一圈很淡的虚线标出位置，不铺底色，
+   背后原站点的帖子卡片尽量完整可见、可点 */
 #pco-root .pco-pane-empty {
   position: absolute;
-  inset: 0;
+  inset: 10px;
   z-index: 3;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  gap: 8px;
-  padding: 28px;
-  text-align: center;
-  background: var(--pco-bg);
+  padding: 10px 10px 22px;
+  border: 1px dashed color-mix(in oklab, var(--pco-primary) 20%, transparent);
+  border-radius: var(--ps-r-2xl);
+  background: transparent;
+  pointer-events: none;
 }
 
 #pco-root .pco-pane-empty[hidden] {
   display: none;
 }
 
+/* 提示做成一条贴在底部的浮起卡片：信息流中部 / 上部保持干净 */
+#pco-root .pco-pane-empty-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(380px, 100%);
+  padding: 9px 10px 9px 12px;
+  border: 1px solid color-mix(in oklab, #ffffff 46%, var(--pco-border));
+  border-radius: var(--ps-r-xl);
+  background: color-mix(in oklab, var(--pco-bg) 54%, transparent);
+  box-shadow: 0 16px 38px -18px rgba(8, 10, 16, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(8, 10, 16, 0.06);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  text-align: left;
+}
+
+#pco-root .pco-pane-empty-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#pco-root .pco-pane-empty-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ps-r-circle);
+  background: var(--pco-soft);
+  color: var(--pco-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+#pco-root .pco-pane-empty-x:hover {
+  background: color-mix(in oklab, var(--pco-primary) 16%, transparent);
+  color: var(--pco-primary);
+}
+
 #pco-root .pco-pane-empty-ico {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--ps-r-circle);
-  background: var(--pco-soft);
-  color: var(--pco-dim);
+  background: color-mix(in oklab, var(--pco-primary) 12%, var(--pco-soft));
+  color: color-mix(in oklab, var(--pco-primary) 70%, var(--pco-dim));
 }
 
 #pco-root .pco-pane-empty strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 #pco-root .pco-pane-empty p {
-  max-width: 30ch;
+  max-width: 32ch;
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--pco-muted);
 }
 
@@ -458,6 +697,11 @@ html.pco-lock body {
   transition: opacity 0.14s ease;
 }
 
+/* 等待第二个页面时左栏还没有内容，不显示手势条 */
+#pco-root.is-split-wait .pco-main[data-pane="b"] .pco-grabber {
+  display: none;
+}
+
 #pco-root .pco-grabber > span {
   width: 44px;
   height: 5px;
@@ -498,8 +742,18 @@ html.pco-lock body {
   min-height: 0;
 }
 
+/* 两栏并排：单栏时右栏 0 宽（带 hidden），分屏时两块各占一半。
+   width 在两个值之间过渡，进出分屏才有"整体滑到一侧"的效果 */
 #pco-root .pco-panes > .pco-main {
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  width: 100%;
+  transition: width calc(0.34s * var(--pco-dur)) var(--pco-ease),
+    border-radius calc(0.24s * var(--pco-dur)) ease;
+}
+
+/* 单栏时左栏收成 0 宽；分屏态由下面的 is-split 规则接管（这里用 :not 让位，避免同权重互相覆盖） */
+#pco-root:not(.is-split) .pco-panes > .pco-main[data-pane="b"] {
+  width: 0;
 }
 
 /* .pco-main 显式 display:flex 会盖掉浏览器默认的 [hidden] */
@@ -507,13 +761,16 @@ html.pco-lock body {
   display: none;
 }
 
+/* 单栏内部是 row：目录 | 正文 | 回复；分屏时目录与回复仍是这一栏自己的 */
 #pco-root .pco-main {
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
+  flex-direction: row;
   min-width: 0;
   min-height: 0;
+  /* 分屏时的回复抽屉从右缘滑出，超出本栏的部分要裁掉，不能压到另一栏 */
+  overflow: hidden;
 }
 
 #pco-root .pco-scroll {
@@ -547,7 +804,7 @@ html.pco-lock body {
     transform calc(0.34s * var(--pco-dur)) var(--pco-ease) calc(0.02s * var(--pco-dur));
 }
 
-#pco-root.is-loaded .pco-content {
+#pco-root .pco-main.is-loaded .pco-content {
   opacity: 1;
   transform: none;
 }
@@ -592,13 +849,13 @@ html.pco-lock body {
 #pco-root .pco-sum-btn {
   display: inline-flex;
   flex: none;
-  align-items: baseline;
+  align-items: center;
   gap: 5px;
   padding: 4px 10px;
   border: 1px solid color-mix(in oklab, var(--pco-primary) 26%, var(--pco-border));
   border-radius: var(--ps-r-pill);
   background: color-mix(in oklab, var(--pco-primary) 8%, var(--pco-bg));
-  color: var(--pco-text);
+  color: var(--pco-primary);
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -1111,6 +1368,7 @@ html.pco-lock body {
 #pco-root .pco-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 0;
   margin-bottom: 12px;
@@ -1197,7 +1455,7 @@ html.pco-lock body {
   transition: opacity calc(0.24s * var(--pco-dur)) ease calc(0.03s * var(--pco-dur));
 }
 
-#pco-root.is-side-loaded .pco-comments-inner {
+#pco-root .pco-main.is-side-loaded .pco-comments-inner {
   opacity: 1;
 }
 
@@ -1302,7 +1560,7 @@ html.pco-lock body {
   font-weight: 600;
 }
 
-#pco-root.is-side-loaded .pco-comment {
+#pco-root .pco-main.is-side-loaded .pco-comment {
   animation: pco-rise 0.46s var(--pco-ease) both;
   animation-delay: calc(var(--i, 0) * 26ms);
 }
@@ -2962,12 +3220,12 @@ html.pco-lock body {
   align-items: center;
   gap: 3px;
   padding: 8px 5px;
-  border: 1px solid var(--pco-border);
+  border: 1px solid color-mix(in oklab, #ffffff 46%, var(--pco-border));
   border-radius: var(--ps-r-xl);
-  background: color-mix(in oklab, var(--pco-bg) 90%, transparent);
-  box-shadow: 0 14px 34px -18px rgba(8, 10, 16, 0.42);
-  -webkit-backdrop-filter: blur(14px) saturate(1.08);
-  backdrop-filter: blur(14px) saturate(1.08);
+  background: color-mix(in oklab, var(--pco-bg) 54%, transparent);
+  box-shadow: 0 16px 38px -18px rgba(8, 10, 16, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(8, 10, 16, 0.06);
   transform: translate(50%, -50%);
   pointer-events: auto;
 }
@@ -3412,11 +3670,11 @@ html.pco-lock body {
   padding: 0;
   border: 0;
   border-radius: var(--ps-r-md);
-  background: color-mix(in oklab, var(--pco-bg) 86%, transparent);
+  background: color-mix(in oklab, var(--pco-bg) 78%, transparent);
   color: var(--pco-muted);
   cursor: pointer;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
   transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
@@ -3447,34 +3705,46 @@ html.pco-lock body {
 
 /* -------------------------- 文章目录（对齐站点侧栏） -------------------------- */
 
+/* 目录做成从左侧滑出的抽屉：不占正文宽度，盖在正文上，收起后正文满宽 */
 #pco-root .pco-toc {
-  position: relative;
-  z-index: 3;
+  /* 抽屉宽度：单栏 288px，分屏时收窄（见分屏段） */
+  --pco-toc-w: 288px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 4;
   display: flex;
-  flex: none;
   flex-direction: column;
-  width: 0;
+  width: min(var(--pco-toc-w), 84%);
   height: 100%;
   overflow: hidden;
   background: var(--pco-bg);
-  transition: width calc(0.26s * var(--pco-dur)) var(--pco-ease);
+  border-right: 1px solid var(--pco-border);
+  box-shadow: 24px 0 60px -34px rgba(8, 10, 16, 0.5);
+  transform: translateX(-101%);
+  visibility: hidden;
+  transition: transform calc(0.3s * var(--pco-dur)) var(--pco-ease),
+    visibility 0s linear calc(0.3s * var(--pco-dur));
 }
 
 /* 站点目录的折线：贯穿整个列表的 1px 竖线 + 每个条目一小段圆角横枝；
    竖线由每个条目自绘（随列表一起滚动），激活条目整段变主题色 */
-#pco-root.is-toc .pco-toc {
-  width: 288px;
+#pco-root .pco-main.is-toc .pco-toc {
+  transform: none;
+  visibility: visible;
+  transition: transform calc(0.3s * var(--pco-dur)) var(--pco-ease), visibility 0s;
 }
 
-/* 恢复目录展开状态时跳过宽度过渡，避免与浮层开启动画叠加成“二次展开” */
-#pco-root.pco-toc-instant .pco-toc {
+/* 恢复目录展开状态时跳过过渡，避免与浮层开启动画叠加成“二次展开” */
+#pco-root.pco-toc-instant .pco-main .pco-toc {
   transition: none;
 }
 
-/* 头部与列表保持固定宽度，收起时被整体裁掉而不是跟着换行抖动 */
+/* 头部与列表跟着抽屉宽度走 */
 #pco-root .pco-toc-head {
   flex: none;
-  width: 288px;
+  width: 100%;
   padding: 24px 24px 8px;
   font-size: 16px;
   font-weight: 600;
@@ -3489,7 +3759,7 @@ html.pco-lock body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  width: 288px;
+  width: 100%;
   min-height: 0;
   padding: 0 12px 22px 0;
   /* 只保留纵向滚动：overflow-y:auto 会让 overflow-x 也变成 auto，
@@ -3503,6 +3773,32 @@ html.pco-lock body {
 
 #pco-root .pco-toc-list::-webkit-scrollbar {
   display: none;
+}
+
+/* 栏够宽（is-roomy，由脚本按实际宽度打标）：目录不盖正文，
+   改回并排占一列，收起时宽度归 0；栏窄时仍是上面的抽屉 */
+#pco-root .pco-main.is-roomy .pco-toc {
+  position: relative;
+  top: auto;
+  left: auto;
+  bottom: auto;
+  width: 0;
+  border-right: 0;
+  box-shadow: none;
+  transform: none;
+  visibility: visible;
+  transition: width calc(0.26s * var(--pco-dur)) var(--pco-ease);
+}
+
+#pco-root .pco-main.is-roomy.is-toc .pco-toc {
+  width: var(--pco-toc-w);
+}
+
+/* 恢复目录展开状态时跳过过渡（并排 / 抽屉两种形态都要压住） */
+#pco-root.pco-toc-instant .pco-main.is-roomy.is-toc .pco-toc,
+#pco-root.pco-toc-instant .pco-main.is-roomy .pco-toc,
+#pco-root.pco-toc-instant .pco-main.is-toc .pco-toc {
+  transition: none;
 }
 
 /* 与站点一致：无圆角无底色，只靠缩进与颜色区分层级；
@@ -3803,15 +4099,17 @@ html.pco-lock body {
   width: 38px;
   height: 38px;
   padding: 0;
-  border: 1px solid var(--pco-border);
+  border: 1px solid color-mix(in oklab, #ffffff 46%, var(--pco-border));
   border-radius: var(--ps-r-circle);
-  background: color-mix(in oklab, var(--pco-bg) 88%, transparent);
+  background: color-mix(in oklab, var(--pco-bg) 54%, transparent);
   color: var(--pco-muted);
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 14px 34px -18px rgba(8, 10, 16, 0.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.08);
-  backdrop-filter: blur(14px) saturate(1.08);
+  box-shadow: 0 16px 38px -18px rgba(8, 10, 16, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(8, 10, 16, 0.06);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
   transform: translateY(-50%);
   transition: background 0.18s ease, color 0.18s ease,
     transform 0.18s var(--pco-ease), opacity 0.2s ease,
@@ -3860,7 +4158,7 @@ html.pco-lock body {
   transition: opacity calc(0.26s * var(--pco-dur)) ease;
 }
 
-#pco-root.is-loaded .pco-skeleton[data-skel="main"] {
+#pco-root .pco-main.is-loaded .pco-skeleton[data-skel="main"] {
   opacity: 0;
 }
 
@@ -3869,7 +4167,7 @@ html.pco-lock body {
   background: transparent;
 }
 
-#pco-root.is-side-loaded .pco-skeleton[data-skel="side"] {
+#pco-root .pco-main.is-side-loaded .pco-skeleton[data-skel="side"] {
   opacity: 0;
 }
 
@@ -4046,15 +4344,15 @@ html.pco-lock body {
   color: var(--pco-text);
 }
 
-#pco-root.is-side-error .pco-skeleton[data-skel="side"] {
+#pco-root .pco-main.is-side-error .pco-skeleton[data-skel="side"] {
   opacity: 1;
 }
 
-#pco-root.is-side-error .pco-skeleton[data-skel="side"] .pco-skeleton-lines {
+#pco-root .pco-main.is-side-error .pco-skeleton[data-skel="side"] .pco-skeleton-lines {
   display: none;
 }
 
-#pco-root.is-side-error .pco-error--side {
+#pco-root .pco-main.is-side-error .pco-error--side {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -4145,7 +4443,8 @@ html.pco-lock body {
     border-radius: var(--ps-r-2xl);
   }
 
-  #pco-root .pco-frame {
+  /* 单栏内部改成纵向：目录（覆盖）| 正文 | 回复 */
+  #pco-root .pco-main {
     flex-direction: column;
   }
 
@@ -4191,6 +4490,7 @@ html.pco-lock body {
 
   /* 窄屏放不下“挤窄正文”的侧栏，改成覆盖在正文上的抽屉 */
   #pco-root .pco-toc {
+    --pco-toc-w: min(288px, 84vw);
     position: absolute;
     top: 0;
     bottom: 0;
@@ -4198,12 +4498,6 @@ html.pco-lock body {
     z-index: 8;
     height: auto;
     box-shadow: 24px 0 60px -34px rgba(8, 10, 16, 0.55);
-  }
-
-  #pco-root.is-toc .pco-toc,
-  #pco-root .pco-toc-head,
-  #pco-root .pco-toc-list {
-    width: min(288px, 84vw);
   }
 
   /* 窄屏没有拓宽空间，隐藏全屏与加宽入口 */
@@ -4281,7 +4575,7 @@ html.pco-lock body {
     transition-delay: 0.01ms !important;
   }
 
-  #pco-root.is-side-loaded .pco-comment,
+  #pco-root .pco-main.is-side-loaded .pco-comment,
   #pco-root .pco-sk {
     animation: none !important;
   }
@@ -5031,4 +5325,278 @@ html.pco-lock body {
   #pco-toast-root .pco-toast {
     transition: none !important;
   }
+}
+
+/* 竖排操作栏：对齐站点搜索框那套玻璃规范（淡边框 + 胶囊圆角 + 极淡内高光 + 柔和投影） */
+#pco-root .pco-rail {
+  border: 1px solid var(--pco-border);
+  border: 1px solid color-mix(in srgb, var(--pco-text) 14%, transparent) !important;
+  border-radius: var(--ps-r-pill);
+  background: var(--pco-bg) !important;
+  background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+  box-shadow: 0 8px 22px -8px rgba(8, 10, 16, 0.3),
+    0 1px 3px rgba(8, 10, 16, 0.08) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(1.6) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(var(--pco-glass-blur, 5px)) saturate(1.6) brightness(1.06) !important;
+  backdrop-filter: blur(5px) saturate(1.6) brightness(1.06) !important;
+  backdrop-filter: blur(var(--pco-glass-blur, 5px)) saturate(1.6) brightness(1.06) !important;
+}
+
+/* 分屏顶部窗口操作胶囊：与竖排操作栏同一套规范 */
+#pco-root.is-split .pco-actions {
+  border: 1px solid var(--pco-border);
+  border: 1px solid color-mix(in srgb, var(--pco-text) 14%, transparent) !important;
+  background: var(--pco-bg) !important;
+  background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+  box-shadow: 0 8px 22px -8px rgba(8, 10, 16, 0.3),
+    0 1px 3px rgba(8, 10, 16, 0.08) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(1.6) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(var(--pco-glass-blur, 5px)) saturate(1.6) brightness(1.06) !important;
+  backdrop-filter: blur(5px) saturate(1.6) brightness(1.06) !important;
+  backdrop-filter: blur(var(--pco-glass-blur, 5px)) saturate(1.6) brightness(1.06) !important;
+}
+
+/* 模糊只由元素自身承载：再加一层伪元素会让每个玻璃控件采样两次，开合动画明显掉帧 */
+
+/* 玻璃控件不跟随「遮罩使用背景模糊」开关：那个开关只作用于页面遮罩 */
+
+/* 开合动画期间停掉所有玻璃采样：整层缩放时每个 backdrop 元素都要逐帧重采样，
+   这是打开 / 收起卡顿的主要来源，动画结束后自动恢复 */
+#pco-root.is-animating .pco-rail,
+#pco-root.is-animating .pco-actions,
+#pco-root.is-animating .pco-icon-btn,
+#pco-root.is-animating .pco-pane-empty-card,
+#pco-root.is-animating .pco-nav-btn,
+#pco-root.is-closing .pco-rail,
+#pco-root.is-closing .pco-actions,
+#pco-root.is-closing .pco-icon-btn,
+#pco-root.is-closing .pco-pane-empty-card,
+#pco-root.is-closing .pco-nav-btn {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 遮罩的整页模糊在开合期间保持：打开时随透明度一起渐入，营造逐步虚化的过渡 */
+
+/* 玻璃高光：顶部一层极淡的白色渐变，即使背后是纯色也能看出玻璃层次 */
+#pco-root .pco-rail::after,
+#pco-root.is-split .pco-actions::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(255, 255, 255, 0) 62%
+  );
+}
+
+/* 分屏顶部的窗口操作栏：跟随玻璃背后的主题明暗
+   浅色主题用浅色玻璃 + 深色图标 */
+#pco-root.is-split .pco-actions {
+  border-color: color-mix(in srgb, var(--pco-text) 14%, transparent) !important;
+  background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.3),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    color-mix(in srgb, var(--pco-bg) 68%, transparent) !important;
+  box-shadow: 0 8px 22px -8px rgba(8, 10, 16, 0.3),
+    0 1px 3px rgba(8, 10, 16, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(8, 10, 16, 0.06) !important;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn {
+  color: var(--pco-muted) !important;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn:hover {
+  background: color-mix(in srgb, var(--pco-text) 8%, transparent) !important;
+}
+
+/* 激活态（分屏按钮）用主色，浅底上同样有辨识度 */
+#pco-root.is-split .pco-actions .pco-icon-btn.is-on {
+  color: var(--pco-primary) !important;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn--close {
+  background: color-mix(in srgb, var(--pco-primary) 12%, transparent) !important;
+  color: var(--pco-primary) !important;
+}
+
+#pco-root.is-split .pco-actions .pco-icon-btn--close:hover {
+  background: color-mix(in srgb, var(--pco-primary) 20%, transparent) !important;
+}
+
+/* 深色主题（含跟随系统）：深色玻璃 + 浅色图标 */
+html.dark #pco-root.is-split .pco-actions,
+html[data-theme="dark"] #pco-root.is-split .pco-actions {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.056),
+      rgba(255, 255, 255, 0) 25%
+    ),
+    color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.5) !important;
+}
+
+html.dark #pco-root.is-split .pco-actions .pco-icon-btn,
+html[data-theme="dark"] #pco-root.is-split .pco-actions .pco-icon-btn {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html.dark #pco-root.is-split .pco-actions .pco-icon-btn:hover,
+html[data-theme="dark"] #pco-root.is-split .pco-actions .pco-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+
+html.dark #pco-root.is-split .pco-actions .pco-icon-btn--close,
+html[data-theme="dark"] #pco-root.is-split .pco-actions .pco-icon-btn--close {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+html.dark #pco-root.is-split .pco-actions .pco-icon-btn--close:hover,
+html[data-theme="dark"] #pco-root.is-split .pco-actions .pco-icon-btn--close:hover {
+  background: rgba(255, 255, 255, 0.24) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] #pco-root.is-split .pco-actions {
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    background: linear-gradient(
+        165deg,
+        rgba(255, 255, 255, 0.056),
+        rgba(255, 255, 255, 0) 25%
+      ),
+      color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+    box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.2) !important;
+  }
+
+  html[data-theme="system"] #pco-root.is-split .pco-actions .pco-icon-btn {
+    color: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  html[data-theme="system"] #pco-root.is-split .pco-actions .pco-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+  }
+
+  html[data-theme="system"] #pco-root.is-split .pco-actions .pco-icon-btn--close {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+  }
+}
+
+/* 深色主题：玻璃顶部的白色高光减淡 60%（10% → 4%） */
+html.dark #pco-root .pco-rail::after,
+html.dark #pco-root.is-split .pco-actions::after,
+html[data-theme="dark"] #pco-root .pco-rail::after,
+html[data-theme="dark"] #pco-root.is-split .pco-actions::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.04),
+    rgba(255, 255, 255, 0.008) 15%,
+    rgba(255, 255, 255, 0) 25%
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] #pco-root .pco-rail::after,
+  html[data-theme="system"] #pco-root.is-split .pco-actions::after {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.04),
+      rgba(255, 255, 255, 0.008) 15%,
+      rgba(255, 255, 255, 0) 25%
+    );
+  }
+}
+
+/* 深色主题：顶部操作栏（顶栏）的白色高光再减弱 50% */
+html.dark #pco-root.is-split .pco-actions,
+html[data-theme="dark"] #pco-root.is-split .pco-actions {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.028),
+      rgba(255, 255, 255, 0) 25%
+    ),
+    color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+}
+
+html.dark #pco-root.is-split .pco-actions::after,
+html[data-theme="dark"] #pco-root.is-split .pco-actions::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.02),
+    rgba(255, 255, 255, 0.004) 15%,
+    rgba(255, 255, 255, 0) 25%
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] #pco-root.is-split .pco-actions {
+    border-color: rgba(255, 255, 255, 0.07) !important;
+    background: linear-gradient(
+        165deg,
+        rgba(255, 255, 255, 0.028),
+        rgba(255, 255, 255, 0) 25%
+      ),
+      color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+  }
+
+  html[data-theme="system"] #pco-root.is-split .pco-actions::after {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.02),
+      rgba(255, 255, 255, 0.004) 15%,
+      rgba(255, 255, 255, 0) 25%
+    );
+  }
+}
+
+/* 竖排操作栏：移除白色高光（顶部高光条与背景里的白色渐变） */
+#pco-root .pco-rail::after {
+  display: none !important;
+}
+
+#pco-root .pco-rail,
+html.dark #pco-root .pco-rail,
+html[data-theme="dark"] #pco-root .pco-rail,
+html[data-theme="system"] #pco-root .pco-rail {
+  background: color-mix(in srgb, var(--pco-bg) var(--pco-glass-op, 55%), transparent) !important;
+}
+
+/* 竖排操作栏里的切帖箭头：与其它按钮同宽，图标单独居中 */
+#pco-root .pco-rail-btn--nav {
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 0;
+}
+
+/* 玻璃控件不跟随「遮罩使用背景模糊」开关：那个开关只作用于页面遮罩 */
+
+/* 评论区并排占宽时，竖排操作栏移到正文与评论区的分界线上（跨线居中）；
+   评论区作为抽屉盖在正文上时不算并排，操作栏仍贴右缘 */
+#pco-root.is-split .pco-main.is-roomy-side:not(.is-toc).is-side .pco-rail {
+  right: min(var(--pco-side-w), 50%);
+  transform: translate(50%, -50%);
 }

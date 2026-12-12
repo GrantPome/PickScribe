@@ -17,8 +17,11 @@
   // ============================ 0. 常量 ============================
 
   const SEARCH_PATH = '/search';
-  const LOGO_LIGHT = '/images/brand/pickcat-logo-light.png';
-  const LOGO_DARK = '/images/brand/pickcat-logo-dark.png';
+  /** 站点品牌字标：与顶栏共用同一份站点资源，currentColor 自动跟随明暗主题 */
+  const WORDMARK_SVG =
+    '<svg class="pcs-logo-svg" viewBox="52 12 1096 180" role="img" aria-label="PICKCAT" focusable="false">' +
+      '<use href="/images/brand/pickcat-wordmark.svg#wordmark"></use>' +
+    '</svg>';
   const FALLBACK_LABELS = ['全部', '帖子', '用户', '标签'];
   /** 与上面标签一一对应的 category 参数，仅在没有站点原控件时兜底使用 */
   const FALLBACK_CATEGORIES = ['', 'forum', 'users', 'tags'];
@@ -32,8 +35,7 @@
     main: 'main',
     filters: 'aside[aria-label="搜索筛选"] nav[aria-label="搜索分类"] button',
     filtersMobile: '#mobile-top-bar-extra nav[aria-label="搜索分类"] button',
-    siteSearch: 'header[role="banner"] input[role="searchbox"]',
-    logo: 'header[role="banner"] a[aria-label="PICKCAT 首页"] img'
+    siteSearch: 'header[role="banner"] input[role="searchbox"]'
   };
 
   const ICONS = {
@@ -81,18 +83,7 @@
 
   // ============================ 2. 结构 ============================
 
-  function brandSrc() {
-    const imgs = [...document.querySelectorAll(SEL.logo)];
-    const light = imgs.find((i) => /light/i.test(i.getAttribute('src') || ''));
-    const dark = imgs.find((i) => /dark/i.test(i.getAttribute('src') || ''));
-    return {
-      light: (light && light.getAttribute('src')) || LOGO_LIGHT,
-      dark: (dark && dark.getAttribute('src')) || LOGO_DARK
-    };
-  }
-
   function build() {
-    const logo = brandSrc();
     const wrap = document.createElement('div');
     wrap.className = 'pcs-page';
     wrap.innerHTML =
@@ -102,8 +93,7 @@
       '</div>' +
       '<section class="pcs-hero" aria-label="社区搜索">' +
         '<a class="pcs-logo" href="/" aria-label="PICKCAT 首页">' +
-          '<img class="pcs-logo-img pcs-logo-light" src="' + esc(logo.light) + '" alt="PICKCAT" />' +
-          '<img class="pcs-logo-img pcs-logo-dark" src="' + esc(logo.dark) + '" alt="" aria-hidden="true" />' +
+          WORDMARK_SVG +
         '</a>' +
         '<div class="pcs-form-wrap">' +
           '<form class="pcs-form" role="search" autocomplete="off">' +
@@ -147,14 +137,6 @@
     });
     // 记录面板里的按钮不抢走输入框焦点，保证点击后仍可继续输入
     historyEl.addEventListener('mousedown', (e) => e.preventDefault());
-
-    // 站点 LOGO 资源异常时退回文字，避免破图
-    wrap.querySelectorAll('.pcs-logo-img').forEach((img) => {
-      img.addEventListener('error', () => {
-        const box = img.closest('.pcs-logo');
-        if (box) box.classList.add('pcs-logo-broken');
-      });
-    });
 
     filtersEl.addEventListener('click', onFilterClick);
     return wrap;

@@ -621,6 +621,12 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   color: var(--pcg-muted);
 }
 
+/* 总述里的点题词：只这一处用主色，其余文案仍走灰阶 */
+.pcg-screen-lead .pcg-lead-mark {
+  font-style: normal;
+  color: var(--pcg-primary);
+}
+
 /* 图标在左、文案在右；整列铺满右栏宽度 */
 .pcg-feats {
   display: flex;
@@ -968,6 +974,261 @@ html[data-theme="dark"] #pcg-root .pcg-scrim {
   font-size: 11px;
   line-height: 1.6;
   color: var(--pcg-dim);
+}
+
+/* ------------------------------------------------------------
+   还原与迁移屏：选文件 / 粘贴导出内容 → 预览 → 写入
+   全部在卡片里完成，控件与其它配置区共用同一套令牌
+   ------------------------------------------------------------ */
+
+/* 两个入口卡：红描边 + 主色文案，和图标的强调色一致；选完入口才展开输入区 */
+.pcg-transfer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pcg-s3);
+  margin-top: var(--pcg-s3);
+}
+
+.pcg-transfer-choices[hidden],
+.pcg-transfer-stage[hidden] {
+  display: none;
+}
+
+.pcg-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--pcg-s3);
+  width: 100%;
+  padding: var(--pcg-s4);
+  border: 1px solid color-mix(in srgb, var(--pcg-primary) 40%, var(--pcg-border));
+  border-radius: var(--ps-r-2xl);
+  background: var(--pcg-bg);
+  color: var(--pcg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color calc(0.2s * var(--pcg-dur)),
+              background calc(0.2s * var(--pcg-dur)),
+              transform calc(0.16s * var(--pcg-dur));
+}
+
+.pcg-choice:hover {
+  border-color: color-mix(in srgb, var(--pcg-primary) 82%, transparent);
+  background: color-mix(in srgb, var(--pcg-primary) 6%, var(--pcg-bg));
+}
+
+.pcg-choice:active {
+  transform: scale(0.99);
+}
+
+.pcg-choice:focus-visible {
+  outline: 2px solid var(--pcg-primary);
+  outline-offset: 3px;
+}
+
+.pcg-choice-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--pcg-primary);
+}
+
+.pcg-choice-ico svg {
+  width: 38px;
+  height: 38px;
+}
+
+.pcg-choice-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pcg-choice-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pcg-choice-sub {
+  font-size: 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--pcg-primary) 66%, var(--pcg-muted));
+}
+
+/* 选完入口后的顶部一行：左边「重新选择」，右边当前入口名 */
+.pcg-transfer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pcg-s3);
+  padding: var(--pcg-s1) 0 var(--pcg-s2);
+}
+
+.pcg-transfer-back {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pcg-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--pcg-muted) 45%, transparent);
+  text-underline-offset: 3px;
+  transition: color calc(0.2s * var(--pcg-dur));
+}
+
+.pcg-transfer-back:hover {
+  color: var(--pcg-primary);
+}
+
+.pcg-transfer-back:focus-visible {
+  outline: 2px solid var(--pcg-primary);
+  outline-offset: 3px;
+  border-radius: var(--ps-r-xs);
+}
+
+.pcg-transfer-mode {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--pcg-dim);
+}
+
+.pcg-transfer-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--pcg-gap-btn);
+  padding: var(--pcg-s1) 0 var(--pcg-s2);
+}
+
+/* 粘贴区：等宽字体方便核对内容；固定高度，靠卡片内容区滚动，不撑开卡片 */
+.pcg-transfer-paste {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--pcg-s2) var(--pcg-s3);
+  border: 1px solid var(--pcg-border);
+  border-radius: var(--ps-r-md);
+  background: var(--pcg-bg);
+  color: var(--pcg-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.pcg-transfer-paste::placeholder {
+  color: var(--pcg-dim);
+}
+
+.pcg-transfer-paste:focus {
+  outline: 2px solid color-mix(in srgb, var(--pcg-primary) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.pcg-transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pcg-gap-btn);
+  padding: var(--pcg-s2) 0 0;
+}
+
+/* 预览区：与输入区用一条细分隔线分开 */
+.pcg-transfer-plan {
+  margin-top: var(--pcg-s3);
+  padding-top: var(--pcg-s3);
+  border-top: 1px solid var(--pcg-border);
+}
+
+.pcg-transfer-plan[hidden] {
+  display: none;
+}
+
+.pcg-plan-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pcg-s2);
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--pcg-text);
+}
+
+.pcg-plan-head b {
+  font-weight: 600;
+}
+
+.pcg-plan-head span {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--pcg-dim);
+}
+
+.pcg-plan-list {
+  margin-top: var(--pcg-s2);
+}
+
+/* 分组勾选：与隐私屏确认框同一套尺寸，勾选色跟随主题主色 */
+.pcg-plan-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pcg-s2);
+  min-height: 28px;
+  font-size: 12.5px;
+  color: var(--pcg-text);
+  cursor: pointer;
+}
+
+.pcg-plan-item input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--pcg-primary);
+  cursor: pointer;
+}
+
+.pcg-plan-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--pcg-s2);
+}
+
+.pcg-plan-name em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--pcg-dim);
+}
+
+/* 预览的主操作吸在内容区底部：分组多到要滚动时，写入按钮也不会被卡片裁掉半截 */
+.pcg-transfer-plan .pcg-transfer-actions {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: var(--pcg-s1);
+  background: var(--pcg-bg);
+}
+
+/* 预览里的写入按钮：比普通配置按钮更实，但仍留在这块配置区里 */
+.pcg-cfg-btn--primary {
+  border-color: transparent;
+  background: var(--pcg-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.pcg-cfg-btn--primary:hover:not(:disabled) {
+  border-color: transparent;
+  color: #fff;
+  filter: brightness(1.06);
 }
 
 /* ------------------------------------------------------------

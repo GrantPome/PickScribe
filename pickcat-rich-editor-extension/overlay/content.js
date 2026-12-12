@@ -165,6 +165,8 @@
   let overlayEnabled = true;      // 浮窗模式开关（默认开启，可在设置里关闭）
   let composerToolsEnabled = false; // 回复框工具条（排版 / 表情 / 图片 / AI），默认关闭
   let blurOn = true;              // 遮罩毛玻璃效果（设置项，默认开启）
+  let glassOpacity = 55;          // 浮层玻璃浓度（%，设置项）
+  let glassBlur = 5;              // 浮层玻璃模糊半径（px，设置项）
   let pageScaleOn = true;         // 背景页面同步缩放（设置项，默认开启）
   let animSpeed = 1;              // 动画速度倍率（设置项，1 为标准；越大越快）
   let cardTiltOn = false;         // 信息流卡片 3D 倾斜（设置项，默认关闭）
@@ -182,10 +184,8 @@
   let fullOn = true;              // 全屏显示：默认全屏，用户手动退出后由 pco_config.fullscreen 记住
   let selectOn = false;           // 文本选中模式：默认关闭，禁止鼠标划选（同一次会话内记忆）
   let selectProbe = null;         // 正文拖选探测起点：用于在划选被拦截时给出一次提示
-  let tocHeads = [];              // 当前正文里的标题节点，用于文章导航
-  let tocFrame = 0;               // 滚动同步目录高亮的 rAF 句柄
-  let tocActiveIdx = -1;          // 上次高亮的标题序号，用于判断是否需要滚动目录
-  let tocScrollLock = 0;          // 目录平滑滚动期间的上锁时间，避免逐帧打断动画
+  // 目录的标题节点 / 高亮序号 / 滚动上锁 / rAF 都按栏各存一份（见 panes），
+  // 这里只保留「偏好」：新打开的栏默认是否展开目录
   let tocOn = false;              // 文章目录的展开状态（chrome.storage.local 记忆）
   let tocOpenAnim = false;        // 浮层刚打开：首次恢复展开时播放宽度过渡（换帖时不重复播）
 
@@ -194,17 +194,30 @@
 
   /**
    * 分屏（左右并排看两篇）。
-   * 管线仍然是单例的：全局的 current / view / contentEl 永远指向「焦点栏」，
+   * 管线仍然是单例的：全局的 current / view / contentEl / countEl 永远指向「焦点栏」，
    * 另一栏的数据安静地存在自己的 pane 里，只在成为焦点时才接管全局指针。
-   * 这样回复、点赞、排序、筛选、切帖这些既有逻辑一行都不用改就能作用于任意一栏。
+   * 但目录与评论区是每栏各一份 DOM：分屏时可以把两篇各自的目录、各自的回复抽屉同时开着，
+   * 谁也不占谁的宽度。
    */
+  function makePane(id) {
+    return {
+      id: id,
+      el: null, scrollEl: null, contentEl: null, likeEl: null, railEl: null,
+      tocEl: null, tocListEl: null, sideEl: null,
+      countEl: null, filterEl: null, commentsEl: null, innerEl: null,
+      current: null, view: null, draft: '',
+      tocHeads: [], tocActiveIdx: -1, tocLock: 0, tocFrame: 0,
+      tocOn: false,           // 这一栏的目录是否展开
+      sideOn: false           // 分屏时这一栏的回复抽屉是否拉出
+    };
+  }
+
   const panes = {
-    a: { id: 'a', el: null, scrollEl: null, contentEl: null, likeEl: null, current: null, view: null, draft: '' },
-    b: { id: 'b', el: null, scrollEl: null, contentEl: null, likeEl: null, current: null, view: null, draft: '' }
+    a: makePane('a'),
+    b: makePane('b')
   };
   let splitOn = false;            // 是否处于左右分屏
-  let focusedPane = 'a';          // 焦点栏：操作栏、回复区、两侧箭头都作用于它
-  let sideOpen = false;           // 分屏时回复侧栏默认收起，按需展开
+  let focusedPane = 'a';          // 焦点栏：操作栏、回复框、两侧箭头都作用于它
 
   function activePane() {
     return panes[focusedPane] || panes.a;
@@ -224,12 +237,30 @@
     current = pane.current;
     view = pane.view;
     contentEl = pane.contentEl;
+    countEl = pane.countEl;
   }
 
   /** 焦点栏的滚动容器：分屏时另外一栏的滚动位置不能被误用 */
   function paneScroll() {
     const pane = activePane();
     return (pane && pane.scrollEl) || (root && root.querySelector('[data-role="scroll"]')) || null;
+  }
+
+  /** 反查某个正文容器属于哪一栏：renderTopic 只认全局 contentEl */
+  function paneOfContent(el) {
+    if (!el) return activePane();
+    for (let i = 0; i < 2; i += 1) {
+      const pane = panes[i === 0 ? 'a' : 'b'];
+      if (pane.contentEl === el) return pane;
+    }
+    return activePane();
+  }
+
+  /** 反查事件目标属于哪一栏：排序、筛选这些按栏各自作用 */
+  function paneOfEl(el) {
+    const host = el && el.closest ? el.closest('.pco-main[data-pane]') : null;
+    const id = host && host.getAttribute('data-pane');
+    return panes[id] || activePane();
   }
 
   /** 一份新的帖子交互状态（单栏打开与分屏第二栏共用） */
@@ -854,10 +885,11 @@
       // 已经有内容时不要整列清空，只标记没拉全，底部保留重试入口
       if (state.posts && (state.posts.items || []).length) return;
       state.posts = null;
-      // 回复区只有一份：后台栏静默失败，等它成为焦点时再显示错误
-      if (pane !== activePane()) return;
-      root.classList.remove('is-side-loaded');
-      root.classList.add('is-side-error');
+      // 每栏各有自己的回复抽屉：失败只标记这一栏的抽屉，不惊动另一栏
+      if (pane && pane.el) {
+        pane.el.classList.remove('is-side-loaded');
+        pane.el.classList.add('is-side-error');
+      }
     }
   }
 
@@ -1015,46 +1047,36 @@
     '</div>';
   }
 
-  /**
-   * 单栏模板：分屏的两栏共用这一套结构（data-pane 区分左右），
-   * 保证单栏模式下的 DOM 与分屏前完全一致，样式与交互都不需要分叉。
-   */
-  function paneTemplate(id) {
-    const empty = id === 'b'
-      ? '<div class="pco-pane-empty" data-role="pane-empty" hidden>' +
-          '<span class="pco-pane-empty-ico">' + icon('split', 22) + '</span>' +
-          '<strong>这一栏还没有帖子</strong>' +
-          '<p>用浮层两侧的箭头切换上一篇 / 下一篇，或从帖子坞里挑一张卡片。</p>' +
-        '</div>'
-      : '';
-    return '<section class="pco-main" data-pane="' + id + '"' + (id === 'b' ? ' hidden' : '') + '>' +
-      empty +
-      '<div class="pco-scroll" data-role="scroll">' +
-        '<div class="pco-content" data-role="content"></div>' +
-        skeletonMain() +
-        '<div class="pco-like-bottom" data-role="like-bottom" hidden>' +
-          '<button type="button" class="pco-like-big" data-role="like-big" ' +
-            'aria-pressed="false" aria-label="点赞（长按蓄力）" title="点赞（长按蓄力）">' +
-            '<span class="pco-like-charge" aria-hidden="true"></span>' +
-            '<span class="pco-like-heart" aria-hidden="true">' + icon('heart', 20) + '</span>' +
-            '<span class="pco-like-label">点赞</span>' +
-            '<span class="pco-like-num" data-role="like-bottom-count">—</span>' +
-          '</button>' +
-        '</div>' +
-      '</div>' +
-    '</section>';
-  }
-
-  function shellTemplate() {
+  /** 回复侧栏（每栏一份）：单栏时贴在正文右侧，分屏时成为这一栏自己的抽屉 */
+  function sideTemplate() {
     const sorts = SORTS.map((s) =>
       '<button type="button" class="pco-sort' + (s.value === 'hot' ? ' is-active' : '') + '" ' +
         'data-act="sort" data-sort="' + s.value + '" aria-pressed="' + (s.value === 'hot') + '">' +
         s.label +
       '</button>'
     ).join('');
+    return '<aside class="pco-side" data-role="side" aria-label="帖子回复">' +
+      '<div class="pco-side-head">' +
+        '<span class="pco-side-title">全部回复</span>' +
+        '<span class="pco-side-count" data-role="count">…</span>' +
+      '</div>' +
+      '<div class="pco-side-tools">' +
+        '<div class="pco-sorts" role="group" aria-label="回复排序">' + sorts + '</div>' +
+        '<label class="pco-filter">' + icon('search', 14) +
+          '<input type="search" data-role="filter" placeholder="筛选回复" ' +
+            'aria-label="按用户名或关键词筛选回复" autocomplete="off" />' +
+        '</label>' +
+      '</div>' +
+      '<div class="pco-comments" data-role="comments">' +
+        '<div class="pco-comments-inner" data-role="comments-inner"></div>' +
+        skeletonSide() +
+      '</div>' +
+    '</aside>';
+  }
 
-    // 「更多」菜单：图标 + 文案两栏，图标统一 15px 描边，和浮层其他按钮同一套笔画
-    const railMenu = [
+  /** 「更多」菜单项：图标 + 文案两栏，图标统一 15px 描边，和浮层其他按钮同一套笔画 */
+  function railMenuHtml() {
+    return [
       { act: 'more-detail', ico: 'enter', label: '在详情页打开' },
       { act: 'more-newtab', ico: 'external', label: '在新标签页打开' },
       { act: 'more-copy', ico: 'link', label: '复制帖子链接' },
@@ -1070,35 +1092,111 @@
         '<span class="pco-menu-label">' + it.label + '</span>' +
       '</button>'
     ).join('');
+  }
 
+  /** 竖排操作栏（每栏一份）：两篇各有自己的点赞 / 回复 / 收藏 / 分享 / 更多 / 目录 */
+  function railTemplate(id) {
+    return '<div class="pco-rail" role="toolbar" aria-label="帖子操作">' +
+      '<a class="pco-rail-avatar" data-role="rail-avatar" href="#" target="_blank" ' +
+        'rel="noopener" title="查看作者主页" aria-label="查看作者主页"></a>' +
+      '<span class="pco-rail-sep" aria-hidden="true"></span>' +
+      '<button type="button" class="pco-rail-btn" data-act="like" aria-pressed="false" title="点赞">' +
+        icon('heart', 18) +
+        '<span class="pco-rail-num" data-role="like-count">—</span>' +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="comment" title="写回复">' +
+        icon('chat', 18) +
+        '<span class="pco-rail-num" data-role="comment-count">—</span>' +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="bookmark" aria-pressed="false" title="收藏">' +
+        icon('bookmark', 18) +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="share" title="分享" ' +
+        'aria-haspopup="dialog">' +
+        icon('share', 18) +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="more" title="更多操作" ' +
+        'aria-haspopup="true" aria-expanded="false">' +
+        icon('more', 18) +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="top" title="返回顶部" ' +
+        'aria-label="返回顶部" disabled>' +
+        icon('arrowUp', 18) +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn" data-act="toc" title="文章目录" ' +
+        'aria-label="文章目录" aria-expanded="false" aria-controls="pco-toc-' + id + '" hidden>' +
+        icon('list', 18) +
+      '</button>' +
+      '<span class="pco-rail-sep" aria-hidden="true"></span>' +
+      '<button type="button" class="pco-rail-btn pco-rail-btn--nav" data-act="prev" ' +
+        'title="上一个帖子" aria-label="上一个帖子" disabled>' +
+        icon('chevronLeft', 18) +
+      '</button>' +
+      '<button type="button" class="pco-rail-btn pco-rail-btn--nav" data-act="next" ' +
+        'title="下一个帖子" aria-label="下一个帖子" disabled>' +
+        icon('chevronRight', 18) +
+      '</button>' +
+      '<div class="pco-rail-menu" data-role="rail-menu" role="menu" hidden>' +
+        railMenuHtml() +
+      '</div>' +
+    '</div>';
+  }
+
+  /**
+   * 单栏模板（目录 | 正文 | 回复）：分屏的两栏共用这一套结构（data-pane 区分左右）；
+   * 单栏时右栏 hidden、目录宽 0，视觉与交互和分屏前完全一致。
+   */
+  function paneTemplate(id) {
+    const empty = id === 'b'
+      ? '<div class="pco-pane-empty" data-role="pane-empty" hidden>' +
+          '<div class="pco-pane-empty-card">' +
+            '<span class="pco-pane-empty-ico">' + icon('split', 17) + '</span>' +
+            '<div class="pco-pane-empty-txt">' +
+              '<strong>选择第二个页面</strong>' +
+              '<p>点背后任意帖子卡片挑一篇</p>' +
+            '</div>' +
+            '<button type="button" class="pco-pane-empty-x" data-act="split-cancel" ' +
+              'title="取消分屏" aria-label="取消分屏">' + icon('close', 14) + '</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+    return '<section class="pco-main" data-pane="' + id + '"' + (id === 'b' ? ' hidden' : '') + '>' +
+      empty +
+      '<div class="pco-toc" data-role="toc">' +
+        '<div class="pco-toc-head">文章目录</div>' +
+        '<div class="pco-toc-list" data-role="toc-list" id="pco-toc-' + id + '"></div>' +
+      '</div>' +
+      '<div class="pco-scroll" data-role="scroll">' +
+        '<div class="pco-content" data-role="content"></div>' +
+        skeletonMain() +
+        '<div class="pco-like-bottom" data-role="like-bottom" hidden>' +
+          '<button type="button" class="pco-like-big" data-role="like-big" ' +
+            'aria-pressed="false" aria-label="点赞（长按蓄力）" title="点赞（长按蓄力）">' +
+            '<span class="pco-like-charge" aria-hidden="true"></span>' +
+            '<span class="pco-like-heart" aria-hidden="true">' + icon('heart', 20) + '</span>' +
+            '<span class="pco-like-label">点赞</span>' +
+            '<span class="pco-like-num" data-role="like-bottom-count">—</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+      sideTemplate() +
+      railTemplate(id) +
+      '<div class="pco-grabber" data-role="grabber" title="向上拖动关闭这一栏" ' +
+        'aria-label="向上拖动关闭这一栏"><span></span></div>' +
+    '</section>';
+  }
+
+  function shellTemplate() {
     return '<div class="pco-backdrop" data-act="close" aria-hidden="true"></div>' +
       '<div class="pco-stage">' +
       '<div class="pco-shell" role="dialog" aria-modal="true" aria-label="帖子预览" tabindex="-1">' +
-        '<div class="pco-toc" id="pco-toc" data-role="toc">' +
-          '<div class="pco-toc-head">文章目录</div>' +
-          '<div class="pco-toc-list" data-role="toc-list"></div>' +
-        '</div>' +
         '<div class="pco-frame">' +
           '<div class="pco-panes">' +
             paneTemplate('a') +
             paneTemplate('b') +
           '</div>' +
-          '<aside class="pco-side" aria-label="帖子回复">' +
-            '<div class="pco-side-head">' +
-              '<span class="pco-side-title">全部回复</span>' +
-              '<span class="pco-side-count" data-role="count">…</span>' +
-            '</div>' +
-            '<div class="pco-side-tools">' +
-              '<div class="pco-sorts" role="group" aria-label="回复排序">' + sorts + '</div>' +
-              '<label class="pco-filter">' + icon('search', 14) +
-                '<input type="search" data-role="filter" placeholder="筛选回复" ' +
-                  'aria-label="按用户名或关键词筛选回复" autocomplete="off" />' +
-              '</label>' +
-            '</div>' +
-            '<div class="pco-comments" data-role="comments">' +
-              '<div class="pco-comments-inner" data-role="comments-inner"></div>' +
-              skeletonSide() +
-            '</div>' +
+          // 回复框只有一份：先放在这个隐藏的宿主里，挂载后由 placeComposer() 移进焦点栏的回复抽屉
+          '<aside class="pco-composer-host" data-role="composer-host" hidden>' +
             '<div class="pco-composer">' +
               '<div class="pco-composer-box">' +
                 '<div class="pco-composer-target" data-role="composer-target" hidden>' +
@@ -1250,45 +1348,10 @@
               '</div>' +
             '</div>' +
           '</aside>' +
-          '<div class="pco-rail" role="toolbar" aria-label="帖子操作">' +
-            '<a class="pco-rail-avatar" data-role="rail-avatar" href="#" target="_blank" ' +
-              'rel="noopener" title="查看作者主页" aria-label="查看作者主页"></a>' +
-            '<span class="pco-rail-sep" aria-hidden="true"></span>' +
-            '<button type="button" class="pco-rail-btn" data-act="like" aria-pressed="false" title="点赞">' +
-              icon('heart', 18) +
-              '<span class="pco-rail-num" data-role="like-count">—</span>' +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="comment" title="写回复">' +
-              icon('chat', 18) +
-              '<span class="pco-rail-num" data-role="comment-count">—</span>' +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="bookmark" aria-pressed="false" title="收藏">' +
-              icon('bookmark', 18) +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="share" title="分享" ' +
-              'aria-haspopup="dialog">' +
-              icon('share', 18) +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="more" title="更多操作" ' +
-              'aria-haspopup="true" aria-expanded="false">' +
-              icon('more', 18) +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="top" title="返回顶部" ' +
-              'aria-label="返回顶部" disabled>' +
-              icon('arrowUp', 18) +
-            '</button>' +
-            '<button type="button" class="pco-rail-btn" data-act="toc" title="文章目录" ' +
-              'aria-label="文章目录" aria-expanded="false" aria-controls="pco-toc" hidden>' +
-              icon('list', 18) +
-            '</button>' +
-            '<div class="pco-rail-menu" data-role="rail-menu" role="menu" hidden>' +
-              railMenu +
-            '</div>' +
-          '</div>' +
         '</div>' +
         '<div class="pco-actions">' +
-          '<button type="button" class="pco-icon-btn" data-act="select" title="文本选中模式" ' +
-            'aria-label="文本选中模式" aria-pressed="false">' + icon('cursor', 17) + '</button>' +
+          '<button type="button" class="pco-icon-btn" data-act="select" title="文本选择模式" ' +
+            'aria-label="文本选择模式" aria-pressed="false">' + icon('cursor', 17) + '</button>' +
           '<button type="button" class="pco-icon-btn" data-act="dock" title="最小化到左侧（台前调度）" ' +
             'aria-label="最小化到左侧">' + icon('dock', 17) + '</button>' +
           '<button type="button" class="pco-icon-btn" data-act="wide" title="加宽窗口" ' +
@@ -1300,16 +1363,7 @@
           '<button type="button" class="pco-icon-btn pco-icon-btn--close" data-act="close" ' +
             'title="关闭（Esc）" aria-label="关闭">' + icon('close', 18) + '</button>' +
         '</div>' +
-        '<div class="pco-grabber" data-role="grabber" title="向上拖动关闭帖子" aria-label="向上拖动关闭帖子">' +
-          '<span></span>' +
-        '</div>' +
       '</div>' +
-      '</div>' +
-      '<div class="pco-nav" role="group" aria-label="切换帖子">' +
-        '<button type="button" class="pco-nav-btn" data-act="prev" title="上一个帖子" ' +
-          'aria-label="上一个帖子" disabled>' + icon('chevronLeft', 22) + '</button>' +
-        '<button type="button" class="pco-nav-btn" data-act="next" title="下一个帖子" ' +
-          'aria-label="下一个帖子" disabled>' + icon('chevronRight', 22) + '</button>' +
       '</div>' +
       '<div class="pco-composer-full" data-role="composer-full" hidden>' +
         '<div class="pco-cf-head">' +
@@ -1507,10 +1561,13 @@
     });
   }
 
-  function setOpenLinks(topicId) {
+  /** 帖子链接：给了 pane 就只改这一栏（含该栏里的错误态与回复框） */
+  function setOpenLinks(topicId, pane) {
     if (!root) return;
-    root.querySelectorAll('[data-role="open"]').forEach((el) => {
-      el.setAttribute('href', '/forum/post/' + encodeURIComponent(topicId));
+    const href = '/forum/post/' + encodeURIComponent(topicId);
+    const scope = (pane && pane.el) || root;
+    scope.querySelectorAll('[data-role="open"]').forEach((el) => {
+      el.setAttribute('href', href);
     });
   }
 
@@ -1531,6 +1588,7 @@
     mountRailAi();
     applyAiAvailability();
     root.style.setProperty('--pco-dur', String(1 / animSpeed));
+    applyGlassVars(root);
     if (!blurOn) root.classList.add('pco-no-blur');
     if (!imageZoomOn) root.classList.add('pco-no-zoom');
     // 全屏与加宽都是会话级偏好，重开浮层时恢复
@@ -1541,7 +1599,6 @@
     tocOpenAnim = true;
     document.body.appendChild(root);
     lockScroll();
-    initComposerEditor();
 
     // 站点是 Nuxt 应用，整页内容都在 #__nuxt 里；浮层挂在 body 下，不受这层缩放影响
     pageEl = document.getElementById('__nuxt');
@@ -1559,16 +1616,34 @@
       pane.scrollEl = pane.el.querySelector('[data-role="scroll"]');
       pane.contentEl = pane.el.querySelector('[data-role="content"]');
       pane.likeEl = pane.el.querySelector('[data-role="like-bottom"]');
+      pane.railEl = pane.el.querySelector('.pco-rail');
+      pane.tocEl = pane.el.querySelector('[data-role="toc"]');
+      pane.tocListEl = pane.el.querySelector('[data-role="toc-list"]');
+      pane.sideEl = pane.el.querySelector('[data-role="side"]');
+      pane.countEl = pane.el.querySelector('[data-role="count"]');
+      pane.filterEl = pane.el.querySelector('[data-role="filter"]');
+      pane.commentsEl = pane.el.querySelector('[data-role="comments"]');
+      pane.innerEl = pane.el.querySelector('[data-role="comments-inner"]');
+      pane.tocHeads = [];
+      pane.tocActiveIdx = -1;
+      pane.tocFrame = 0;
+      pane.tocLock = 0;
+      pane.tocOn = tocOn;          // 新开的栏沿用上次的目录展开状态
+      pane.sideOn = false;
       if (pane.scrollEl) {
         pane.scrollEl.addEventListener('scroll', () => {
-          if (pane === activePane()) onContentScroll();
+          onPaneScroll(pane);
         }, { passive: true });
       }
       bindLikeBottom(pane);
     });
     focusedPane = 'a';
     contentEl = panes.a.contentEl;
-    countEl = root.querySelector('[data-role="count"]');
+    countEl = panes.a.countEl;
+    syncPaneLayout();
+    // 回复框只有一份：挂载后立即搬进焦点栏的回复抽屉，编辑器再按新位置初始化
+    placeComposer();
+    initComposerEditor();
     syncComposerTools();
     paintViewControls();
 
@@ -1735,7 +1810,8 @@
     // 每次打开都是全新的两栏：左栏接管当前帖子，右栏清空待命
     splitOn = false;
     focusedPane = 'a';
-    sideOpen = false;
+    panes.a.sideOn = false;
+    panes.b.sideOn = false;
     panes.a.current = current;
     panes.a.view = view;
     panes.a.draft = '';
@@ -1800,8 +1876,8 @@
     if (!root || !topic || !pane || !pane.view) return;
     const state = pane.view;
     const focused = pane === activePane();
-    // 先清掉上一帖的目录，避免新帖正文还在骨架屏时露出旧目录或空目录
-    if (focused) resetToc();
+    // 先清掉这一栏上一帖的目录，避免新帖正文还在骨架屏时露出旧目录或空目录
+    resetToc(pane);
     const first = topic.firstPost || {};
     state.topic = topic;
     state.liked = !!(first.viewerState && first.viewerState.liked);
@@ -1819,19 +1895,23 @@
           state.pendingHeavy = false;
           renderTopicInto(pane, topic);
           if (pane === activePane()) {
-            paintRail();
+            paintRail(pane);
             consumeRestore();
+          } else {
+            paintRail(pane);
           }
         });
       }
-      if (focused) paintRail();
+      if (focused) paintRail(pane);
       return;
     }
 
     renderTopicInto(pane, topic);
     if (focused) {
-      paintRail();
+      paintRail(pane);
       consumeRestore();
+    } else {
+      paintRail(pane);
     }
   }
 
@@ -1840,9 +1920,7 @@
     if (!root || !pane || !pane.view || !topic) return;
     const state = pane.view;
     state.posts = posts || null;
-    // 回复区只有一份（浮层右侧），只有焦点栏的内容能写进去；
-    // 后台栏先把数据存在自己的 state 里，等它成为焦点时再渲染
-    if (pane !== activePane()) return;
+    // 每栏都有自己的回复抽屉：后台栏同样把回复画进自己的抽屉，焦点切过去就是现成的
     // 回复里带图片 / 嵌入时同样提前到落定前的一小段余量，避免侧栏内容在缩放主段里重排
     const heavy = !!posts && (posts.items || []).some((p) => isHeavyHtml(p && p.cookedHtml));
     if (heavy && root.classList.contains('is-animating') && !root.classList.contains('is-settled')) {
@@ -1851,12 +1929,12 @@
         whenSettledEarly(() => {
           if (!root || pane.view !== state || state.posts !== posts) return;
           state.pendingPosts = false;
-          renderComments(topic, posts, buildMentionMap(topic, posts));
+          renderComments(topic, posts, buildMentionMap(topic, posts), pane);
         });
       }
       return;
     }
-    renderComments(topic, posts, buildMentionMap(topic, posts));
+    renderComments(topic, posts, buildMentionMap(topic, posts), pane);
   }
 
   /** 把某一栏的正文渲染出来：renderTopic 读全局 contentEl，这里临时换过去再还原 */
@@ -1875,7 +1953,6 @@
       view = prevView;
       if (pane === activePane()) contentEl = pane.contentEl;
     }
-    if (pane.id !== 'a') pane.el.classList.add('is-loaded');
   }
 
   // ---------- 动画期间暂缓嵌入内容 ----------
@@ -2198,13 +2275,9 @@
     // 保证真实媒体地址不会在用户点击前发起任何请求
     const holder = document.createElement('div');
     holder.innerHTML = stripMediaSources(
-      // 标题行：标题文字与「总结本帖」排在同一行，按钮紧跟标题文字之后
+      // 标题独占一行（更宽），「总结本帖」挪到下一行与标签同排
       '<div class="pco-title-row">' +
         '<h1 class="pco-title">' + esc(topic.title || '无标题帖子') + '</h1>' +
-        '<button type="button" class="pco-sum-btn" data-act="ai-summarize" ' +
-          'title="用 AI 总结本帖" aria-label="用 AI 总结本帖">' +
-          icon('sparkles', 13) + '<span>总结本帖</span>' +
-        '</button>' +
       '</div>' +
       coverHtml +
       '<div class="pco-author">' +
@@ -2251,7 +2324,12 @@
         '<button type="button" class="pco-ai-row-btn" data-act="rail-ai">' +
           icon('sparkles', 15) + '<span>AI 助手</span></button>' +
       '</div>' +
-      (tags ? '<div class="pco-tags">' + tags + '</div>' : '') +
+      '<div class="pco-tags">' + (tags || '') +
+        '<button type="button" class="pco-sum-btn" data-act="ai-summarize" ' +
+          'title="用 AI 总结本帖" aria-label="用 AI 总结本帖">' +
+          icon('sparkles', 13) + '<span>总结本帖</span>' +
+        '</button>' +
+      '</div>' +
       '<div class="pco-post-foot">' +
         '<span>' + icon('heart', 15) + esc(fmtCount(topic.likeCount != null ? topic.likeCount : first.likeCount)) + '</span>' +
         '<span>' + icon('chat', 15) + esc(fmtCount(topic.replyCount)) + '</span>' +
@@ -2292,15 +2370,16 @@
     // 该帖已经生成过总结：按同一缓存键直接恢复展示，不重新请求
     restoreAiSummary(topic);
 
-    // 内容与骨架交叉淡出，避免出现闪白或跳版
-    root.classList.add('is-loaded');
+    // 内容与骨架交叉淡出，避免出现闪白或跳版（只影响这一栏，另一栏照旧）
+    const paneNow = paneOfContent(contentEl);
+    if (paneNow && paneNow.el) paneNow.el.classList.add('is-loaded');
 
     // 目录与回到顶部要读布局，推迟到动画落定，避免在缩放帧里强制重排。
-    // 分屏时目录整块下线（两栏各有自己的标题层级，共用一个竖栏没有意义）
+    // 目录按栏各建各的：两篇文章各有自己的标题层级
     whenSettled(() => {
-      if (!root || !contentEl || splitOn) return;
-      buildToc();
-      paintTopBtn();
+      if (!root || !paneNow) return;
+      buildToc(paneNow);
+      paintTopBtn(paneNow);
     });
   }
 
@@ -2326,17 +2405,17 @@
     if (sel) {
       sel.classList.toggle('is-on', selectOn);
       sel.setAttribute('aria-pressed', selectOn ? 'true' : 'false');
-      sel.title = selectOn ? '关闭文本选中' : '文本选中模式';
+      sel.title = selectOn ? '关闭文本选择' : '文本选择模式';
     }
   }
 
-  /** 文本选中模式：默认禁止鼠标划选，开启后可自由选择与复制 */
+  /** 文本选择模式：默认禁止鼠标划选，开启后可自由选择与复制 */
   function toggleSelect() {
     if (!root) return;
     selectOn = !selectOn;
     root.classList.toggle('is-select', selectOn);
     paintViewControls();
-    toast(selectOn ? '已开启文本选中，可自由划选复制' : '已关闭文本选中，避免误选');
+    toast(selectOn ? '已开启文本选择，可自由划选复制' : '已关闭文本选择，避免误选');
   }
 
   /** 在默认宽度与贴边宽度之间切换，宽度过渡由 CSS 完成 */
@@ -2374,78 +2453,130 @@
 
   // ---------------------------- 6.0.1 左右分屏 ----------------------------
 
-  /** 分屏按钮、焦点描边、回复侧栏的显隐都收在这一个函数里 */
+  /** 回复框只有一份：永远跟着焦点栏走，落在那一栏自己的回复侧栏里 */
+  function placeComposer() {
+    if (!root || composerFull) return;
+    const pane = activePane();
+    const box = root.querySelector('.pco-composer');
+    if (!pane || !pane.sideEl || !box || box.parentNode === pane.sideEl) return;
+    pane.sideEl.appendChild(box);
+  }
+
+  /** 把焦点栏存着的草稿写回唯一的回复框（切栏不会把 A 栏草稿带到 B 栏） */
+  function restorePaneDraft() {
+    const pane = activePane();
+    if (!composerEditor) return;
+    try { composerEditor.setMarkdown((pane && pane.draft) || ''); } catch (e) { /* noop */ }
+  }
+
+  /** 第二栏还空着：分屏停在第一步，等用户挑第二个页面 */
+  function isSplitWaiting() {
+    return !!(root && splitOn && panes.b && (!panes.b.current || !panes.b.current.id));
+  }
+
+  /**
+   * 等待第二篇时把浮层让开：撤掉遮罩的压暗 / 模糊与页面滚动锁，
+   * 背后的信息流可以直接滚、直接点；第二篇落位后原样恢复。
+   */
+  function applySplitWait() {
+    if (!root) return;
+    const wait = isSplitWaiting();
+    root.classList.toggle('is-split-wait', wait);
+    if (closing) return;
+    if (wait) unlockScroll();
+    else lockScroll();
+  }
+
+  /** 分屏按钮、焦点描边、每栏回复抽屉的显隐都收在这一个函数里 */
   function paintPaneFocus() {
     if (!root) return;
     ['a', 'b'].forEach((id) => {
-      const el = panes[id].el;
-      if (!el) return;
-      el.classList.toggle('is-focus', splitOn && id === focusedPane);
+      const pane = panes[id];
+      if (!pane.el) return;
+      pane.el.classList.toggle('is-focus', splitOn && id === focusedPane);
+      pane.el.classList.toggle('is-side', splitOn && pane.sideOn);
     });
     root.classList.toggle('is-split', splitOn);
-    root.classList.toggle('is-split-side', splitOn && sideOpen);
+    // 窗口按钮与操作栏跟着焦点面板走：分屏时它们属于正在操作的那一块
+    root.classList.toggle('is-focus-b', splitOn && focusedPane === 'b');
+    // 分屏不再收口按钮：全部窗口按钮（含文本选择 / 加宽）都保留在同一行
     const btn = root.querySelector('[data-act="split"]');
     if (btn) {
       btn.classList.toggle('is-on', splitOn);
       btn.setAttribute('aria-pressed', splitOn ? 'true' : 'false');
       btn.title = splitOn ? '退出分屏' : '左右分屏（并排看两篇）';
     }
-    // 操作栏里的评论按钮在分屏时兼作回复抽屉的开关
-    const commentBtn = root.querySelector('[data-act="comment"]');
-    if (commentBtn) {
-      commentBtn.title = splitOn ? (sideOpen ? '收起回复区' : '写回复 / 看回复') : '写回复';
-    }
+    // 操作栏里的评论按钮在分屏时兼作该栏回复抽屉的开关
+    ['a', 'b'].forEach((id) => {
+      const rail = panes[id] && panes[id].railEl;
+      const commentBtn = rail && rail.querySelector('[data-act="comment"]');
+      if (!commentBtn) return;
+      const open = !!panes[id].sideOn;
+      commentBtn.title = splitOn ? (open ? '收起回复区' : '写回复 / 看回复') : '写回复';
+    });
+    // 两栏各有一份操作栏：目录按钮与回复按钮都按栏刷新
+    paintTocButton(panes.a);
+    paintTocButton(panes.b);
+    applySplitWait();
   }
 
-  /** 分屏时回复侧栏默认收起，需要时再拉出来（内容始终属于焦点栏） */
-  function setSideOpen(on) {
+  /** 分屏时每栏的回复区都是抽屉：单独开关某一栏的 */
+  function setSideOpen(on, pane) {
     if (!root) return;
-    sideOpen = !!on && splitOn;
-    root.classList.toggle('is-split-side', sideOpen);
+    const p = pane || activePane();
+    if (!p || !p.el) return;
+    p.sideOn = !!on && splitOn;
+    paintPaneFocus();
+    if (p.sideOn) {
+      if (p === activePane()) {
+        paintReplyTarget();
+        paintCommentsFoot(p);
+      }
+      placeComposer();
+    }
   }
 
   /**
-   * 共享回复区切到当前焦点栏：排序、筛选、列表、计数、草稿一起换。
-   * 侧栏只有一份 DOM，所以焦点一换就要按新栏的 state 重画。
+   * 把某一栏的排序、筛选、计数、回复列表画进它自己的侧栏。
+   * 每栏一份 DOM，所以两栏可以同时开着各自的回复抽屉，互不干扰。
    */
-  function paintSideForFocus() {
-    if (!root) return;
-    const topic = view && view.topic;
-    paintSorts();
-    if (countEl) countEl.textContent = topic ? fmtCount(topic.replyCount) : '…';
-    const filter = root.querySelector('[data-role="filter"]');
-    if (filter) filter.value = (view && view.keyword) || '';
-    const inner = root.querySelector('[data-role="comments-inner"]');
-    if (inner) {
-      if (topic && view.posts) {
-        root.classList.add('is-side-loaded');
-        root.classList.remove('is-side-error');
-        renderComments(topic, view.posts, buildMentionMap(topic, view.posts));
+  function applySide(pane) {
+    if (!root || !pane || !pane.sideEl) return;
+    const state = pane.view;
+    const topic = state && state.topic;
+    paintSorts(pane);
+    if (pane.countEl) pane.countEl.textContent = topic ? fmtCount(topic.replyCount) : '…';
+    if (pane.filterEl) pane.filterEl.value = (state && state.keyword) || '';
+    if (pane.innerEl) {
+      if (topic && state.posts) {
+        pane.el.classList.add('is-side-loaded');
+        pane.el.classList.remove('is-side-error');
+        renderComments(topic, state.posts, buildMentionMap(topic, state.posts), pane);
       } else {
-        inner.innerHTML = '';
-        root.classList.remove('is-side-loaded', 'is-side-error');
+        pane.innerEl.innerHTML = '';
+        pane.el.classList.remove('is-side-loaded', 'is-side-error');
       }
     }
-    if (topic) setOpenLinks(topic.id);
-    paintReplyTarget();
-    paintCommentsFoot();
-    // 草稿按栏各存一份，切栏不会把 A 栏写了一半的内容带到 B 栏
-    const draft = (activePane() && activePane().draft) || '';
-    if (composerEditor) {
-      try { composerEditor.setMarkdown(draft); } catch (e) { /* noop */ }
-    }
+    if (topic) setOpenLinks(topic.id, pane);
   }
 
-  /** 点哪一栏，操作栏 / 回复区 / 两侧箭头就跟着哪一栏 */
+  /** 点哪一栏，操作栏 / 回复框 / 两侧箭头就跟着哪一栏 */
   function focusPane(id) {
     if (!splitOn || !panes[id] || focusedPane === id) return;
+    // 左栏还空着（等第二个页面）：这一阶段不让空栏抢走焦点与操作栏
+    if (isSplitWaiting()) return;
+    closeRailMenu();
+    if (composerFull) toggleComposerFull(false, true);
     const prev = activePane();
     if (prev && composerEditor) prev.draft = composerMarkdown();
     commitActivePane();
     focusedPane = id;
     bindActivePane();
+    placeComposer();
     paintPaneFocus();
-    paintSideForFocus();
+    restorePaneDraft();
+    paintReplyTarget();
+    paintTopBtn();
     // 空栏（还没装帖）没有作者与计数可画，先清空操作栏，别留着另一栏的
     if (view && view.topic) paintRail();
     else resetRail();
@@ -2456,9 +2587,7 @@
   function paneFeedIds() {
     if (current && current.id) return currentFeedIds();
     const other = panes[focusedPane === 'a' ? 'b' : 'a'];
-    const ids = (other && other.current && other.current.list) ? other.current.list.slice() : [];
-    const busy = other && other.current ? String(other.current.id || '') : '';
-    return busy ? ids.filter((item) => String(item) !== busy) : ids;
+    return (other && other.current && other.current.list) ? other.current.list.slice() : [];
   }
 
   /** 给第二栏装帖：id 为空时保留空态，等用户用箭头 / 坞挑一篇 */
@@ -2470,7 +2599,10 @@
     }
     teardownMedia(pane.el);
     if (pane.contentEl) pane.contentEl.innerHTML = '';
-    pane.el.classList.remove('is-loaded', 'is-pane-error');
+    pane.el.classList.remove('is-loaded', 'is-pane-error', 'is-side-loaded', 'is-side-error');
+    if (pane.innerEl) pane.innerEl.innerHTML = '';
+    pane.sideOn = false;
+    resetToc(pane);
     pane.draft = '';
     const empty = pane.el.querySelector('[data-role="pane-empty"]');
     if (empty) empty.hidden = !!id;
@@ -2486,9 +2618,65 @@
       pushed: false
     };
     try { pane.current.controller = new AbortController(); } catch (e) { pane.current.controller = null; }
-    if (id) loadTopic(id, 'b');
+    if (id) {
+      applySplitWait();   // 第二篇就位：撤掉等待态的透明外壳，遮罩与滚动锁恢复
+      loadTopic(id, 'b');
+    }
   }
 
+  /** 第二步的展开：左栏从被点中的那张卡片位置长成完整面板 */
+  function growPaneFrom(pane, rect) {
+    if (!pane || !pane.el || !rect || !rect.width || !rect.height) return;
+    if (reducedMotion() || !pane.el.animate) return;
+    const box = pane.el.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const sx = Math.max(0.06, Math.min(1, rect.width / box.width));
+    const sy = Math.max(0.06, Math.min(1, rect.height / box.height));
+    const dx = (rect.left + rect.width / 2) - (box.left + box.width / 2);
+    const dy = (rect.top + rect.height / 2) - (box.top + box.height / 2);
+    const dur = Math.round(360 / (animSpeed > 0 ? animSpeed : 1));
+    // 用 Web Animations 而不是内联 transition：不会盖掉这一栏的宽度过渡
+    const anim = pane.el.animate([
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + sx + ', ' + sy + ')', opacity: 0.4 },
+      { transform: 'none', opacity: 1 }
+    ], { duration: dur, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    anim.onfinish = () => {
+      try { anim.cancel(); } catch (e) { /* noop */ }
+    };
+  }
+
+  /**
+   * 把某一篇装进还空着的左栏（分屏第二步）。
+   * 返回 true 表示这一下已经消化掉了，不该再开新浮层。
+   * rect 可选：卡片 / 坞缩略图的位置，左栏从那里长出来。
+   */
+  function fillSplitPane(topicId, link, rect) {
+    if (!root || !splitOn || !panes.b.el || !panes.b.current || panes.b.current.id) return false;
+    const id = String(topicId || '');
+    if (!id) return false;
+    let from = rect || null;
+    let originEl = null;
+    if (!from && link && link.isConnected) {
+      const card = link.closest('article') || link;
+      originEl = card;
+      from = card.getBoundingClientRect();
+    }
+    // 记住左栏从哪张卡片长出来的：关左栏时原路缩回那张卡片
+    panes.b.originEl = originEl;
+    panes.b.originRect = from;
+    setupPaneB(id);
+    // setupPaneB 会按信息流里的卡片反查链接；点击带来的那个更准，优先用它
+    if (link && panes.b.current) panes.b.current.link = link;
+    paintPaneFocus();
+    scheduleNavOffset();
+    growPaneFrom(panes.b, from);
+    return true;
+  }
+
+  /**
+   * 分屏第一步：当前这篇整体滑到右侧半区，左侧留一张虚线占位卡等第二个页面。
+   * 这一阶段撤掉压暗 / 模糊 / 滚动锁，背后的信息流可以直接滚动、直接点选。
+   */
   function enterSplit() {
     if (!root || !panes.b.el) return;
     if (window.innerWidth < 900) {
@@ -2496,47 +2684,85 @@
       return;
     }
     splitOn = true;
-    sideOpen = false;
+    panes.a.sideOn = false;
+    panes.b.sideOn = false;
     panes.b.el.hidden = false;
-    // 第二栏默认接着当前帖子往后放；往后没有就往前，实在没有就留空态
-    const ids = currentFeedIds();
-    const index = current && current.id ? ids.indexOf(current.id) : -1;
-    let nextId = index === -1 ? null : (ids[index + 1] || ids[index - 1] || null);
-    if (nextId && current && String(nextId) === String(current.id)) nextId = null;
-    setupPaneB(nextId);
+    void panes.b.el.offsetWidth;   // 先以 0 宽落位，加类后才有 0 → 半宽的过渡
+    setupPaneB(null);              // 不预载：左栏先空着，等用户挑第二篇
     paintPaneFocus();
     scheduleNavOffset();
-    toast('已开启分屏：点哪一栏，回复区就跟着哪一栏');
+    schedulePaneLayout();
+    toast('点信息流卡片、帖子坞卡片或两侧箭头，把第二篇放到左边');
   }
 
   function exitSplit() {
     if (!root) return;
-    splitOn = false;
-    sideOpen = false;
     const pane = panes.b;
-    if (pane.current && pane.current.controller) {
-      try { pane.current.controller.abort(); } catch (e) { /* noop */ }
-    }
-    teardownMedia(pane.el);
-    if (pane.contentEl) pane.contentEl.innerHTML = '';
-    if (pane.el) {
-      pane.el.hidden = true;
-      pane.el.classList.remove('is-loaded', 'is-focus', 'is-pane-error');
-    }
-    const empty = pane.el && pane.el.querySelector('[data-role="pane-empty"]');
-    if (empty) empty.hidden = true;
-    pane.current = null;
-    pane.view = null;
-    pane.draft = '';
-    // 焦点收回左栏，回复区 / 操作栏跟着回去
+    splitOn = false;
+    // 焦点收回右栏，回复框 / 操作栏跟着回去；左栏随即缩回 0 宽
     const moved = focusedPane !== 'a';
     focusedPane = 'a';
     bindActivePane();
+    placeComposer();
+    panes.a.sideOn = false;
+    panes.b.sideOn = false;
     paintPaneFocus();
-    if (moved) paintSideForFocus();
+    if (moved) { applySide(panes.a); restorePaneDraft(); }
     paintRail();
     paintNav();
     scheduleNavOffset();
+    schedulePaneLayout();
+
+    // 左栏的内容与节点等宽度收完再清：收起过程里不会先白一下
+    const reset = () => {
+      if (splitOn) return;          // 收拢期间又开回来了：留给新的一次分屏
+      if (pane.current && pane.current.controller) {
+        try { pane.current.controller.abort(); } catch (e) { /* noop */ }
+      }
+      teardownMedia(pane.el);
+      if (pane.contentEl) pane.contentEl.innerHTML = '';
+      if (pane.innerEl) pane.innerEl.innerHTML = '';
+      resetToc(pane);
+      if (pane.el) {
+        pane.el.hidden = true;
+        pane.el.classList.remove('is-loaded', 'is-focus', 'is-pane-error',
+          'is-side', 'is-side-loaded', 'is-side-error');
+      }
+      const empty = pane.el && pane.el.querySelector('[data-role="pane-empty"]');
+      if (empty) empty.hidden = true;
+      pane.current = null;
+      pane.view = null;
+      pane.draft = '';
+      pane.sideOn = false;
+      pane.originEl = null;
+      pane.originRect = null;
+    };
+    if (reducedMotion()) reset();
+    else setTimeout(reset, Math.round(360 / (animSpeed > 0 ? animSpeed : 1)));
+  }
+
+  /**
+   * 收起左栏：沿用浮层拖拽关闭的手感——从当前拖拽位置继续上滑、轻微缩小并淡出，
+   * 宽度同时收回；transition 以元素当前的计算值为起点，所以不会跳回原位再走。
+   */
+  function dismissLeftPane() {
+    const el = panes.b && panes.b.el;
+    if (!root) return;
+    if (!el || reducedMotion()) {
+      exitSplit();
+      return;
+    }
+    el.style.transition = 'transform calc(0.38s * var(--pco-dur)) cubic-bezier(0.3, 0.88, 0.26, 1), ' +
+      'opacity calc(0.26s * var(--pco-dur)) ease';
+    el.style.transform = 'translateY(-42%) scale(0.94)';
+    el.style.opacity = '0';
+    exitSplit();
+    setTimeout(() => {
+      if (!el) return;
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+    }, 440);
   }
 
   function toggleSplit() {
@@ -2553,6 +2779,29 @@
     const left = Math.max(10, outside);
     root.style.setProperty('--pco-nav-left', left + 'px');
     root.style.setProperty('--pco-nav-right', left + 'px');
+    syncPaneLayout();
+  }
+
+  /**
+   * 每栏宽度的自适应：栏够宽时目录 / 回复区改回「并排占宽」，
+   * 栏窄（分屏常见）时退回覆盖式抽屉，正文不被挤成一条。
+   */
+  function syncPaneLayout() {
+    if (!root) return;
+    ['a', 'b'].forEach((id) => {
+      const pane = panes[id];
+      if (!pane || !pane.el) return;
+      const w = pane.el.clientWidth;
+      pane.el.classList.toggle('is-roomy', w >= 600);
+      pane.el.classList.toggle('is-roomy-side', w >= 600);
+    });
+  }
+
+  /** 分屏 / 收回时栏宽有 0.3s 过渡：等宽度落定再重新量一次，避免按旧宽度打标 */
+  let paneLayoutTimer = 0;
+  function schedulePaneLayout() {
+    clearTimeout(paneLayoutTimer);
+    paneLayoutTimer = setTimeout(syncPaneLayout, 360);
   }
 
   /** 尺寸变化有 0.3s 过渡，过渡结束后再校一次按钮位置 */
@@ -2561,19 +2810,32 @@
     setTimeout(paintNavOffset, 360);
   }
 
+  /** 某一栏的目录按钮永远反映这一栏的目录状态 */
+  function paintTocButton(pane) {
+    if (!root) return;
+    const p = pane || activePane();
+    if (!p) return;
+    const btn = p.railEl && p.railEl.querySelector('[data-act="toc"]');
+    if (!btn) return;
+    const open = !!(p.el && p.el.classList.contains('is-toc'));
+    btn.hidden = !(p.tocHeads && p.tocHeads.length > 1);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.classList.toggle('is-on', open);
+    if (p.el) btn.setAttribute('aria-controls', 'pco-toc-' + p.id);
+    // 整层也记一份「左栏目录是否展开」：全屏时两侧按钮的让位规则读它
+    root.classList.toggle('is-toc', !!(panes.a.el && panes.a.el.classList.contains('is-toc')));
+  }
+
   /**
    * 恢复目录状态时直接落位：抑制宽度过渡，避免浮层开启动画期间
    * 目录再从 0 → 288px 展开一次，视觉上像重复播放了展开动画。
    */
-  function setTocInstant(open) {
-    if (!root) return;
+  function setTocInstant(pane, open) {
+    if (!root || !pane || !pane.el) return;
     root.classList.add('pco-toc-instant');
-    root.classList.toggle('is-toc', open);
-    const btn = root.querySelector('[data-act="toc"]');
-    if (btn) {
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.classList.toggle('is-on', open);
-    }
+    pane.el.classList.toggle('is-toc', open);
+    pane.tocOn = open;
+    paintTocButton(pane);
     void root.offsetWidth;   // 先按终值完成布局，移除抑制类后不会再补播过渡
     requestAnimationFrame(() => {
       if (root) root.classList.remove('pco-toc-instant');
@@ -2585,57 +2847,48 @@
    * 浮层刚打开时（tocOpenAnim）走正常类切换，让侧栏从 0 过渡到 288px；
    * 之后换帖只做瞬时落位，避免一次切换里收起、展开连播两段动画。
    */
-  function restoreTocOpen() {
-    if (!root) return;
+  function restoreTocOpen(pane) {
+    if (!root || !pane || !pane.el) return;
     if (!tocOpenAnim) {
-      setTocInstant(true);
+      setTocInstant(pane, true);
       return;
     }
     tocOpenAnim = false;     // 只认第一次恢复；之后的换帖一律瞬时
     root.classList.remove('pco-toc-instant');
-    root.classList.add('is-toc');
-    const btn = root.querySelector('[data-act="toc"]');
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'true');
-      btn.classList.add('is-on');
-    }
+    pane.el.classList.add('is-toc');
+    pane.tocOn = true;
+    paintTocButton(pane);
   }
 
   /**
-   * 切帖 / 重新渲染前先把目录「归零」：清空条目、收起侧栏、隐藏入口。
+   * 切帖 / 重新渲染前先把这一栏的目录「归零」：清空条目、收起侧栏、隐藏入口。
    * 收起必须瞬时完成：从有目录的帖子切到没目录的帖子时，不能让竖栏边收边被看到；
    * 是否重新展开由 buildToc 落定后决定。
    */
-  function resetToc() {
-    if (!root) return;
-    tocHeads = [];
-    tocActiveIdx = -1;
+  function resetToc(pane) {
+    if (!root || !pane || !pane.el) return;
+    pane.tocHeads = [];
+    pane.tocActiveIdx = -1;
     root.classList.add('pco-toc-instant');
-    root.classList.remove('is-toc');
+    pane.el.classList.remove('is-toc');
     void root.offsetWidth;   // 先按 0 宽完成布局，再放开过渡，不会补播收起动画
     root.classList.remove('pco-toc-instant');
-    const btn = root.querySelector('[data-act="toc"]');
-    if (btn) {
-      btn.hidden = true;
-      btn.setAttribute('aria-expanded', 'false');
-      btn.classList.remove('is-on');
-    }
-    const list = root.querySelector('[data-role="toc-list"]');
-    if (list) list.innerHTML = '';
+    if (pane.tocListEl) pane.tocListEl.innerHTML = '';
+    paintTocButton(pane);
   }
 
-  /** 从正文里抽取标题生成目录；标题不足两个时隐藏入口 */
-  function buildToc() {
-    if (!root || !contentEl) return;
-    const body = contentEl.querySelector('.pco-post-body');
-    const btn = root.querySelector('[data-act="toc"]');
-    const list = root.querySelector('[data-role="toc-list"]');
-    if (!body || !btn || !list) return;
-    tocHeads = [];
-    tocActiveIdx = -1;
+  /** 从某一栏的正文里抽取标题生成它自己的目录；标题不足两个时隐藏入口 */
+  function buildToc(pane) {
+    const p = pane || activePane();
+    if (!root || !p || !p.contentEl || !p.tocListEl) return;
+    const body = p.contentEl.querySelector('.pco-post-body');
+    const list = p.tocListEl;
+    if (!body || !list) return;
+    p.tocHeads = [];
+    p.tocActiveIdx = -1;
 
     // 与站点一致：帖子标题本身作为目录的第一项
-    const title = contentEl.querySelector('.pco-title');
+    const title = p.contentEl.querySelector('.pco-title');
     const heads = (title ? [title] : []).concat(
       Array.prototype.slice
         .call(body.querySelectorAll('h1, h2, h3, h4, h5, h6'))
@@ -2643,45 +2896,48 @@
     );
     if (heads.length < 2) {
       // 没有可用大纲：入口与侧栏都不能出现在任何一帧里
-      resetToc();
+      resetToc(p);
       return;
     }
 
     // 以最浅的标题层级作为缩进基准，避免正文从 h2 开始时整体右移
     const base = Math.min.apply(null, heads.map((h) => Number(h.tagName.charAt(1))));
     list.innerHTML = heads.map((h, i) => {
-      if (!h.id) h.id = 'pco-head-' + i;
+      if (!h.id) h.id = 'pco-head-' + p.id + '-' + i;
       const lvl = Math.max(0, Number(h.tagName.charAt(1)) - base);
       return '<button type="button" class="pco-toc-item" data-act="toc-jump" ' +
         'data-idx="' + i + '" style="--lvl:' + lvl + '">' +
         esc((h.textContent || '').trim()) + '</button>';
     }).join('');
 
-    tocHeads = heads;
-    btn.hidden = false;
-    // 沿用上次的展开状态：浮层刚打开时播放展开过渡，换帖时直接落位
-    if (tocOn) restoreTocOpen();
-    paintTocFlow();
-    paintTocActive();
+    p.tocHeads = heads;
+    // 沿用这一栏上次的展开状态：浮层刚打开时播放展开过渡，换帖时直接落位
+    if (p.tocOn) restoreTocOpen(p);
+    paintTocButton(p);
+    paintTocFlow(p);
+    paintTocActive(p);
     // 目录建好后才知道章节数：用于「这篇有点长」气泡的触发条件
-    guideNotify('topic-rendered', {
-      headingCount: tocHeads.length,
-      hasToc: !btn.hidden,
-      tocOpen: root.classList.contains('is-toc')
-    });
+    if (p === activePane()) {
+      guideNotify('topic-rendered', {
+        headingCount: p.tocHeads.length,
+        hasToc: p.tocHeads.length > 1,
+        tocOpen: p.el.classList.contains('is-toc')
+      });
+    }
   }
 
   function toggleToc() {
     if (!root) return;
-    const btn = root.querySelector('[data-act="toc"]');
-    if (!btn) return;
-    const open = !root.classList.contains('is-toc');
-    root.classList.toggle('is-toc', open);
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.classList.toggle('is-on', open);
-    tocOn = open;
+    const pane = activePane();
+    const btn = pane && pane.railEl && pane.railEl.querySelector('[data-act="toc"]');
+    if (!pane || !pane.el || !btn) return;
+    const open = !pane.el.classList.contains('is-toc');
+    pane.el.classList.toggle('is-toc', open);
+    pane.tocOn = open;
+    paintTocButton(pane);
+    tocOn = open;          // 记住偏好：下次打开浮层 / 新开的栏沿用
     saveTocPref();
-    if (open) paintTocActive();
+    if (open) paintTocActive(pane);
   }
 
   /** 记住目录展开状态：换帖、刷新页面、下次打开浮层都沿用 */
@@ -2695,19 +2951,20 @@
         if (chrome.runtime.lastError) return;
         tocOn = !!(raw && raw[TOC_KEY]);
         // 目录已经建好（例如命中缓存秒开）时立即补上展开状态
-        if (!tocOn || !root || !tocHeads.length) return;
-        const btn = root.querySelector('[data-act="toc"]');
-        if (!btn || btn.hidden) return;
-        restoreTocOpen();
-        paintTocActive();
+        const pane = activePane();
+        if (!tocOn || !root || !pane || !pane.tocHeads.length) return;
+        pane.tocOn = true;
+        restoreTocOpen(pane);
+        paintTocActive(pane);
       });
     } catch (e) { /* 扩展上下文失效时保持收起 */ }
   }
 
   /** 目录项跳转：按标题相对滚动容器的位置换算，不受外层定位影响 */
-  function jumpToHeading(idx) {
-    const head = tocHeads[idx];
-    const scroll = paneScroll();
+  function jumpToHeading(idx, pane) {
+    const p = pane || activePane();
+    const head = p && p.tocHeads[idx];
+    const scroll = (p && p.scrollEl) || paneScroll();
     if (!head || !scroll) return;
     const top = scroll.scrollTop +
       (head.getBoundingClientRect().top - scroll.getBoundingClientRect().top) - 14;
@@ -2719,10 +2976,10 @@
    * 竖线 x 随层级内缩（12 / 28 / 44…），层级切换处用一段平滑曲线滑过去，
    * 与站点「文章目录」的画法一致；彩色副本再用 clip 裁到当前条目。
    */
-  function paintTocFlow() {
-    if (!root) return;
-    const list = root.querySelector('[data-role="toc-list"]');
-    if (!list) return;
+  function paintTocFlow(pane) {
+    const p = pane || activePane();
+    const list = p && p.tocListEl;
+    if (!root || !list) return;
     const stale = list.querySelector('.pco-toc-flow');
     if (stale) stale.remove();
     const items = Array.prototype.slice.call(list.querySelectorAll('.pco-toc-item'));
@@ -2758,7 +3015,8 @@
     svg.setAttribute('aria-hidden', 'true');
 
     const clip = document.createElementNS(SVG, 'clipPath');
-    clip.setAttribute('id', 'pco-toc-clip');
+    // clip 的 id 必须每栏唯一：两栏同时开目录时不能互相裁到对方的折线
+    clip.setAttribute('id', 'pco-toc-clip-' + p.id);
     const rect = document.createElementNS(SVG, 'rect');
     rect.setAttribute('class', 'pco-toc-clip-rect');
     rect.setAttribute('x', '0');
@@ -2773,7 +3031,7 @@
     const active = document.createElementNS(SVG, 'path');
     active.setAttribute('class', 'pco-toc-flow-active');
     active.setAttribute('d', d);
-    active.setAttribute('clip-path', 'url(#pco-toc-clip)');
+    active.setAttribute('clip-path', 'url(#pco-toc-clip-' + p.id + ')');
 
     svg.appendChild(clip);
     svg.appendChild(base);
@@ -2785,10 +3043,12 @@
    * 依据滚动位置高亮当前阅读到的标题，并把它保持在目录可视区域内。
    * 与站点一致：可见区内的标题整段高亮，裁剪窗用 CSS 过渡平滑滑动。
    */
-  function paintTocActive() {
-    if (!root || !tocHeads.length) return;
-    const scroll = paneScroll();
-    const list = root.querySelector('[data-role="toc-list"]');
+  function paintTocActive(pane) {
+    const p = pane || activePane();
+    if (!root || !p || !p.tocHeads.length) return;
+    const heads = p.tocHeads;
+    const scroll = p.scrollEl;
+    const list = p.tocListEl;
     if (!scroll || !list) return;
 
     const items = Array.prototype.slice.call(list.querySelectorAll('.pco-toc-item'));
@@ -2799,18 +3059,18 @@
 
     // 当前阅读位置：最后一个越过参考线的标题
     let active = 0;
-    for (let i = 0; i < tocHeads.length; i += 1) {
-      const node = tocHeads[i];
+    for (let i = 0; i < heads.length; i += 1) {
+      const node = heads[i];
       if (node.isConnected && node.getBoundingClientRect().top <= line) active = i;
     }
 
     // 可见标题区间：首尾都在可视范围内时，整段折线一起高亮
     const visible = [];
-    for (let i = 0; i < tocHeads.length; i += 1) {
-      const node = tocHeads[i];
+    for (let i = 0; i < heads.length; i += 1) {
+      const node = heads[i];
       if (!node.isConnected) continue;
       const top = node.getBoundingClientRect().top;
-      const next = tocHeads[i + 1];
+      const next = heads[i + 1];
       const bottom = next && next.isConnected ? next.getBoundingClientRect().top : box.bottom;
       if (top < box.bottom && Math.min(bottom, box.bottom) > line) visible.push(i);
     }
@@ -2845,39 +3105,42 @@
     if (activePath) activePath.style.opacity = first >= 0 ? '1' : '0';
 
     // 侧栏收起时不做滚动补偿，避免把隐藏列表滚乱
-    if (!activeEl || !root.classList.contains('is-toc')) return;
+    if (!activeEl || !p.el.classList.contains('is-toc')) return;
     const listBox = list.getBoundingClientRect();
     if (!listBox.height) return;
     const item = activeEl.getBoundingClientRect();
     const out = item.top < listBox.top || item.bottom > listBox.bottom;
     if (!out) {
-      tocActiveIdx = active;
+      p.tocActiveIdx = active;
       return;
     }
-    if (active === tocActiveIdx || Date.now() < tocScrollLock) return;
+    if (active === p.tocActiveIdx || Date.now() < p.tocLock) return;
 
     // 与站点一致：目录自身平滑滚动到当前标题，而不是瞬间跳位
-    tocActiveIdx = active;
-    tocScrollLock = Date.now() + 360;
+    p.tocActiveIdx = active;
+    p.tocLock = Date.now() + 360;
     const target = list.scrollTop + item.top - listBox.top - (listBox.height - item.height) / 2;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     list.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' });
   }
 
-  function onContentScroll() {
-    if (tocFrame) return;
-    tocFrame = requestAnimationFrame(() => {
-      tocFrame = 0;
-      paintTocActive();
-      paintTopBtn();
+  /** 正文滚动：只更新这一栏自己的目录高亮与返回顶部按钮 */
+  function onPaneScroll(pane) {
+    if (!pane) return;
+    if (pane.tocFrame) return;
+    pane.tocFrame = requestAnimationFrame(() => {
+      pane.tocFrame = 0;
+      paintTocActive(pane);
+      paintTopBtn(pane);
     });
   }
 
   /** 返回顶部：正文滚过一段距离后才可点，避免按钮时有时无导致操作栏跳动 */
-  function paintTopBtn() {
+  function paintTopBtn(pane) {
     if (!root) return;
-    const btn = root.querySelector('[data-act="top"]');
-    const box = paneScroll();
+    const p = pane || activePane();
+    const btn = p && p.railEl && p.railEl.querySelector('[data-act="top"]');
+    const box = p && p.scrollEl;
     if (!btn || !box) return;
     btn.disabled = box.scrollTop < 240;
   }
@@ -2890,24 +3153,38 @@
 
   // ============================ 6.1 切换相邻帖子 ============================
 
+  /** 某一栏可用的帖子顺序：本栏已有列表就用它，空栏借用另一栏 */
+  function feedIdsForPane(pane) {
+    const own = pane && pane.current && pane.current.list ? pane.current.list : null;
+    if (own && own.length) return own.slice();
+    return paneFeedIds();
+  }
+
+  /** 切帖箭头：每栏各一份，状态按该栏自己的帖子计算 */
   function paintNav() {
-    if (!root || !current) return;
-    const ids = paneFeedIds();
-    const index = current.id ? ids.indexOf(current.id) : -1;
-    const prev = root.querySelector('[data-act="prev"]');
-    const next = root.querySelector('[data-act="next"]');
-    if (prev) {
-      const on = index === -1 ? (splitOn && ids.length > 0) : index > 0;
-      prev.disabled = !on;
-      prev.title = on ? '上一个帖子（←）' : '已经是第一个帖子';
-      prev.setAttribute('aria-label', prev.title);
-    }
-    if (next) {
-      const on = index === -1 ? (splitOn && ids.length > 0) : index < ids.length - 1;
-      next.disabled = !on;
-      next.title = on ? '下一个帖子（→）' : '已经是最后一个帖子';
-      next.setAttribute('aria-label', next.title);
-    }
+    if (!root) return;
+    const keys = splitOn ? ['a', 'b'] : ['a'];
+    keys.forEach((key) => {
+      const pane = panes[key];
+      if (!pane || !pane.railEl) return;
+      const cur = pane === activePane() ? current : pane.current;
+      const ids = feedIdsForPane(pane);
+      const index = cur && cur.id ? ids.indexOf(cur.id) : -1;
+      const prev = pane.railEl.querySelector('[data-act="prev"]');
+      const next = pane.railEl.querySelector('[data-act="next"]');
+      if (prev) {
+        const on = index === -1 ? (splitOn && ids.length > 0) : index > 0;
+        prev.disabled = !on;
+        prev.title = on ? '上一个帖子（←）' : '已经是第一个帖子';
+        prev.setAttribute('aria-label', prev.title);
+      }
+      if (next) {
+        const on = index === -1 ? (splitOn && ids.length > 0) : index < ids.length - 1;
+        next.disabled = !on;
+        next.title = on ? '下一个帖子（→）' : '已经是最后一个帖子';
+        next.setAttribute('aria-label', next.title);
+      }
+    });
   }
 
   function goNeighbor(step) {
@@ -2919,35 +3196,46 @@
       ? (step > 0 ? ids[0] : ids[ids.length - 1])
       : ids[index + step];
     if (!target) return;
+    // 分屏第一步：箭头挑中的这一篇装进左边，而不是替换右边正在看的那篇
+    if (isSplitWaiting()) {
+      fillSplitPane(target, findFeedLink(target));
+      return;
+    }
     switchPost(target, step > 0 ? 'next' : 'prev');
   }
 
-  /** 切换帖子前清空操作栏，避免短暂显示上一篇的作者与计数 */
-  function resetRail() {
+  /** 切换帖子前清空某一栏的操作栏，避免短暂显示上一篇的作者与计数 */
+  function resetRail(pane) {
     if (!root) return;
-    closeRailMenu();
+    const p = pane || activePane();
+    const scope = (p && p.railEl) || null;
+    closeRailMenu(p);
     closeCommentMenu();
     closeCommentDialog();
     closePops();
-    const avatar = root.querySelector('[data-role="rail-avatar"]');
-    if (avatar) {
-      avatar.innerHTML = '';
-      avatar.setAttribute('href', '#');
+    if (scope) {
+      const avatar = scope.querySelector('[data-role="rail-avatar"]');
+      if (avatar) {
+        avatar.innerHTML = '';
+        avatar.setAttribute('href', '#');
+      }
+      scope.querySelectorAll('.pco-rail-btn.is-on').forEach((el) => el.classList.remove('is-on'));
+      const like = scope.querySelector('[data-act="like"]');
+      if (like) {
+        like.setAttribute('aria-pressed', 'false');
+        like.title = '点赞';
+      }
+      const bookmark = scope.querySelector('[data-act="bookmark"]');
+      if (bookmark) {
+        bookmark.setAttribute('aria-pressed', 'false');
+        bookmark.title = '收藏';
+      }
+      const likeNum = scope.querySelector('[data-role="like-count"]');
+      if (likeNum) likeNum.textContent = '—';
+      const commentNum = scope.querySelector('[data-role="comment-count"]');
+      if (commentNum) commentNum.textContent = '—';
     }
-    root.querySelectorAll('.pco-rail-btn.is-on').forEach((el) => el.classList.remove('is-on'));
-    const like = root.querySelector('[data-act="like"]');
-    if (like) {
-      like.setAttribute('aria-pressed', 'false');
-      like.title = '点赞';
-    }
-    const bookmark = root.querySelector('[data-act="bookmark"]');
-    if (bookmark) {
-      bookmark.setAttribute('aria-pressed', 'false');
-      bookmark.title = '收藏';
-    }
-    const likeNum = root.querySelector('[data-role="like-count"]');
-    if (likeNum) likeNum.textContent = '—';
-    const bottomWrap = (activePane() && activePane().likeEl) || root.querySelector('[data-role="like-bottom"]');
+    const bottomWrap = p && p.likeEl;
     if (bottomWrap) {
       bottomWrap.hidden = true;
       const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
@@ -2959,8 +3247,6 @@
       const bottomNum = bottomWrap.querySelector('[data-role="like-bottom-count"]');
       if (bottomNum) bottomNum.textContent = '—';
     }
-    const commentNum = root.querySelector('[data-role="comment-count"]');
-    if (commentNum) commentNum.textContent = '—';
   }
 
   /** 清空正文与回复，露出骨架，等新帖数据填充 */
@@ -2970,13 +3256,11 @@
     // 切帖前停掉已注入的媒体，避免上一篇的视频在后台继续播放（分屏时只停焦点栏）
     const pane = activePane();
     teardownMedia((pane && pane.el) || root);
-    root.classList.remove('is-side-loaded', 'is-side-error', 'is-error');
-    // 分屏时另一栏还开着：整层的 is-loaded 决定两栏正文的可见性，不能因为换帖摘掉
-    if (!splitOn || focusedPane === 'a') root.classList.remove('is-loaded');
-    if (splitOn && pane && pane.id === 'b') pane.el.classList.remove('is-loaded');
+    root.classList.remove('is-error');
+    if (pane && pane.el) pane.el.classList.remove('is-side-loaded', 'is-side-error', 'is-loaded');
     if (countEl) countEl.textContent = '…';
     if (contentEl) contentEl.innerHTML = '';
-    const inner = root.querySelector('[data-role="comments-inner"]');
+    const inner = (pane && pane.innerEl) || null;
     if (inner) {
       inner.innerHTML = '';
       // 换帖时恢复入场动画（只在每个帖子的首屏播一次）
@@ -2990,8 +3274,12 @@
     const aiPop = root.querySelector('[data-role="ai-pop"]');
     if (aiPop) aiPop.classList.remove('is-summary');
     // 换帖时目录清空，等新正文渲染完再重建（侧栏展开状态保留）
-    tocHeads = [];
-    const tocBtn = root.querySelector('[data-act="toc"]');
+    if (pane) {
+      pane.tocHeads = [];
+      pane.tocActiveIdx = -1;
+      if (pane.tocListEl) pane.tocListEl.innerHTML = '';
+    }
+    const tocBtn = pane && pane.railEl && pane.railEl.querySelector('[data-act="toc"]');
     if (tocBtn) tocBtn.hidden = true;
     // AI 结果属于上一篇帖子，换帖时清空，避免误用
     aiPanelText = '';
@@ -3003,7 +3291,8 @@
   /** 命中缓存时给正文与回复加一段同向轻滑，外层浮层本身不重播动画 */
   function animateSwap(dir) {
     if (!root || !contentEl || reducedMotion()) return;
-    const inner = root.querySelector('[data-role="comments-inner"]');
+    const pane = activePane();
+    const inner = pane && pane.innerEl;
     [contentEl, inner].forEach((el) => {
       if (!el) return;
       el.classList.remove('pco-anim-next', 'pco-anim-prev');
@@ -3023,7 +3312,8 @@
     current.link = cardLink || null;
     if (cardLink) restoreFocus = cardLink;
 
-    setOpenLinks(topicId);
+    // 换帖只改焦点栏的链接，另一栏的「打开原帖」不能被带走
+    setOpenLinks(topicId, activePane());
     // 切换帖子后，跟随的对象换成新帖子的卡片
     adoptOriginCard(topicId, true);
     try {
@@ -3051,7 +3341,7 @@
     }
     paintSorts();
 
-    const filter = root.querySelector('[data-role="filter"]');
+    const filter = activePane() && activePane().filterEl;
     if (filter) filter.value = '';
     const composer = root.querySelector('[data-role="composer"]');
     if (composer) {
@@ -3070,7 +3360,7 @@
 
     const scroll = paneScroll();
     if (scroll) scroll.scrollTop = 0;
-    const comments = root.querySelector('[data-role="comments"]');
+    const comments = activePane() && activePane().commentsEl;
     if (comments) comments.scrollTop = 0;
 
     const cached = cache.get(topicId);
@@ -3090,58 +3380,66 @@
 
   // ============================ 6.2 操作栏与提示 ============================
 
-  function paintRail() {
-    if (!root || !view || !view.topic) return;
-    const topic = view.topic;
+  /** 某一栏的操作栏（默认焦点栏）：作者、点赞、回复数、收藏与正文底部的大点赞 */
+  function paintRail(pane) {
+    const p = pane || activePane();
+    const state = p && p.view;
+    if (!root || !p || !state || !state.topic) return;
+    const scope = p.railEl;
+    if (!scope) return;
+    const topic = state.topic;
     const author = topic.author || {};
 
-    const avatar = root.querySelector('[data-role="rail-avatar"]');
+    const avatar = scope.querySelector('[data-role="rail-avatar"]');
     if (avatar) {
       avatar.innerHTML = avatarHtml(author, 'pco-rail-avatar-img');
       avatar.setAttribute('href', '/profile/' + encodeURIComponent(author.id || ''));
     }
 
-    const likeBtn = root.querySelector('[data-act="like"]');
+    const likeBtn = scope.querySelector('[data-act="like"]');
     if (likeBtn) {
-      likeBtn.classList.toggle('is-on', view.liked);
-      likeBtn.setAttribute('aria-pressed', view.liked ? 'true' : 'false');
-      likeBtn.title = view.liked ? '取消点赞' : '点赞';
+      likeBtn.classList.toggle('is-on', state.liked);
+      likeBtn.setAttribute('aria-pressed', state.liked ? 'true' : 'false');
+      likeBtn.title = state.liked ? '取消点赞' : '点赞';
     }
 
-    const likeNum = root.querySelector('[data-role="like-count"]');
-    if (likeNum) likeNum.textContent = fmtCount(view.likeCount);
+    const likeNum = scope.querySelector('[data-role="like-count"]');
+    if (likeNum) likeNum.textContent = fmtCount(state.likeCount);
 
-    // 正文底部的点赞按钮（长按蓄力）：分屏时只画焦点栏那一枚
-    const bottomWrap = (activePane() && activePane().likeEl) || root.querySelector('[data-role="like-bottom"]');
+    // 正文底部的点赞按钮（长按蓄力）：跟着这一栏
+    const bottomWrap = p.likeEl;
     if (bottomWrap) {
       bottomWrap.hidden = false;
       const bottomBtn = bottomWrap.querySelector('[data-role="like-big"]');
       if (bottomBtn) {
-        bottomBtn.classList.toggle('is-on', view.liked);
-        bottomBtn.setAttribute('aria-pressed', view.liked ? 'true' : 'false');
+        bottomBtn.classList.toggle('is-on', state.liked);
+        bottomBtn.setAttribute('aria-pressed', state.liked ? 'true' : 'false');
       }
       const bottomNum = bottomWrap.querySelector('[data-role="like-bottom-count"]');
-      if (bottomNum) bottomNum.textContent = fmtCount(view.likeCount);
+      if (bottomNum) bottomNum.textContent = fmtCount(state.likeCount);
     }
 
-    const commentNum = root.querySelector('[data-role="comment-count"]');
+    const commentNum = scope.querySelector('[data-role="comment-count"]');
     if (commentNum) commentNum.textContent = fmtCount(topic.replyCount);
 
-    const bookmarkBtn = root.querySelector('[data-act="bookmark"]');
+    const bookmarkBtn = scope.querySelector('[data-act="bookmark"]');
     if (bookmarkBtn) {
-      const on = view.bookmarkId != null;
+      const on = state.bookmarkId != null;
       bookmarkBtn.classList.toggle('is-on', on);
       bookmarkBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
       bookmarkBtn.title = on ? '取消收藏' : '收藏';
     }
   }
 
-  function paintSorts() {
-    if (!root || !view) return;
-    root.querySelectorAll('[data-act="sort"]').forEach((btn) => {
-      const on = btn.getAttribute('data-sort') === view.sort;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  function paintSorts(pane) {
+    const list = pane ? [pane] : [panes.a, panes.b];
+    list.forEach((p) => {
+      if (!p || !p.sideEl || !p.view) return;
+      p.sideEl.querySelectorAll('[data-act="sort"]').forEach((btn) => {
+        const on = btn.getAttribute('data-sort') === p.view.sort;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     });
   }
 
@@ -5486,7 +5784,7 @@
     if (!html.trim()) return null;
 
     // 评论正文一栏最多能有多宽：气泡的起始宽度不超过它，展开时就不会反过来变窄
-    const inner = root.querySelector('[data-role="comments-inner"]');
+    const inner = activePane() && activePane().innerEl;
     const innerW = inner ? inner.getBoundingClientRect().width : 0;
     const cap = Math.max(160, Math.round(innerW ? innerW - 48 : editorRect.width));
 
@@ -5893,7 +6191,7 @@
       // 发布后要定位这条新回复：先清掉关键词筛选，否则新回复可能被过滤掉
       if (view && view.keyword) {
         view.keyword = '';
-        const filter = root && root.querySelector('[data-role="filter"]');
+        const filter = activePane() && activePane().filterEl;
         if (filter) filter.value = '';
       }
 
@@ -5990,37 +6288,41 @@
     return list.sort((a, b) => (likes(b) - likes(a)) || (no(b) - no(a)));
   }
 
-  function renderComments(topic, posts, mentionMap) {
-    if (!countEl) return;
-    countEl.textContent = fmtCount(topic.replyCount);
+  function renderComments(topic, posts, mentionMap, pane) {
+    const p = pane || activePane();
+    if (!root || !p) return;
+    const state = p.view || view;
+    if (p.countEl) p.countEl.textContent = fmtCount(topic.replyCount);
 
-    const inner = root.querySelector('[data-role="comments-inner"]');
+    const inner = p.innerEl;
     if (!inner) return;
     // 首屏之后的重渲染（补页、排序、发布）不再重播入场动画，否则整列会闪一下
     const hadContent = inner.children.length > 0;
 
     if (!posts) {
-      root.classList.add('is-side-error');
+      if (p.el) p.el.classList.add('is-side-error');
       return;
     }
-    root.classList.remove('is-side-error');
-    root.classList.add('is-side-loaded');
+    if (p.el) {
+      p.el.classList.remove('is-side-error');
+      p.el.classList.add('is-side-loaded');
+    }
 
     const all = posts.items || [];
-    const shown = view && view.showAll ? all : all.slice(0, COMMENT_LIMIT);
-    const keyword = view && view.keyword ? view.keyword.toLowerCase() : '';
+    const shown = state && state.showAll ? all : all.slice(0, COMMENT_LIMIT);
+    const keyword = state && state.keyword ? state.keyword.toLowerCase() : '';
     const filtered = keyword ? shown.filter((post) => {
       const name = (post.author && post.author.username) || '';
       return name.toLowerCase().indexOf(keyword) !== -1 ||
         plainText(post.cookedHtml).toLowerCase().indexOf(keyword) !== -1;
     }) : shown;
-    const items = orderComments(filtered, view ? view.sort : 'hot');
+    const items = orderComments(filtered, state ? state.sort : 'hot');
 
     if (!items.length) {
       inner.innerHTML = '<div class="pco-comments-empty">' +
-        (keyword ? '没有匹配「' + esc(view.keyword) + '」的回复' : '还没有回复，来抢沙发吧') +
+        (keyword ? '没有匹配「' + esc(state.keyword) + '」的回复' : '还没有回复，来抢沙发吧') +
       '</div>';
-      paintCommentsFoot();
+      paintCommentsFoot(p);
       return;
     }
 
@@ -6139,13 +6441,13 @@
 
     localizeMentions(inner, mentionMap);
     deferHeavyMedia(inner);
-    paintCommentsFoot();
+    paintCommentsFoot(p);
 
     // 发布后的定位如果赶上了这次重渲染，就在这里补上
-    if (view && view.pendingLocate) {
-      const target = view.pendingLocate;
-      view.pendingLocate = null;
-      locateComment(target.no, target.id, target.flash);
+    if (state && state.pendingLocate) {
+      const target = state.pendingLocate;
+      state.pendingLocate = null;
+      locateComment(target.no, target.id, target.flash, p);
     }
   }
 
@@ -6157,8 +6459,9 @@
   }
 
   /** 在 DOM 里找某条评论；楼层号优先，id 兜底 */
-  function findCommentEl(no, id) {
-    const inner = root && root.querySelector('[data-role="comments-inner"]');
+  function findCommentEl(no, id, pane) {
+    const p = pane || activePane();
+    const inner = p && p.innerEl;
     if (!inner) return null;
     const nodes = inner.querySelectorAll('[data-role="comment"]');
     for (let i = 0; i < nodes.length; i++) {
@@ -6170,8 +6473,9 @@
   }
 
   /** 把评论滚到回复区可视范围中间；只动容器 scrollTop，不带动整页 */
-  function scrollCommentIntoView(el) {
-    const box = root && root.querySelector('[data-role="comments"]');
+  function scrollCommentIntoView(el, pane) {
+    const p = pane || activePane();
+    const box = p && p.commentsEl;
     if (!box || !el) return;
     const boxRect = box.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
@@ -6196,8 +6500,9 @@
    * 这里为后续折叠能力预留），滚动到视野中间，可选短暂高亮。
    * 返回命中的元素，没找到就是 null。
    */
-  function locateComment(no, id, flash) {
-    const el = findCommentEl(no, id);
+  function locateComment(no, id, flash, pane) {
+    const p = pane || activePane();
+    const el = findCommentEl(no, id, p);
     if (!el) return null;
     // 祖先里有折叠容器就先展开，避免定位到看不见的地方
     let node = el.parentElement;
@@ -6208,7 +6513,7 @@
       }
       node = node.parentElement;
     }
-    scrollCommentIntoView(el);
+    scrollCommentIntoView(el, p);
     if (flash) flashComment(el);
     return el;
   }
@@ -6642,9 +6947,10 @@
   }
 
   /** 「加载全部 / 重试」入口：只在自动补页失败、列表还没拉全时出现 */
-  function moreCommentsHtml(topic, shown) {
-    if (!view || view.allLoaded) return '';
-    if (!view.allFailed && !view.partial) return '';
+  function moreCommentsHtml(topic, shown, state) {
+    const st = state || view;
+    if (!st || st.allLoaded) return '';
+    if (!st.allFailed && !st.partial) return '';
     const total = Number(topic.replyCount) || 0;
     if (total <= shown.length && shown.length < COMMENT_LIMIT) return '';
     return '<button type="button" class="pco-comments-more" data-act="all-comments">' +
@@ -6652,11 +6958,13 @@
   }
 
   /** 列表底部状态：加载中占位 / 加载失败后的重试入口，直接增删节点不重渲染整列 */
-  function paintCommentsFoot() {
-    const inner = root && root.querySelector('[data-role="comments-inner"]');
-    if (!inner) return;
+  function paintCommentsFoot(pane) {
+    const p = pane || activePane();
+    const inner = p && p.innerEl;
+    if (!root || !inner) return;
+    const state = p.view || view;
     let foot = inner.querySelector('[data-role="comments-loading"]');
-    if (view && view.loadingAll) {
+    if (state && state.loadingAll) {
       if (!foot) {
         foot = document.createElement('div');
         foot.className = 'pco-comments-loading';
@@ -6669,11 +6977,11 @@
     }
 
     const retry = inner.querySelector('[data-act="all-comments"]');
-    const need = !!(view && !view.loadingAll && !view.allLoaded &&
-      (view.allFailed || view.partial));
-    if (need && !retry && view.topic) {
+    const need = !!(state && !state.loadingAll && !state.allLoaded &&
+      (state.allFailed || state.partial));
+    if (need && !retry && state.topic) {
       inner.insertAdjacentHTML('beforeend',
-        moreCommentsHtml(view.topic, (view.posts && view.posts.items) || []));
+        moreCommentsHtml(state.topic, (state.posts && state.posts.items) || [], state));
     } else if (!need && retry) {
       retry.parentNode.removeChild(retry);
     }
@@ -6688,10 +6996,9 @@
     const state = (pane && pane.view) || view;
     if (!root || !state || state.loadingAll) return;
     const topic = state.topic;
-    const focused = pane === activePane();
     state.loadingAll = true;
     state.allFailed = false;
-    if (focused) paintCommentsFoot();
+    paintCommentsFoot(pane);
 
     const ctx = (pane && pane.current) || current;
     const signal = ctx && ctx.controller ? ctx.controller.signal : undefined;
@@ -6709,16 +7016,16 @@
       if (err && err.name === 'AbortError') return;
       state.allFailed = true;
       state.loadingAll = false;
-      if (!focused) return;
-      paintCommentsFoot();
-      toast('评论只加载了一部分，可以点底部的「加载全部评论」重试', 'err');
+      paintCommentsFoot(pane);
+      if (pane === activePane()) toast('评论只加载了一部分，可以点底部的「加载全部评论」重试', 'err');
     }
   }
 
   /** 「加载全部评论」入口：自动补页失败后手动重试 */
   async function loadAllComments() {
     if (!root || !view || !view.topic || view.loadingAll) return;
-    const btn = root.querySelector('[data-act="all-comments"]');
+    const pane = activePane();
+    const btn = pane && pane.innerEl ? pane.innerEl.querySelector('[data-act="all-comments"]') : null;
     if (btn) {
       btn.disabled = true;
       btn.innerHTML = '<span>正在加载…</span>';
@@ -6734,7 +7041,8 @@
       if (pane.el) pane.el.classList.add('is-pane-error');
       return;
     }
-    root.classList.add('is-error', 'is-side-error');
+    root.classList.add('is-error');
+    if (pane && pane.el) pane.el.classList.add('is-side-error');
   }
 
   // ============================ 7. 关闭 ============================
@@ -6800,13 +7108,23 @@
     // 分屏状态整层丢弃，下次打开从单栏开始
     splitOn = false;
     focusedPane = 'a';
-    sideOpen = false;
     ['a', 'b'].forEach((id) => {
       const pane = panes[id];
       pane.el = null;
       pane.scrollEl = null;
       pane.contentEl = null;
       pane.likeEl = null;
+      pane.tocEl = null;
+      pane.tocListEl = null;
+      pane.sideEl = null;
+      pane.countEl = null;
+      pane.filterEl = null;
+      pane.commentsEl = null;
+      pane.innerEl = null;
+      pane.tocHeads = [];
+      pane.tocActiveIdx = -1;
+      pane.tocOn = false;
+      pane.sideOn = false;
       pane.current = null;
       pane.view = null;
       pane.draft = '';
@@ -7473,6 +7791,14 @@
   function switchToDockItem(id) {
     const item = dockItems.find((it) => it.id === id);
     if (!item) return;
+    // 分屏第一步：坞里点的这张卡片就是第二个页面，直接填进左栏
+    if (root && !closing && isSplitWaiting()) {
+      const from = item.el && item.el.isConnected ? item.el.getBoundingClientRect() : item.rect;
+      if (fillSplitPane(item.id, item.link, from)) {
+        removeDockItem(id, true);
+        return;
+      }
+    }
     if (!root || closing) { restoreDockItem(id); return; }
     // 点的是当前这篇：坞里这张就是冗余的，直接丢掉
     if (current && String(current.id) === String(item.id)) {
@@ -7568,10 +7894,14 @@
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     e.preventDefault();
+    // 分屏时每栏各有一根手势条：拖左栏就只关左栏，不做整层位移
+    const grabPane = splitOn ? paneOfEl(e.target) : null;
+    const isLeftPane = !!grabPane && grabPane === panes.b;
     // 拖动也是逐帧改变 transform：保持合成层，避免每次 pointermove 触发重栅格化
-    root.classList.add('is-animating');
+    if (!isLeftPane) root.classList.add('is-animating');
     drag = {
       id: e.pointerId,
+      pane: isLeftPane ? 'b' : null,
       x0: e.clientX,
       y0: e.clientY,
       x: e.clientX,
@@ -7582,7 +7912,7 @@
       dy: 0
     };
     try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-    stage.classList.add('is-dragging');
+    if (!isLeftPane) stage.classList.add('is-dragging');
     closeRailMenu();
     closePops();
   }
@@ -7600,6 +7930,17 @@
     drag.t = now;
     drag.dx = offsetX;
     drag.dy = offsetY;
+    // 左栏的手势条只让左栏跟手：整层不动，松手再决定收起
+    if (drag.pane === 'b') {
+      const el = panes.b && panes.b.el;
+      if (el) {
+        const dy = Math.max(-180, Math.min(60, offsetY));
+        el.style.transition = 'none';
+        el.style.transform = 'translateY(' + dy + 'px)';
+        el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dy) / 340));
+      }
+      return;
+    }
     paintDrag(offsetX, offsetY, drag.v);
   }
 
@@ -7607,9 +7948,31 @@
     if (!drag || (e && e.pointerId !== drag.id)) return;
     const offsetY = drag.dy;
     const velocity = drag.v;
+    const grabPane = drag.pane;
     drag = null;
     if (stage) stage.classList.remove('is-dragging');
     if (!root) return;
+
+    // 左栏手势条：拖够了就只收起左栏（回到单栏）；不够则平滑回弹
+    if (grabPane === 'b') {
+      if (Math.abs(offsetY) > DRAG_CLOSE_DISTANCE || Math.abs(velocity) > DRAG_CLOSE_VELOCITY) {
+        dismissLeftPane();
+        return;
+      }
+      const el = panes.b && panes.b.el;
+      if (el) {
+        el.style.transition = 'transform calc(0.26s * var(--pco-dur)) var(--pco-ease), opacity calc(0.26s * var(--pco-dur)) ease';
+        el.style.transform = '';
+        el.style.opacity = '';
+        setTimeout(() => {
+          if (!el) return;
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.opacity = '';
+        }, 300);
+      }
+      return;
+    }
 
     // 竖向拖够距离，或竖向甩得足够快，就直接关闭；否则弹回原位
     if (Math.abs(offsetY) > DRAG_CLOSE_DISTANCE || Math.abs(velocity) > DRAG_CLOSE_VELOCITY) {
@@ -7688,6 +8051,22 @@
 
   // ============================ 8. 事件 ============================
 
+  /**
+   * 点卡片空白处时认出这篇帖子的链接：从点击点往上找第一个「只含一个帖子链接」的容器。
+   * 不能直接在最近的 article 里取第一个链接——列表容器也常是 article，
+   * 那样会把信息流第一篇（很可能正是右栏正在看的那篇）当成点中的那篇。
+   */
+  function cardPostLink(target) {
+    let node = target;
+    while (node && node !== document.body) {
+      const links = node.querySelectorAll('a[href*="/forum/post/"]');
+      if (links.length > 1) return null;      // 已经是列表容器：没落在具体卡片上，不猜
+      if (links.length === 1) return links[0];
+      node = node.parentElement;
+    }
+    return null;
+  }
+
   function onDocClick(e) {
     if (!e || e.defaultPrevented) return;
     if (!overlayEnabled) return;   // 未开启时完全交给站点原生跳转
@@ -7697,13 +8076,27 @@
 
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
+    if (root && root.contains(target)) return;   // 浮层内部交给 onRootClick
+    // 帖子坞卡片是浮层的缩略图克隆，坞自己处理点击（切到 / 恢复那一篇）：
+    // 别把它当成信息流卡片，否则会把坞里那一篇又装进左栏
+    if (target.closest('#pco-dock')) return;
+
+    // 分屏第一步（等第二个页面）：点页面空白处 = 放弃这次分屏，面板滑回中央；
+    // 点卡片则继续往下走，把那一篇填进左边。
+    if (isSplitWaiting()) {
+      const onCard = target.closest('a[href*="/forum/post/"], article[data-slot="root"]');
+      const onControl = target.closest('button, [role="button"], input, textarea, select, summary, nav, header');
+      if (!onCard && !onControl) {
+        exitSplit();
+        return;
+      }
+    }
 
     let link = target.closest('a[href]');
-    // 有些卡片只有标题是链接；点在封面 / 空白处时，把整张卡片也当作入口，
+    // 有些卡片只有标题是链接；点在封面 / 空白处时，按「最近的单帖容器」认出这篇，
     // 但点赞、收藏等交互控件保持站点原行为。
     if (!link && !target.closest('button, [role="button"], input, textarea, select, summary')) {
-      const card = target.closest('article[data-slot="root"]');
-      if (card) link = card.querySelector('a[href*="/forum/post/"]');
+      link = cardPostLink(target);
     }
     if (!link) return;
     if (root && root.contains(link)) return;              // 浮层内部链接按站点原行为
@@ -7720,6 +8113,8 @@
 
     e.preventDefault();
     e.stopPropagation();
+    // 分屏第一步：这一下点击是用来挑第二个页面的，填进左边而不是新开一层浮层
+    if (fillSplitPane(topicId, link)) return;
     openPost(topicId, link);
   }
 
@@ -7778,9 +8173,13 @@
         requestClose();
       } else if (act === 'retry') {
         e.preventDefault();
-        if (!current) return;
-        root.classList.remove('is-error', 'is-side-error', 'is-loaded');
-        loadTopic(current.id);
+        // 重试的是点了错误态的那一栏，不是全局的焦点栏
+        const pane = paneOfEl(actEl);
+        const ctx = pane && pane.current;
+        if (!ctx || !ctx.id) return;
+        root.classList.remove('is-error');
+        if (pane.el) pane.el.classList.remove('is-side-error', 'is-loaded', 'is-pane-error');
+        loadTopic(ctx.id, pane.id);
       } else if (act === 'like') {
         e.preventDefault();
         toggleLike();
@@ -7826,6 +8225,9 @@
       } else if (act === 'split') {
         e.preventDefault();
         toggleSplit();
+      } else if (act === 'split-cancel') {
+        e.preventDefault();
+        exitSplit();
       } else if (act === 'select') {        e.preventDefault();
         toggleSelect();
       } else if (act === 'more') {
@@ -8032,10 +8434,11 @@
         runCommentDialog(actEl.closest('[data-role="comment-dialog"]'));
       } else if (act === 'comment') {
         e.preventDefault();
-        // 分屏时回复区是按需拉出的抽屉：这个按钮同时负责开与关
+        // 分屏时每栏的回复区都是按需拉出的抽屉：这个按钮只开关焦点栏那一份
         if (splitOn) {
-          if (sideOpen) { setSideOpen(false); return; }
-          setSideOpen(true);
+          const pane = activePane();
+          if (pane && pane.sideOn) { setSideOpen(false, pane); return; }
+          setSideOpen(true, pane);
         }
         focusComposer();
       } else if (act === 'reply-comment') {
@@ -8119,13 +8522,23 @@
       toggleComposerFull(false);
       return;
     }
+    // 分屏第一步（等第二个页面）：Esc 直接放弃这次分屏，面板滑回中央
+    if (isSplitWaiting()) {
+      exitSplit();
+      return;
+    }
     // 全屏时 Esc 先退回窗口态，再按一次才关闭
     if (root.classList.contains('is-full')) {
       toggleFull(false);
       return;
     }
-    // 分屏时 Esc 先退出分屏，浮层本身保留
+    // 分屏时 Esc 先收起焦点栏的回复抽屉，再退分屏，浮层本身保留
     if (splitOn) {
+      const pane = activePane();
+      if (pane && pane.sideOn) {
+        setSideOpen(false, pane);
+        return;
+      }
       exitSplit();
       return;
     }
@@ -8138,6 +8551,11 @@
 
   /** 操作栏「评论」：把焦点送进回复输入框 */
   function focusComposer() {
+    // 分屏时回复框待在焦点栏的抽屉里：抽屉收起时先拉出来，再聚焦
+    if (splitOn) {
+      const pane = activePane();
+      if (pane && !pane.sideOn) setSideOpen(true, pane);
+    }
     const ta = root && root.querySelector('[data-role="composer"]');
     if (!ta) return;
     if (composerEditor) {
@@ -8149,13 +8567,18 @@
 
   // ---------------------------- 操作栏「更多」菜单 ----------------------------
 
-  function toggleRailMenu() {
+  function toggleRailMenu(pane) {
     if (!root) return;
-    const menu = root.querySelector('[data-role="rail-menu"]');
+    const p = pane || activePane();
+    const scope = p && p.railEl;
+    if (!scope) return;
+    const menu = scope.querySelector('[data-role="rail-menu"]');
     if (!menu) return;
     const willOpen = menu.hidden;
+    // 两栏各有自己的菜单：打开这一栏前先把另一栏的收掉
+    closeRailMenu();
     menu.hidden = !willOpen;
-    const btn = root.querySelector('[data-act="more"]');
+    const btn = scope.querySelector('[data-act="more"]');
     if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     if (willOpen) {
       refreshMuteMenuItem();
@@ -8164,12 +8587,17 @@
     }
   }
 
-  function closeRailMenu() {
+  function closeRailMenu(pane) {
     if (!root) return;
-    const menu = root.querySelector('[data-role="rail-menu"]');
-    if (menu && !menu.hidden) menu.hidden = true;
-    const btn = root.querySelector('[data-act="more"]');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const list = pane ? [pane] : [panes.a, panes.b];
+    list.forEach((p) => {
+      const scope = p && p.railEl;
+      if (!scope) return;
+      const menu = scope.querySelector('[data-role="rail-menu"]');
+      if (menu && !menu.hidden) menu.hidden = true;
+      const btn = scope.querySelector('[data-act="more"]');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
   }
 
   // ---------------------------- 静音当前对话 ----------------------------
@@ -8229,8 +8657,9 @@
 
   /** 按当前讨论的静音状态刷新「更多」菜单文案 */
   async function refreshMuteMenuItem() {
-    const topic = view && view.topic;
-    const btn = root && root.querySelector('[data-act="more-mute"]');
+    const pane = activePane();
+    const topic = pane && pane.view && pane.view.topic;
+    const btn = pane && pane.railEl && pane.railEl.querySelector('[data-act="more-mute"]');
     if (!btn) return;
     if (!topic || !topic.id) {
       setMenuItemLabel(btn, '静音对话');
@@ -8342,21 +8771,21 @@
     syncAiPanelVisibility();
   }
 
-  /** 操作栏插入 AI 按钮，只做显示 / 隐藏，不再弹浮层 */
+  /** 每栏的操作栏各插一枚 AI 按钮，只做显示 / 隐藏，不再弹浮层 */
   function mountRailAi() {
     if (!root) return;
-    const shell = root.querySelector('.pco-shell');
-    const rail = shell && shell.querySelector('.pco-rail');
-    if (!rail || rail.querySelector('[data-act="rail-ai"]')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pco-rail-btn';
-    btn.setAttribute('data-act', 'rail-ai');
-    btn.title = 'AI 助手';
-    btn.setAttribute('aria-label', 'AI 助手');
-    btn.innerHTML = icon('sparkles', 18);
-    const more = rail.querySelector('[data-act="more"]');
-    if (more) rail.insertBefore(btn, more); else rail.appendChild(btn);
+    root.querySelectorAll('.pco-rail').forEach((rail) => {
+      if (rail.querySelector('[data-act="rail-ai"]')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pco-rail-btn';
+      btn.setAttribute('data-act', 'rail-ai');
+      btn.title = 'AI 助手';
+      btn.setAttribute('aria-label', 'AI 助手');
+      btn.innerHTML = icon('sparkles', 18);
+      const more = rail.querySelector('[data-act="more"]');
+      if (more) rail.insertBefore(btn, more); else rail.appendChild(btn);
+    });
     setAiHidden(aiHidden());
   }
 
@@ -8446,7 +8875,13 @@
    * 都量不到才返回 null——否则弹层会停在 CSS 的 left/top: 0 上，跑到视口左上角。
    */
   function popAnchorRect(tools) {
-    const candidates = [tools, root.querySelector('.pco-composer-box'), root.querySelector('.pco-side')];
+    const composer = root.querySelector('.pco-composer');
+    // 回复框会跟着焦点栏换抽屉：对齐基准优先跟着它所在的那一份侧栏
+    const ownSide = composer && composer.parentNode &&
+      composer.parentNode.classList && composer.parentNode.classList.contains('pco-side')
+      ? composer.parentNode
+      : null;
+    const candidates = [tools, root.querySelector('.pco-composer-box'), ownSide, root.querySelector('.pco-side')];
     for (const el of candidates) {
       if (!el) continue;
       const r = el.getBoundingClientRect();
@@ -10058,24 +10493,29 @@
 
   /** 切换回复排序：先露出骨架，再按新排序加载 */
   function changeSort(btn) {
-    if (!view || !view.topic || !root) return;
+    const pane = paneOfEl(btn);
+    if (!root || !pane || !pane.view || !pane.view.topic) return;
     const sort = btn.getAttribute('data-sort');
-    if (!sort || sort === view.sort) return;
-    view.sort = sort;
-    paintSorts();
-    root.classList.remove('is-side-loaded', 'is-side-error');
-    loadComments(view.topic.id, sort);
+    if (!sort || sort === pane.view.sort) return;
+    pane.view.sort = sort;
+    paintSorts(pane);
+    if (pane.el) pane.el.classList.remove('is-side-loaded', 'is-side-error');
+    loadComments(pane.view.topic.id, sort, false, pane.id);
   }
 
   function onRootInput(e) {
-    if (!root || !view) return;
+    if (!root) return;
     const el = e.target;
     if (!el || !el.getAttribute) return;
     const role = el.getAttribute('data-role');
     if (role === 'filter') {
-      view.keyword = el.value.trim();
-      if (view.topic) {
-        renderComments(view.topic, view.posts, buildMentionMap(view.topic, view.posts));
+      // 筛选按栏各自生效：在哪一栏的抽屉里输入就只过滤那一栏的回复
+      const pane = paneOfEl(el);
+      const state = pane && pane.view;
+      if (!state) return;
+      state.keyword = el.value.trim();
+      if (state.topic) {
+        renderComments(state.topic, state.posts, buildMentionMap(state.topic, state.posts), pane);
       }
     } else if (role === 'composer') {
       insertPoint = null;
@@ -10285,11 +10725,24 @@
     }
   }
 
+  /** 玻璃参数写到根节点：操作栏 / 胶囊 / 提示卡共用这两个变量
+   *  浓度直接作为玻璃底色的不透明度（%），默认 55% */
+  function applyGlassVars(target) {
+    if (!target) return;
+    target.style.setProperty('--pco-glass-op', glassOpacity + '%');
+    target.style.setProperty('--pco-glass-blur', glassBlur + 'px');
+  }
+
   /** 应用设置：关闭时立即收起已打开的浮层，之后的点击恢复站点跳转 */
   function applyOverlaySetting(cfg) {
     overlayEnabled = !(cfg && cfg.enabled === false);
     composerToolsEnabled = !!(cfg && cfg.composerTools);
     blurOn = !(cfg && cfg.blur === false);
+    // 玻璃参数：非法值回落到默认（浓度 55%、模糊 5px）
+    const gop = Number(cfg && cfg.glassOpacity);
+    const gblur = Number(cfg && cfg.glassBlur);
+    glassOpacity = Number.isFinite(gop) ? Math.min(100, Math.max(10, gop)) : 55;
+    glassBlur = Number.isFinite(gblur) ? Math.min(40, Math.max(0, gblur)) : 5;
     pageScaleOn = !(cfg && cfg.pageScale === false);
     // 动画速度：0.5–2 倍，非法值回落到标准速度
     const speed = Number(cfg && cfg.animSpeed);
@@ -10322,6 +10775,7 @@
     if (root) {
       root.classList.toggle('pco-no-blur', !blurOn);
       root.style.setProperty('--pco-dur', String(1 / animSpeed));
+      applyGlassVars(root);
       if (pageScaleOn) pageBackIn();
       else pageBackOut();
     }

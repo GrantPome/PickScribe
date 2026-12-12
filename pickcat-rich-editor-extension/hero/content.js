@@ -34,6 +34,11 @@
   const FLY_CLASS = 'pcn-flying';
   const HERO_CLASS = 'pcn-hero';
   const HEADER_SEL = 'header[role="banner"]';
+  /** 站点品牌字标：与顶栏共用同一份站点资源，currentColor 自动跟随明暗主题 */
+  const WORDMARK_SVG =
+    '<svg class="pcn-hero-logo-svg" viewBox="52 12 1096 180" role="img" aria-label="PICKCAT" focusable="false">' +
+      '<use href="/images/brand/pickcat-wordmark.svg#wordmark"></use>' +
+    '</svg>';
 
   // 滚动进度到达 0.94 时完全交给顶栏原生控件
   const FADE_END = 0.94;
@@ -187,10 +192,7 @@
     // 品牌区：LOGO 或文字；文字模式使用衬线字体，尺寸由 CSS 控制
     const text = brandText();
     const brandHtml = brand.mode === 'logo'
-      ? '<a class="pcn-hero-logo" href="/" aria-label="PICKCAT 首页">' +
-          '<img class="pcn-hero-logo-light" src="/images/brand/pickcat-logo-light.png" alt="PICKCAT">' +
-          '<img class="pcn-hero-logo-dark" src="/images/brand/pickcat-logo-dark.png" alt="" aria-hidden="true">' +
-        '</a>'
+      ? '<a class="pcn-hero-logo" href="/" aria-label="PICKCAT 首页">' + WORDMARK_SVG + '</a>'
       : '<a class="pcn-hero-wordmark" href="/" aria-label="' + escapeHtml(text) + ' 首页">' +
           escapeHtml(text) +
         '</a>';
@@ -281,7 +283,7 @@
     const logoEl = header.querySelector('a[aria-label="PICKCAT 首页"]')
       || header.querySelector('a[href="/"]');
     if (!logoEl) { logoInset = 0; return; }
-    const logoImg = [...logoEl.querySelectorAll('img')]
+    const logoImg = [...logoEl.querySelectorAll('img, svg')]
       .find((img) => img.getBoundingClientRect().width > 0);
     const width = (logoImg || logoEl).getBoundingClientRect().width;
     const gap = parseFloat(getComputedStyle(header).columnGap) || 10;
@@ -406,8 +408,8 @@
         || header.querySelector('a[href="/"]');
       if (!logoEl) return null;
 
-      // 用真正显示出来的 LOGO 图片尺寸，避免移动端外链盒子比图片略高
-      const logoImg = [...logoEl.querySelectorAll('img')]
+      // 用真正显示出来的 LOGO 图形尺寸，避免移动端外链盒子比图形略高
+      const logoImg = [...logoEl.querySelectorAll('img, svg')]
         .find((img) => img.getBoundingClientRect().width > 0);
       const logoRect = (logoImg || logoEl).getBoundingClientRect();
       if (!logoRect.width) return null;
